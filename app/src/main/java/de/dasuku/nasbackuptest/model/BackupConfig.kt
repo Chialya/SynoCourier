@@ -1,4 +1,4 @@
-package de.dasuku.nasbackuptest.model
+package de.dasuku.synocourier.model
 
 import org.json.JSONObject
 

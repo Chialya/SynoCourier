@@ -1,9 +1,9 @@
-package de.dasuku.nasbackuptest.backup
+package de.dasuku.synocourier.backup
 
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import de.dasuku.nasbackuptest.security.CredentialVault
+import de.dasuku.synocourier.security.CredentialVault
 
 class BackupWorker(
     appContext: Context,

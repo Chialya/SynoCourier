@@ -40,7 +40,7 @@ Keystore-Passwort und Schlüsselpasswort sicher notieren. Für die einfachste Ko
 
 Der Keystore wird für GitHub als Base64-Text benötigt. Auf dem NAS:
 
-    base64 /volume1/Software/SynoCourier/keys/synocourier-signing.jks | tr -d '\\n'
+    base64 /volume1/Software/SynoCourier/keys/synocourier-signing.jks | tr -d '\n'
 
 Die komplette Ausgabe kopieren. Nicht in eine Datei im Repository schreiben und nicht in einen Chat einfügen.
 

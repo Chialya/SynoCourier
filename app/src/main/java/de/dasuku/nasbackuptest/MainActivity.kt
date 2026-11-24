@@ -1,4 +1,4 @@
-package de.dasuku.nasbackuptest
+package de.dasuku.synocourier
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -37,10 +37,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import de.dasuku.nasbackuptest.backup.BackupManager
-import de.dasuku.nasbackuptest.backup.BackupScheduler
-import de.dasuku.nasbackuptest.model.BackupConfig
-import de.dasuku.nasbackuptest.security.CredentialVault
+import de.dasuku.synocourier.backup.BackupManager
+import de.dasuku.synocourier.backup.BackupScheduler
+import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.security.CredentialVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -159,7 +159,7 @@ private fun BackupScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("NASBackupTest", style = MaterialTheme.typography.headlineMedium)
+        Text("SynoCourier", style = MaterialTheme.typography.headlineMedium)
         Text(
             "Tägliche Vollsicherung der SMS und Anrufe des aktuellen Kalenderjahres.",
             style = MaterialTheme.typography.bodyMedium

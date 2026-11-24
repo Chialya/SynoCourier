@@ -1,10 +1,10 @@
-# SynoCourier / NASBackupTest
+# SynoCourier
 
 Privates Android-Projekt zum täglichen Backup von SMS und Anrufliste auf eine Synology-NAS.
 
 ## Aktueller Stand
 
-Der ursprüngliche lokale Android-Quellcode konnte in den geprüften GitHub-Repositories nicht gefunden werden. Das Android-Projekt wird deshalb anhand der erhaltenen Projektnotizen rekonstruiert. Der Code in diesem Repository ist ein neuer Wiederaufbau und nicht als identischer Stand des verlorenen Projekts zu verstehen.
+Der ursprüngliche lokale Android-Quellcode konnte in den geprüften GitHub-Repositories nicht gefunden werden. Das Android-Projekt wird anhand der gesicherten Projektnotizen rekonstruiert. Der Code in diesem Repository ist ein neuer Wiederaufbau und nicht als identischer Stand des verlorenen Projekts zu verstehen.
 
 ## Backup-Verhalten
 
@@ -12,36 +12,30 @@ Der ursprüngliche lokale Android-Quellcode konnte in den geprüften GitHub-Repo
 - Zielplattform derzeit: Android 17 / API 37.
 - SMS und Calls werden täglich als vollständiger Snapshot des aktuellen Kalenderjahres gelesen.
 - Pro Backup-Lauf entstehen eine SMS-JSON-Datei und eine Calls-JSON-Datei mit Tagesdatum im Namen.
-- Es gibt keine Einzeldatei pro SMS und keine inkrementelle Call-ID-Archivierung mehr.
 - Ältere NAS-Snapshots werden vorerst nicht automatisch gelöscht.
-- Upload zur Synology FileStation über HTTPS; die Session-ID _sid wird als URL-Query-Parameter übergeben.
+- Upload zur Synology FileStation über HTTPS.
 - Zugangsdaten werden mit AES-256-GCM und Android Keystore verschlüsselt; StrongBox wird versucht, TEE ist Fallback.
 
-Details: docs/SNAPSHOT_STRATEGY.md
+## Paketkennung und Updates
 
-## GitHub Actions – APK bauen
+Die Android-Paketkennung bleibt absichtlich `de.dasuku.nasbackuptest`. Sie darf nach der ersten Installation nicht geändert werden, wenn neue APKs die vorhandene App aktualisieren sollen. Der sichtbare App- und Projektname lautet SynoCourier.
 
-Die Workflow-Datei liegt unter .github/workflows/android-build.yml.
-
-Bei jedem Push auf main und auf manuellen Start baut GitHub Actions die Debug-APK und stellt sie als Build-Artefakt für 14 Tage bereit. Android Studio ist für diesen Build nicht erforderlich.
+## APK-Build über GitHub Actions
 
 Workflow: https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml
 
-Nach einem erfolgreichen Lauf:
-1. Workflow öffnen.
-2. Den neuesten erfolgreichen Lauf auswählen.
-3. Unter Artifacts NASBackupTest-debug-APK herunterladen.
-4. Die APK-Datei darin ist app-debug.apk.
+Bei jedem Push auf `main` und bei manuellem Start wird `SynoCourier-APK` als Artefakt erzeugt.
 
-## Verzeichnis
+### Dauerhafte APK-Signatur
 
-- app/src/main: Android-Anwendung (Kotlin / Jetpack Compose).
-- docs/NASBACKUPTEST_RECOVERY.md: Rekonstruktion der früheren Anforderungen.
-- docs/IMPLEMENTATION_NOTES.md: erhaltene Codeausschnitte und Fehlerkorrektur.
-- docs/PRIVATE_APK_DISTRIBUTION.md: private APK-Verteilung / Play Protect.
-- docs/SNAPSHOT_STRATEGY.md: aktuelle Snapshot-Vorgabe.
-- docs/RECOVERY_CHECKLIST.md: Wiederherstellungscheckliste.
+Damit neue APKs als Update über die vorherige Installation installiert werden können, müssen alle Versionen mit demselben privaten Android-Keystore signiert werden.
 
-## Sicherheit
+Der Workflow unterstützt dafür diese GitHub Actions Repository Secrets:
+- `ANDROID_KEYSTORE_BASE64`: Base64-Inhalt der JKS-Keystore-Datei.
+- `ANDROID_KEYSTORE_PASSWORD`: Keystore-Passwort.
+- `ANDROID_KEY_ALIAS`: Alias des Schlüssels.
+- `ANDROID_KEY_PASSWORD`: Passwort des Schlüssels.
 
-Dieses Repository ist privat. Keystore-Dateien, Signaturpasswörter, NAS-Zugangsdaten und Tokens gehören trotzdem nicht in Git. Die Release-Signatur muss separat und verschlüsselt gesichert werden.
+Ohne diese Secrets wird vorerst die normale temporäre GitHub-Debug-Signatur verwendet. Solche APKs sind nicht als dauerhaft updatefähige Testinstallation geeignet.
+
+**Wichtig:** Den Keystore und die Passwörter niemals committen oder in Chatnachrichten senden. Den Keystore zusätzlich offline und verschlüsselt sichern. Wer den privaten Schlüssel verliert, kann die installierte App nicht mehr mit einer neuen Signatur aktualisieren.

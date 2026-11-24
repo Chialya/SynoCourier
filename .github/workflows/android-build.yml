@@ -46,6 +46,10 @@ jobs:
             echo "No permanent signing key configured; using temporary debug signing."
           fi
 
+      - name: Prepare fixed debug signing key
+        run: |
+          base64 --decode app/sbp-debug.keystore.base64 > app/sbp-debug.keystore
+
       - name: Build APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ secrets.DSK_SIGNING != '' && format('{0}/synocourier-signing.jks', runner.temp) || '' }}

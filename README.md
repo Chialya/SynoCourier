@@ -1,29 +1,47 @@
-# NASBackupTest – Notfall-Sicherung des Projektwissens
+# SynoCourier / NASBackupTest
 
-Dieses Repository enthält eine Rekonstruktion des noch verfügbaren Wissens zum Android-Projekt **NASBackupTest**. Es wurde angelegt, um Projektentscheidungen und technische Details nicht zu verlieren.
+Privates Android-Projekt zum täglichen Backup von SMS und Anrufliste auf eine Synology-NAS.
 
-> **Wichtiger Status:** Dies ist derzeit kein wiederherstellbarer Android-Quellcode. In diesem Chat liegen keine vollständigen Kotlin-Dateien, kein vollständiges Gradle-Projekt, kein AndroidManifest.xml und keine Ressourcen vor. Die Dokumente halten den bekannten Stand fest und kennzeichnen offene bzw. unbestätigte Punkte.
+## Aktueller Stand
 
-## Projektidentität
+Der ursprüngliche lokale Android-Quellcode konnte in den geprüften GitHub-Repositories nicht gefunden werden. Das Android-Projekt wird deshalb anhand der erhaltenen Projektnotizen rekonstruiert. Der Code in diesem Repository ist ein neuer Wiederaufbau und nicht als identischer Stand des verlorenen Projekts zu verstehen.
 
-- App: NASBackupTest
-- Android application/package ID: `de.dasuku.nasbackuptest`
-- Sprache/UI: Kotlin, Jetpack Compose
-- Ziel: SMS und Anrufliste eines Android-Geräts als JSON auf einer Synology-NAS sichern
-- NAS-Ziel: Synology DS920+, FileStation API, Port 5001
-- Projektpfad auf dem früher verwendeten Windows-PC: `C:\Users\Daniel\AndroidStudioProjects\NASBackupTest`
+## Backup-Verhalten
 
-## Dokumentation
+- Mindestversion: Android 16 / API 36.
+- Zielplattform derzeit: Android 17 / API 37.
+- SMS und Calls werden täglich als vollständiger Snapshot des aktuellen Kalenderjahres gelesen.
+- Pro Backup-Lauf entstehen eine SMS-JSON-Datei und eine Calls-JSON-Datei mit Tagesdatum im Namen.
+- Es gibt keine Einzeldatei pro SMS und keine inkrementelle Call-ID-Archivierung mehr.
+- Ältere NAS-Snapshots werden vorerst nicht automatisch gelöscht.
+- Upload zur Synology FileStation über HTTPS; die Session-ID _sid wird als URL-Query-Parameter übergeben.
+- Zugangsdaten werden mit AES-256-GCM und Android Keystore verschlüsselt; StrongBox wird versucht, TEE ist Fallback.
 
-- [Vollständige Projekt-Rekonstruktion](docs/NASBACKUPTEST_RECOVERY.md)
-- [Implementierungsdetails und bekannter Kotlin-Code](docs/IMPLEMENTATION_NOTES.md)
-- [Private APK-Verteilung und Play-Protect-Problem](docs/PRIVATE_APK_DISTRIBUTION.md)
-- [Wiederherstellungs- und Prüfcheckliste](docs/RECOVERY_CHECKLIST.md)
+Details: docs/SNAPSHOT_STRATEGY.md
 
-## Vertrauens- und Vollständigkeitshinweis
+## GitHub Actions – APK bauen
 
-Die Inhalte stammen aus dem erhaltenen Gesprächs- und Erinnerungsstand vom 24.11.2026. Sie sind keine Prüfung eines aktuellen lokalen Arbeitsverzeichnisses. Wo konkrete Quelltexte nicht mehr vorliegen, wird das ausdrücklich gesagt. Vermutungen sind als solche markiert.
+Die Workflow-Datei liegt unter .github/workflows/android-build.yml.
+
+Bei jedem Push auf main und auf manuellen Start baut GitHub Actions die Debug-APK und stellt sie als Build-Artefakt für 14 Tage bereit. Android Studio ist für diesen Build nicht erforderlich.
+
+Workflow: https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml
+
+Nach einem erfolgreichen Lauf:
+1. Workflow öffnen.
+2. Den neuesten erfolgreichen Lauf auswählen.
+3. Unter Artifacts NASBackupTest-debug-APK herunterladen.
+4. Die APK-Datei darin ist app-debug.apk.
+
+## Verzeichnis
+
+- app/src/main: Android-Anwendung (Kotlin / Jetpack Compose).
+- docs/NASBACKUPTEST_RECOVERY.md: Rekonstruktion der früheren Anforderungen.
+- docs/IMPLEMENTATION_NOTES.md: erhaltene Codeausschnitte und Fehlerkorrektur.
+- docs/PRIVATE_APK_DISTRIBUTION.md: private APK-Verteilung / Play Protect.
+- docs/SNAPSHOT_STRATEGY.md: aktuelle Snapshot-Vorgabe.
+- docs/RECOVERY_CHECKLIST.md: Wiederherstellungscheckliste.
 
 ## Sicherheit
 
-Dieses Repository ist öffentlich. Es wurden keine Passwörter, DSM-Zugangsdaten, API-Tokens, privaten Schlüssel oder Keystore-Dateien hinterlegt. Der Android-App-Signaturschlüssel darf niemals in dieses Repository eingecheckt werden.
+Dieses Repository ist privat. Keystore-Dateien, Signaturpasswörter, NAS-Zugangsdaten und Tokens gehören trotzdem nicht in Git. Die Release-Signatur muss separat und verschlüsselt gesichert werden.

@@ -1,4 +1,4 @@
-package de.dasuku.nasbackuptest.backup
+package de.dasuku.synocourier.backup
 
 import android.content.Context
 import android.database.Cursor

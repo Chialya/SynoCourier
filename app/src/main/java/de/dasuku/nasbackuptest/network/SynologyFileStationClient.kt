@@ -1,6 +1,6 @@
-package de.dasuku.nasbackuptest.network
+package de.dasuku.synocourier.network
 
-import de.dasuku.nasbackuptest.model.BackupConfig
+import de.dasuku.synocourier.model.BackupConfig
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException

@@ -58,7 +58,7 @@ Wichtige konkrete Erkenntnis: Die Synology-Session-ID `_sid` muss als URL-Parame
 
 Die genaue vollständige HTTP-Implementierung, Endpunkte, Request-Header, Multipart-Implementierung und Fehlerbehandlung liegen in diesem Chat nicht mehr vollständig vor. Sie dürfen beim Neuaufbau nicht geraten werden; vorhandene lokale Backups oder alte Commits sind zuerst zu suchen.
 
-## 4. SMS-Archivierung
+## 4. SMS-Archivierung (historische Vorgabe – durch Snapshot-Strategie ersetzt)
 
 Die SMS sollen einzeln als JSON-Dateien gesichert werden.
 
@@ -73,7 +73,7 @@ Die exakte Bedeutung des Bestandteils `RN` ist im noch verfügbaren Kontext nich
 
 Die konkrete JSON-Feldstruktur der SMS ist nicht mehr vollständig bekannt. Insbesondere ist nicht gesichert, welche Felder exportiert, wie Datum/Zeitzone serialisiert oder wie Anhänge behandelt wurden.
 
-## 5. Anruflisten-Archivierung
+## 5. Anruflisten-Archivierung (historische Vorgabe – durch Snapshot-Strategie ersetzt)
 
 Die Anrufliste wird in einer Jahresdatei abgelegt:
 
@@ -112,6 +112,8 @@ Die Jahreszuordnung erfolgte anhand des Zeitstempels des Anrufs (`date`) und `Ca
 6. Datei nur neu erstellen bzw. überschreiben, wenn sie nicht existierte oder mindestens ein neuer Anruf ergänzt wurde.
 
 Ein konkreter Codeausschnitt und eine nötige Compilerfehlerkorrektur stehen in [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md).
+
+Die frühere Dateiaufteilung ist durch die aktuelle Vorgabe in docs/SNAPSHOT_STRATEGY.md ersetzt: tägliche vollständige SMS- und Calls-Snapshots für das aktuelle Kalenderjahr; keine automatische Bereinigung im ersten Schritt.
 
 ## 6. Automatisierung
 

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NASBackupTest"
+rootProject.name = "SynoCourier"
 include(":app")

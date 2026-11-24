@@ -25,6 +25,12 @@ android {
     }
 
     signingConfigs {
+        create("claudeDebug") {
+            storeFile = file("sbp-debug.keystore")
+            storePassword = "sbpdebug"
+            keyAlias = "sbpdebug"
+            keyPassword = "sbpdebug"
+        }
         create("stable") {
             val keyPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (!keyPath.isNullOrBlank()) {
@@ -38,9 +44,7 @@ android {
 
     buildTypes {
         debug {
-            if (!System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("stable")
-            }
+            signingConfig = signingConfigs.getByName("claudeDebug")
         }
         release {
             if (!System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {

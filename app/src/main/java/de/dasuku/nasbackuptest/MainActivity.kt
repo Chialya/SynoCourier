@@ -237,7 +237,7 @@ private fun BackupScreen() {
         )
 
         Button(
-            onClick = requestPermissions,
+            onClick = { requestPermissions() },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("SMS- und Anruflisten-Zugriff freigeben")
@@ -258,7 +258,7 @@ private fun BackupScreen() {
         }
 
         Button(
-            onClick = startBackup,
+            onClick = { startBackup() },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) {

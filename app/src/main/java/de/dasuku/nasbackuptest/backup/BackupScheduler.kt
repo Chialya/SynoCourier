@@ -1,4 +1,4 @@
-package de.dasuku.nasbackuptest.backup
+package de.dasuku.synocourier.backup
 
 import android.content.Context
 import androidx.work.Constraints
@@ -6,7 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import de.dasuku.nasbackuptest.model.BackupConfig
+import de.dasuku.synocourier.model.BackupConfig
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 

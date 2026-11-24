@@ -1,11 +1,11 @@
-package de.dasuku.nasbackuptest.backup
+package de.dasuku.synocourier.backup
 
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
-import de.dasuku.nasbackuptest.model.BackupConfig
-import de.dasuku.nasbackuptest.network.SynologyFileStationClient
+import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.network.SynologyFileStationClient
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date

@@ -2,35 +2,47 @@
 
 ## Zweck
 
-Android akzeptiert ein Update nur, wenn die neue APK mit demselben Signaturschlüssel wie die installierte APK signiert wurde. SynoCourier verwendet deshalb einen privaten JKS-Keystore, der ausschließlich in GitHub Actions Secrets gespeichert wird.
+Android akzeptiert ein Update nur, wenn die neue APK mit demselben Signaturschlüssel wie die installierte SynoCourier-App signiert wurde.
+
+Der private Schlüssel bleibt auf deinem NAS. Für jeden Build wird eine verschlüsselte Sicherung des Keystores als GitHub Actions Secret bereitgestellt. GitHub entschlüsselt ihn nur temporär auf dem Build-Runner und signiert damit die APK.
 
 Der private Schlüssel wird NICHT in die APK eingebaut. Die APK enthält nur das öffentliche Zertifikat bzw. dessen Signaturinformationen.
 
-## 1. Keystore einmalig unter Windows erzeugen
+## 1. Keystore auf dem Synology-NAS erzeugen
 
-Voraussetzung: ein JDK mit keytool ist installiert. In PowerShell prüfen:
+Voraussetzung: Auf dem NAS muss ein JDK mit `keytool` verfügbar sein. Prüfen:
 
+    command -v keytool
     keytool -help
 
-Dann den Keystore erzeugen:
+Ein Verzeichnis nur für den Schlüssel anlegen:
 
-    keytool -genkeypair -v -keystore "$HOME\synocourier-signing.jks" -alias synocourier -keyalg RSA -keysize 4096 -validity 10000
+    mkdir -p /volume1/Software/SynoCourier/keys
+    chmod 700 /volume1/Software/SynoCourier/keys
 
-- Keystore-Passwort sicher notieren.
-- Schlüsselpasswort sicher notieren.
-- Alias ist synocourier.
-- Die Angaben zum Zertifikat können mit neutralen Projektangaben ausgefüllt werden.
+Keystore erzeugen (Passwörter werden interaktiv abgefragt):
 
-Keystore und Passwörter getrennt und verschlüsselt sichern. Bei Verlust des Keystores sind spätere Updates der installierten App nicht mehr möglich.
+    keytool -genkeypair -v \
+      -keystore /volume1/Software/SynoCourier/keys/synocourier-signing.jks \
+      -storetype JKS \
+      -alias synocourier \
+      -keyalg RSA \
+      -keysize 4096 \
+      -validity 10000
 
-## 2. Keystore für GitHub vorbereiten
+Danach Dateirechte setzen:
 
-In PowerShell:
+    chmod 600 /volume1/Software/SynoCourier/keys/synocourier-signing.jks
 
-    $bytes = [System.IO.File]::ReadAllBytes("$HOME\synocourier-signing.jks")
-    [Convert]::ToBase64String($bytes) | Set-Clipboard
+Keystore-Passwort und Schlüsselpasswort sicher notieren. Für die einfachste Konfiguration können beide Passwörter identisch sein; die GitHub-Secrets bleiben trotzdem zwei getrennte Einträge.
 
-Der Base64-Text liegt nun in der Zwischenablage. Er wird nur in GitHub als Secret hinterlegt, nicht in eine Datei im Repository geschrieben und nicht in einen Chat eingefügt.
+## 2. Base64-Codierung auf dem NAS
+
+Der Keystore wird für GitHub als Base64-Text benötigt. Auf dem NAS:
+
+    base64 /volume1/Software/SynoCourier/keys/synocourier-signing.jks | tr -d '\\n'
+
+Die komplette Ausgabe kopieren. Nicht in eine Datei im Repository schreiben und nicht in einen Chat einfügen.
 
 ## 3. Vier Repository Secrets eintragen
 
@@ -40,21 +52,22 @@ Folgende Secrets exakt anlegen:
 
 | Name | Wert |
 |---|---|
-| ANDROID_KEYSTORE_BASE64 | Base64-Inhalt aus der Zwischenablage |
-| ANDROID_KEYSTORE_PASSWORD | Keystore-Passwort |
+| ANDROID_KEYSTORE_BASE64 | vollständige Base64-Ausgabe |
+| ANDROID_KEYSTORE_PASSWORD | JKS-Keystore-Passwort |
 | ANDROID_KEY_ALIAS | synocourier |
-| ANDROID_KEY_PASSWORD | Schlüsselpasswort |
+| ANDROID_KEY_PASSWORD | Passwort des Schlüssels |
 
-## 4. Danach
+## 4. Schlüssel sichern
 
-Jeder neue GitHub-Actions-Build verwendet automatisch denselben Schlüssel. Die versionCode wird mit jeder Workflow-Ausführung erhöht.
+Den Keystore zusätzlich auf einem zweiten, unabhängigen Datenträger verschlüsselt sichern. Eine Kopie nur auf demselben NAS reicht bei einem NAS-Ausfall nicht aus. Den privaten Schlüssel und beide Passwörter niemals committen oder öffentlich ablegen.
 
-Die Paketkennung bleibt de.dasuku.nasbackuptest. Sie darf nicht geändert werden, sonst erkennt Android die APK nicht als Update der bestehenden Installation.
+Ohne diesen privaten Schlüssel können spätere APKs nicht als Update über die installierte SynoCourier-Version installiert werden.
 
-## 5. Einmaliger Wechsel von der bisherigen Test-APK
+## 5. Versionsnummern
 
-Die bisherige APK wurde mit dem automatisch erzeugten GitHub-Debug-Schlüssel signiert. Dieser Schlüssel ist nicht dauerhaft verfügbar und kann nicht mit dem neuen privaten Keystore gleichgesetzt werden.
+Die sichtbare Versionsnummer besteht immer aus drei Teilen: MAJOR.MINOR.PATCH. Sie steht in `gradle.properties` als `appVersion`, zum Start auf `1.3.0`.
 
-Deshalb ist beim ersten Wechsel auf die dauerhaft signierte APK voraussichtlich eine einmalige Deinstallation der bisherigen Testversion erforderlich. Danach die neue APK installieren. Ab diesem Zeitpunkt funktionieren Updates mit derselben Signatur ohne Deinstallation und die App-Daten bleiben erhalten.
+Bei einer neuen App-Version wird dieser Wert bewusst angepasst, beispielsweise von `1.3.0` auf `1.3.1`. GitHub Actions erhöht unabhängig davon bei jedem neuen Workflow-Lauf den Android-`versionCode` automatisch über `github.run_number`. Android verwendet den versionCode für die Update-Reihenfolge; Nutzer sehen die dreiteilige versionName.
 
-Vor der Deinstallation beachten: lokal gespeicherte App-Einstellungen gehen dabei verloren. NAS-Backups sind davon nicht betroffen.
+Die Paketkennung lautet `de.dasuku.synocourier`. Die alte App mit `de.dasuku.nasbackuptest` bleibt parallel installiert.
+

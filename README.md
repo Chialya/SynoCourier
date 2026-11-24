@@ -18,13 +18,13 @@ Der ursprüngliche lokale Android-Quellcode konnte in den geprüften GitHub-Repo
 
 ## Paketkennung und Updates
 
-Die Android-Paketkennung bleibt absichtlich `de.dasuku.nasbackuptest`. Sie darf nach der ersten Installation nicht geändert werden, wenn neue APKs die vorhandene App aktualisieren sollen. Der sichtbare App- und Projektname lautet SynoCourier.
+Die Android-Paketkennung lautet `de.dasuku.synocourier`. Dadurch kann SynoCourier parallel zur alten App `de.dasuku.nasbackuptest` installiert werden. Beide Apps sind voneinander unabhängig. Die erste rekonstruierte SynoCourier-Version ist `1.3.0`.
 
 ## APK-Build über GitHub Actions
 
 Workflow: https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml
 
-Bei jedem Push auf `main` und bei manuellem Start wird `SynoCourier-APK` als Artefakt erzeugt.
+Bei jedem Push auf `main` und bei manuellem Start wird `SynoCourier-APK` als Artefakt erzeugt. Die dreiteilige Versionsnummer (`versionName`) wird in `gradle.properties` gepflegt. Die Android-Buildnummer (`versionCode`) erhöht GitHub Actions automatisch über `github.run_number` bei jedem neuen Workflow-Lauf.
 
 ### Dauerhafte APK-Signatur
 

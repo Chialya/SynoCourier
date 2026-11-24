@@ -145,7 +145,7 @@ class SynologyFileStationClient(private val config: BackupConfig) {
     }
 
     private fun readResponse(connection: HttpURLConnection): String {
-        val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+        val stream = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
             ?: return ""
         return stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }

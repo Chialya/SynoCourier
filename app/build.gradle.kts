@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "de.dasuku.nasbackuptest"
+    namespace = "de.dasuku.synocourier"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "de.dasuku.nasbackuptest"
+        applicationId = "de.dasuku.synocourier"
         minSdk = 36
         targetSdk = 37
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = "1.0.${System.getenv("APP_VERSION_CODE") ?: "local"}"
+        versionName = providers.gradleProperty("appVersion").getOrElse("1.3.0")
     }
 
     buildFeatures {

@@ -87,10 +87,8 @@ object CredentialVault {
                 return generateKey(useStrongBox = true)
             } catch (_: StrongBoxUnavailableException) {
                 // Pixel-Geräte ohne StrongBox müssen mit dem TEE weiterarbeiten können.
-            } catch (e: ProviderException) {
-                // Einige Keystore-Implementierungen signalisieren fehlende StrongBox
-                // über ProviderException. Der normale Android-Keystore wird versucht.
-                if (!e.message.orEmpty().contains("StrongBox", ignoreCase = true)) throw e
+            } catch (_: ProviderException) {
+                // Falls der Provider StrongBox nicht bereitstellen kann, TEE versuchen.
             }
         }
 

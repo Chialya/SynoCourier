@@ -1,4 +1,4 @@
-package de.dasuku.nasbackuptest.security
+package de.dasuku.synocourier.security
 
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
@@ -6,7 +6,7 @@ import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
-import de.dasuku.nasbackuptest.model.BackupConfig
+import de.dasuku.synocourier.model.BackupConfig
 import org.json.JSONObject
 import java.security.KeyFactory
 import java.security.KeyStore

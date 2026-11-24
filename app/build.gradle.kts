@@ -11,8 +11,8 @@ android {
         applicationId = "de.dasuku.nasbackuptest"
         minSdk = 36
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0-rebuild"
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = "1.0.${System.getenv("APP_VERSION_CODE") ?: "local"}"
     }
 
     buildFeatures {

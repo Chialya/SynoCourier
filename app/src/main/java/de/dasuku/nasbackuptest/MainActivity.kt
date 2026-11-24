@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,6 +102,14 @@ private fun BackupScreen() {
             "SMS- und Anruflistenberechtigungen erteilt."
         } else {
             "Es fehlen Berechtigungen. Ohne beide Berechtigungen ist kein vollständiges Backup möglich."
+        }
+    }
+
+    // Ask for all backup permissions immediately on the first screen,
+    // rather than waiting until the user starts a backup.
+    LaunchedEffect(Unit) {
+        if (!permissionsGranted) {
+            permissionLauncher.launch(requiredPermissions)
         }
     }
 

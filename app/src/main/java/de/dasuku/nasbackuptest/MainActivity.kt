@@ -478,16 +478,6 @@ private fun BackupScreen() {
                     onValueChange = { username = it },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
-                    trailingIcon = {
-                        if (username.isNotBlank()) {
-                            IconButton(onClick = {
-                                username = ""
-                                focusManager.clearFocus()
-                            }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Benutzernamen löschen")
-                            }
-                        }
-                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

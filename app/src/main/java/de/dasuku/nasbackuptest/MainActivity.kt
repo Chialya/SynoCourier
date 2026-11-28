@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.rgb(255, 248, 241)
-        window.navigationBarColor = android.graphics.Color.WHITE
+        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 241)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
@@ -112,15 +112,15 @@ class MainActivity : ComponentActivity() {
                 outline = ink
             )
             val appTypography = Typography().copy(
-                headlineLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Normal),
-                titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-                titleMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-                bodyLarge = TextStyle(fontSize = 16.sp),
-                bodyMedium = TextStyle(fontSize = 16.sp),
-                bodySmall = TextStyle(fontSize = 16.sp),
-                labelLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium),
-                labelMedium = TextStyle(fontSize = 16.sp),
-                labelSmall = TextStyle(fontSize = 16.sp)
+                headlineLarge = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Normal),
+                titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+                titleMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+                bodyLarge = TextStyle(fontSize = 14.sp),
+                bodyMedium = TextStyle(fontSize = 14.sp),
+                bodySmall = TextStyle(fontSize = 14.sp),
+                labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                labelMedium = TextStyle(fontSize = 14.sp),
+                labelSmall = TextStyle(fontSize = 14.sp)
             )
             MaterialTheme(colorScheme = scheme, typography = appTypography) {
                 Surface(
@@ -410,7 +410,7 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
@@ -420,14 +420,14 @@ private fun BackupScreen() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
                         label = { Text("Port") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(90.dp).onFocusChanged { focusState ->
+                        modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
                             if (!focusState.isFocused && nasPort.isBlank()) nasPort = "5001"
                         }
                     )
@@ -445,13 +445,10 @@ private fun BackupScreen() {
                         password = it
                         passwordSaved = false
                     },
-                    label = {
-                        if (!passwordSaved || passwordFocused) Text("Passwort")
-                    },
+                    label = { Text("Passwort") },
                     placeholder = {
                         when {
                             passwordSaved && password.isEmpty() && !passwordFocused -> Text("·····")
-                            !passwordSaved && password.isEmpty() && !passwordFocused -> Text("Passwort")
                         }
                     },
                     visualTransformation = if (passwordVisible && password.isNotEmpty()) VisualTransformation.None else PasswordVisualTransformation(),

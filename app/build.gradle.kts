@@ -25,12 +25,6 @@ android {
     }
 
     signingConfigs {
-        create("claudeDebug") {
-            storeFile = file("sbp-debug.keystore")
-            storePassword = "sbpdebug"
-            keyAlias = "sbpdebug"
-            keyPassword = "sbpdebug"
-        }
         create("stable") {
             val keyPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (!keyPath.isNullOrBlank()) {
@@ -44,13 +38,16 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("claudeDebug")
+            // Lokale Debug-Builds verwenden den normalen Android-Debug-Keystore.
         }
         release {
-            if (!System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("stable")
+            val keyPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            check(!keyPath.isNullOrBlank()) {
+                "ANDROID_KEYSTORE_PATH fehlt. Release-Builds müssen mit dem dauerhaften SynoCourier-Schlüssel signiert werden."
             }
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("stable")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

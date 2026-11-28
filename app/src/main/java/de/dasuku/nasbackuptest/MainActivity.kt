@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 238)
+        window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.rgb(241, 229, 208)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
                 onPrimary = Color.White,
                 secondary = Color(0xFF526A91),
                 onSecondary = Color.White,
-                background = Color(0xFFF3F5F8),
+                background = Color.White,
                 onBackground = Color(0xFF202939),
                 surface = Color(0xFFFFFFFF),
                 onSurface = Color(0xFF202939),
@@ -144,6 +144,7 @@ private fun BackupScreen() {
     var password by remember { mutableStateOf("") }
     var storedPassword by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
     var passwordVisible by remember { mutableStateOf(false) }
+    var passwordFocused by remember { mutableStateOf(false) }
     var passwordSaved by remember { mutableStateOf(!initialConfig?.password.isNullOrEmpty()) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
@@ -362,7 +363,7 @@ private fun BackupScreen() {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("SynoCourier", style = MaterialTheme.typography.headlineLarge)
@@ -378,6 +379,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1E5D0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -390,7 +392,7 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("https://", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
@@ -400,15 +402,16 @@ private fun BackupScreen() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":")
+                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
                         label = { Text("Port") },
-                        placeholder = { Text("5001") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(76.dp)
+                        modifier = Modifier.width(76.dp).onFocusChanged { focusState ->
+                            if (!focusState.isFocused && nasPort.isBlank()) nasPort = "5001"
+                        }
                     )
                 }
                 OutlinedTextField(
@@ -424,9 +427,9 @@ private fun BackupScreen() {
                         password = it
                         passwordSaved = false
                     },
-                    label = { Text("DSM-Passwort") },
+                    label = { Text("Passwort") },
                     placeholder = {
-                        if (passwordSaved && password.isEmpty()) Text("Gespeichertes Passwort hinterlegt ········")
+                        if (passwordSaved && password.isEmpty() && !passwordFocused) Text("·····")
                     },
                     visualTransformation = if (passwordVisible && password.isNotEmpty()) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
@@ -447,15 +450,11 @@ private fun BackupScreen() {
                         }
                     },
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        passwordFocused = focusState.isFocused
                         if (!focusState.isFocused) passwordVisible = false
                     }
                 )
-                if (passwordSaved && password.isEmpty()) {
-                    Text("Passwort sicher gespeichert. Bei einer Änderung einfach neu eingeben.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                OutlinedTextField(
+OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
                     label = { Text("Zielordner innerhalb der Freigabe") },

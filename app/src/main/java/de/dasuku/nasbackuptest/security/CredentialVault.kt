@@ -13,8 +13,8 @@ import java.security.KeyStore
 import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
-import javax.crypto.SecretKeyFactory
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 object CredentialVault {
@@ -85,15 +85,21 @@ object CredentialVault {
             val keyInfo = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
                 .getKeySpec(key, KeyInfo::class.java)
             if (Build.VERSION.SDK_INT >= 31) {
-                when (keyInfo.securityLevel) {
-                    KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (hardwaregestützt)"
-                    KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (hardwaregestützt)"
+                // Reflection avoids compile-time dependence on KeyInfo API additions.
+                when (keyInfo.javaClass.getMethod("getSecurityLevel").invoke(keyInfo) as Int) {
+                    2 -> "StrongBox (hardwaregestützt)"
+                    1 -> "TEE (hardwaregestützt)"
                     else -> "Software-Keystore"
                 }
-            } else if (keyInfo.isInsideSecureHardware) {
-                "Hardwaregestützter Android-Keystore"
             } else {
-                "Software-Keystore"
+                val hardwareBacked = keyInfo.javaClass
+                    .getMethod("isInsideSecureHardware")
+                    .invoke(keyInfo) as Boolean
+                if (hardwareBacked) {
+                    "Hardwaregestützter Android-Keystore"
+                } else {
+                    "Software-Keystore"
+                }
             }
         }.getOrElse {
             "Android Keystore aktiv (Hardwarestatus nicht ermittelbar: ${it.javaClass.simpleName})"

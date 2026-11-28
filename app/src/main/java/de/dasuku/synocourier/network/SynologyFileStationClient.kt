@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
@@ -27,7 +28,8 @@ import javax.net.ssl.X509TrustManager
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
  * dateibasierter Streaming-Upload und anschließende serverseitige Größenkontrolle.
  */
-class SynologyFileStationClient(private val config: BackupConfig) {
+class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int? = null) {
+    private val deadlineNanos = timeoutMs?.let { System.nanoTime() + it.toLong() * 1_000_000L }
     private val endpoint = URI(config.nasUrl.trim())
     private val host = endpoint.host
     private val port = endpoint.port.takeIf { it > 0 } ?: 443
@@ -247,8 +249,9 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         val full = if (normalized.startsWith("webapi/")) normalized else "webapi/$normalized"
         val url = URL("https", host, port, "$basePath/$full")
         val connection = url.openConnection() as HttpsURLConnection
-        connection.connectTimeout = 20_000
-        connection.readTimeout = 120_000
+        val remainingTimeout = remainingTimeoutMs()
+        connection.connectTimeout = remainingTimeout ?: 20_000
+        connection.readTimeout = remainingTimeout ?: 120_000
         connection.instanceFollowRedirects = false
         socketFactory?.let { connection.sslSocketFactory = it }
         if (pin != null) {
@@ -256,6 +259,17 @@ class SynologyFileStationClient(private val config: BackupConfig) {
             connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
         return connection
+    }
+
+    private fun remainingTimeoutMs(): Int? {
+        val deadline = deadlineNanos ?: return null
+        val remainingNanos = deadline - System.nanoTime()
+        if (remainingNanos <= 0L) {
+            throw SocketTimeoutException("Verbindungstest nach fünf Sekunden abgebrochen.")
+        }
+        return ((remainingNanos + 999_999L) / 1_000_000L)
+            .coerceIn(1L, Int.MAX_VALUE.toLong())
+            .toInt()
     }
 
     private fun readJson(connection: HttpsURLConnection): JSONObject {

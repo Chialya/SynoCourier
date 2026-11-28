@@ -23,6 +23,7 @@ jobs:
           persist-credentials: true
 
       - name: Download and integrate SynoCourier logo
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets

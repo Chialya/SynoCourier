@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -111,16 +114,23 @@ class MainActivity : ComponentActivity() {
                 onSurfaceVariant = ink,
                 outline = ink
             )
-            val appTypography = Typography().copy(
-                headlineLarge = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Normal),
-                titleLarge = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
-                titleMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
-                bodyLarge = TextStyle(fontSize = 14.sp),
-                bodyMedium = TextStyle(fontSize = 14.sp),
-                bodySmall = TextStyle(fontSize = 14.sp),
-                labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                labelMedium = TextStyle(fontSize = 14.sp),
-                labelSmall = TextStyle(fontSize = 14.sp)
+            val baseTypography = Typography()
+            val appTypography = baseTypography.copy(
+                displayLarge = baseTypography.displayLarge.copy(fontSize = 22.sp),
+                displayMedium = baseTypography.displayMedium.copy(fontSize = 22.sp),
+                displaySmall = baseTypography.displaySmall.copy(fontSize = 22.sp),
+                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Normal),
+                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 22.sp),
+                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 22.sp),
+                titleLarge = baseTypography.titleLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                titleMedium = baseTypography.titleMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp),
+                bodyLarge = baseTypography.bodyLarge.copy(fontSize = 14.sp),
+                bodyMedium = baseTypography.bodyMedium.copy(fontSize = 14.sp),
+                bodySmall = baseTypography.bodySmall.copy(fontSize = 12.sp),
+                labelLarge = baseTypography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                labelMedium = baseTypography.labelMedium.copy(fontSize = 14.sp),
+                labelSmall = baseTypography.labelSmall.copy(fontSize = 12.sp)
             )
             MaterialTheme(colorScheme = scheme, typography = appTypography) {
                 Surface(
@@ -138,6 +148,7 @@ class MainActivity : ComponentActivity() {
 private fun BackupScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val backupPermissions = remember {
         arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
@@ -373,6 +384,10 @@ private fun BackupScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { focusManager.clearFocus() }
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -414,7 +429,7 @@ private fun BackupScreen() {
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
-                        label = { Text("NAS-Adresse") },
+                        label = { Text("NAS-Adresse", style = MaterialTheme.typography.bodyMedium) },
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -424,7 +439,7 @@ private fun BackupScreen() {
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port") },
+                        label = { Text("Port", style = MaterialTheme.typography.bodyMedium) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
@@ -435,7 +450,7 @@ private fun BackupScreen() {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("DSM-Benutzername") },
+                    label = { Text("DSM-Benutzername", style = MaterialTheme.typography.bodyMedium) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -447,7 +462,7 @@ private fun BackupScreen() {
                         password = it
                         passwordSaved = false
                     },
-                    label = { Text("Passwort") },
+                    label = { Text("Passwort", style = MaterialTheme.typography.bodyMedium) },
                     visualTransformation = if (showingSavedPasswordPlaceholder || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -474,7 +489,7 @@ private fun BackupScreen() {
 OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der Freigabe") },
+                    label = { Text("Zielordner innerhalb der Freigabe", style = MaterialTheme.typography.bodyMedium) },
                     placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -482,7 +497,7 @@ OutlinedTextField(
                 OutlinedTextField(
                     value = certPin,
                     onValueChange = { certPin = it },
-                    label = { Text("NAS-Zertifikat SHA-256 (optional)") },
+                    label = { Text("NAS-Zertifikat SHA-256 (optional)", style = MaterialTheme.typography.bodyMedium) },
                     placeholder = { Text("64 Hex-Zeichen; leer = Android-Systemprüfung") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -499,6 +514,7 @@ OutlinedTextField(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
+                            focusManager.clearFocus()
                             try {
                                 val saved = saveConfig()
                                 storedPassword = saved.password

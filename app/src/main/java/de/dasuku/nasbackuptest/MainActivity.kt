@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
@@ -176,6 +177,7 @@ private fun BackupScreen() {
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var saveMessage by remember { mutableStateOf("") }
     var connectionInfo by remember { mutableStateOf("") }
     var connectionError by remember { mutableStateOf("") }
     var scheduleMessage by remember { mutableStateOf("") }
@@ -439,7 +441,9 @@ private fun BackupScreen() {
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) passwordVisible = false
+                    }
                 )
                 if (passwordSaved && password.isEmpty()) {
                     Text("Passwort sicher gespeichert. Bei einer Änderung einfach neu eingeben.",
@@ -481,14 +485,15 @@ private fun BackupScreen() {
                                 passwordVisible = false
                                 passwordSaved = true
                                 status = "Einstellungen verschlüsselt gespeichert."
+                                saveMessage = "Einstellungen sicher gespeichert."
                                 saving = true
                             } catch (e: Exception) {
-                                status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
+                                saveMessage = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+                                status = saveMessage
                             }
                         },
                         enabled = !busy && !saving,
-                        modifier = Modifier.weight(1f)
-                    ,
+                        modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
                         )
@@ -505,6 +510,11 @@ private fun BackupScreen() {
                             }
                         } else Text("Verbindung testen")
                     }
+                }
+                if (saveMessage.isNotBlank()) {
+                    Text(saveMessage, style = MaterialTheme.typography.bodySmall,
+                        color = if (saveMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        fontFamily = FontFamily.Monospace)
                 }
                 if (connectionError.isNotBlank()) {
                     Text(

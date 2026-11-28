@@ -11,7 +11,8 @@ data class BackupConfig(
     val backupHour: Int,
     val backupMinute: Int,
     val requireCharging: Boolean,
-    val certPin: String = ""
+    val certPin: String = "",
+    val acceptSelfSignedCertificates: Boolean = false
 ) {
     fun validate() {
         val uri = runCatching { URI(nasUrl.trim()) }.getOrNull()
@@ -37,6 +38,9 @@ data class BackupConfig(
         require(pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })) {
             "Der NAS-Zertifikat-Fingerprint muss aus 64 SHA-256-Hex-Zeichen bestehen."
         }
+        require(!acceptSelfSignedCertificates || pin.isNotEmpty()) {
+            "Für selbstsignierte Zertifikate muss ein SHA-256-Fingerabdruck hinterlegt sein."
+        }
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -48,6 +52,7 @@ data class BackupConfig(
         .put("backupMinute", backupMinute)
         .put("requireCharging", requireCharging)
         .put("certPin", certPin)
+        .put("acceptSelfSignedCertificates", acceptSelfSignedCertificates)
 
     companion object {
         fun fromJson(json: JSONObject): BackupConfig = BackupConfig(
@@ -58,7 +63,8 @@ data class BackupConfig(
             backupHour = json.optInt("backupHour", 3),
             backupMinute = json.optInt("backupMinute", 0),
             requireCharging = json.optBoolean("requireCharging", false),
-            certPin = json.optString("certPin", "")
+            certPin = json.optString("certPin", ""),
+            acceptSelfSignedCertificates = json.optBoolean("acceptSelfSignedCertificates", false)
         )
     }
 }

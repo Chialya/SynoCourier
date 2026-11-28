@@ -15,6 +15,8 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.locks.ReentrantLock
 
 object BackupManager {
+    data class ConnectionResult(val message: String, val apiInfo: String)
+
     data class Outcome(
         val ok: Boolean,
         val retryable: Boolean,
@@ -101,12 +103,15 @@ object BackupManager {
         }
     }
 
-    fun testConnection(config: BackupConfig): String {
+    fun testConnection(config: BackupConfig): ConnectionResult {
         config.validate()
         val client = SynologyFileStationClient(config)
         try {
             client.login()
-            return "Verbindung und DSM-Anmeldung erfolgreich."
+            return ConnectionResult(
+                "Verbindung und DSM-Anmeldung erfolgreich.",
+                client.apiInformation()
+            )
         } finally {
             client.logoutQuietly()
         }

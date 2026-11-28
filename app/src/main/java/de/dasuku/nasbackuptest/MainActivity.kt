@@ -522,7 +522,7 @@ OutlinedTextField(
                 }
                 Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore(" (")}",
+                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -454,24 +454,63 @@ private fun BackupScreen() {
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    OutlinedTextField(
-                        value = hourText,
-                        onValueChange = { hourText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Stunde") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                    Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = dailyEnabled,
+                        enabled = !busy,
+                        onCheckedChange = { enabled ->
+                            try {
+                                if (enabled) {
+                                    saveConfig()
+                                    BackupScheduler.scheduleDaily(context)
+                                    dailyEnabled = true
+                                    status = "Tägliches Backup wurde eingeplant."
+                                } else {
+                                    BackupScheduler.cancel(context)
+                                    dailyEnabled = false
+                                    status = "Täglicher Backup-Zeitplan wurde deaktiviert."
+                                }
+                            } catch (e: Exception) {
+                                dailyEnabled = false
+                                status = e.message ?: "Zeitplan konnte nicht geändert werden."
+                            }
+                        }
                     )
-                    OutlinedTextField(
-                        value = minuteText,
-                        onValueChange = { minuteText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Minute") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
+                        style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        onClick = {
+                            val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
+                            val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                            TimePickerDialog(
+                                context,
+                                { _, selectedHour, selectedMinute ->
+                                    hourText = selectedHour.toString()
+                                    minuteText = selectedMinute.toString().padStart(2, '0')
+                                    if (dailyEnabled) {
+                                        runCatching {
+                                            saveConfig()
+                                            BackupScheduler.scheduleDaily(context)
+                                        }.onFailure {
+                                            status = it.message ?: "Uhrzeit konnte nicht gespeichert werden."
+                                        }
+                                    }
+                                },
+                                hour,
+                                minute,
+                                true
+                            ).show()
+                        }
+                    ) { Text("✎ Ändern") }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -483,34 +522,6 @@ private fun BackupScreen() {
                         checked = requireCharging,
                         onCheckedChange = { requireCharging = it }
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            try {
-                                saveConfig()
-                                BackupScheduler.scheduleDaily(context)
-                                dailyEnabled = true
-                                status = "Tägliches Backup wurde eingeplant. Android kann den genauen Startzeitpunkt verschieben."
-                            } catch (e: Exception) {
-                                status = e.message ?: "Zeitplan konnte nicht aktiviert werden."
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Aktivieren") }
-                    TextButton(
-                        onClick = {
-                            BackupScheduler.cancel(context)
-                            dailyEnabled = false
-                            status = "Täglicher Backup-Zeitplan wurde deaktiviert."
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Deaktivieren") }
                 }
                 Text(
                     if (dailyEnabled) "Zeitplan: aktiviert" else "Zeitplan: deaktiviert",

@@ -152,6 +152,8 @@ private fun BackupScreen() {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
+        uncheckedTrackColor = Color.Transparent,
+        uncheckedBorderColor = Color(0xFFE8DEC8),
         disabledUncheckedTrackColor = Color.Transparent,
         disabledUncheckedBorderColor = Color(0xFFE8DEC8),
         disabledCheckedTrackColor = Color(0xFFE8DEC8),
@@ -348,14 +350,18 @@ private fun BackupScreen() {
             busy = true
             nasFeedback = "Verbindungstest läuft ..."
             try {
-                val result = kotlinx.coroutines.withTimeout(5_000) {
+                val result = kotlinx.coroutines.withTimeout(15_000) {
                     withContext(Dispatchers.IO) {
                         BackupManager.testConnection(config)
                     }
                 }
                 nasFeedback = result.message
             } catch (e: Exception) {
-                nasFeedback = "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
+                nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                    "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
+                } else {
+                    "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
+                }
             } finally {
                 busy = false
             }

@@ -10,8 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Typography
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,17 +42,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.backup.BackupManager
@@ -83,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 dark -> darkColorScheme()
                 else -> lightColorScheme()
             }
-            MaterialTheme(colorScheme = scheme, typography = SynoTypography) {
+            MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     BackupScreen()
                 }
@@ -96,8 +86,6 @@ class MainActivity : ComponentActivity() {
 private fun BackupScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-    var passwordFocused by remember { mutableStateOf(false) }
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val backupPermissions = remember {
         arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
@@ -280,10 +268,6 @@ private fun BackupScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { focusManager.clearFocus() }
             .verticalScroll(rememberScrollState())
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -310,6 +294,7 @@ private fun BackupScreen() {
                     value = nasUrl,
                     onValueChange = { nasUrl = it },
                     label = { Text("NAS-Adresse (HTTPS)") },
+                    placeholder = { Text("https://nas.example.de:5001") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth()
@@ -325,16 +310,15 @@ private fun BackupScreen() {
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("DSM-Passwort") },
-                    visualTransformation = if (password.isNotEmpty() && !passwordFocused) FixedFiveDotsTransformation else PasswordVisualTransformation(),
+                    visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { passwordFocused = it.isFocused }
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
                     label = { Text("Zielordner innerhalb der Freigabe") },
+                    placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -342,6 +326,7 @@ private fun BackupScreen() {
                     value = certPin,
                     onValueChange = { certPin = it },
                     label = { Text("NAS-Zertifikat SHA-256 (optional)") },
+                    placeholder = { Text("64 Hex-Zeichen; leer = Android-Systemprüfung") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -357,7 +342,6 @@ private fun BackupScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            focusManager.clearFocus()
                             try {
                                 saveConfig()
                                 status = "Einstellungen verschlüsselt gespeichert."
@@ -369,7 +353,7 @@ private fun BackupScreen() {
                         modifier = Modifier.weight(1f)
                     ) { Text("Speichern") }
                     Button(
-                        onClick = { focusManager.clearFocus(); testConnection() },
+                        onClick = { testConnection() },
                         enabled = !busy,
                         modifier = Modifier.weight(1f)
                     ) { Text("Verbindung testen") }
@@ -429,7 +413,6 @@ private fun BackupScreen() {
                 ) {
                     Button(
                         onClick = {
-                            focusManager.clearFocus()
                             try {
                                 saveConfig()
                                 BackupScheduler.scheduleDaily(context)
@@ -545,36 +528,3 @@ private fun BackupScreen() {
 
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
-
-
-private val SynoTypography: Typography = Typography().let { base ->
-    base.copy(
-        displayLarge = base.displayLarge.copy(fontSize = 22.sp),
-        displayMedium = base.displayMedium.copy(fontSize = 22.sp),
-        displaySmall = base.displaySmall.copy(fontSize = 22.sp),
-        headlineLarge = base.headlineLarge.copy(fontSize = 22.sp),
-        headlineMedium = base.headlineMedium.copy(fontSize = 22.sp),
-        headlineSmall = base.headlineSmall.copy(fontSize = 22.sp),
-        titleLarge = base.titleLarge.copy(fontSize = 14.sp),
-        titleMedium = base.titleMedium.copy(fontSize = 14.sp),
-        titleSmall = base.titleSmall.copy(fontSize = 14.sp),
-        bodyLarge = base.bodyLarge.copy(fontSize = 14.sp),
-        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp),
-        bodySmall = base.bodySmall.copy(fontSize = 12.sp),
-        labelLarge = base.labelLarge.copy(fontSize = 14.sp),
-        labelMedium = base.labelMedium.copy(fontSize = 14.sp),
-        labelSmall = base.labelSmall.copy(fontSize = 12.sp)
-    )
-}
-
-private object FixedFiveDotsTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (text.isEmpty()) return TransformedText(AnnotatedString(""), OffsetMapping.Identity)
-        val originalLength = text.length
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = offset.coerceIn(0, 5)
-            override fun transformedToOriginal(offset: Int): Int = offset.coerceIn(0, originalLength)
-        }
-        return TransformedText(AnnotatedString("•••••"), mapping)
-    }
-}

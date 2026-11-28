@@ -421,6 +421,20 @@ private fun BackupScreen() {
                         } else Text("Verbindung testen")
                     }
                 }
+                if (connectionError.isNotBlank()) {
+                    Text(connectionError, color = MaterialTheme.colorScheme.error)
+                }
+                if (connectionInfo.isNotBlank()) {
+                    Text("DSM-API-Informationen", style = MaterialTheme.typography.titleSmall)
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                        Text(
+                            connectionInfo,
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
             }
         }
 

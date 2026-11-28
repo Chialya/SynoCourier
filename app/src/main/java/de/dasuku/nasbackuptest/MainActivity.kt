@@ -328,15 +328,32 @@ private fun BackupScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Synology NAS", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = nasUrl,
-                    onValueChange = { nasUrl = it },
-                    label = { Text("NAS-Adresse (HTTPS)") },
-                    placeholder = { Text("https://nas.example.de:5001") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("https://", style = MaterialTheme.typography.bodyLarge)
+                    OutlinedTextField(
+                        value = nasHost,
+                        onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
+                        label = { Text("NAS-Adresse") },
+                        placeholder = { Text("nas.example.de") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(":")
+                    OutlinedTextField(
+                        value = nasPort,
+                        onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Port") },
+                        placeholder = { Text("5001") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(92.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },

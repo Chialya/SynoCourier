@@ -292,6 +292,7 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
+        showInitialPasswordDots = false
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
             nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
             requestRuntimePermissions()
@@ -308,8 +309,10 @@ private fun BackupScreen() {
             busy = true
             nasFeedback = "Verbindungstest läuft ..."
             try {
-                val result = withContext(Dispatchers.IO) {
-                    BackupManager.testConnection(config)
+                val result = kotlinx.coroutines.withTimeout(5_000) {
+                    withContext(Dispatchers.IO) {
+                        BackupManager.testConnection(config)
+                    }
                 }
                 nasFeedback = result.message
             } catch (e: Exception) {
@@ -500,6 +503,7 @@ OutlinedTextField(
                             focusManager.clearFocus()
                             try {
                                 saveConfig()
+                                showInitialPasswordDots = false
                                 nasFeedback = "Einstellungen sicher gespeichert."
                                 saving = true
                             } catch (e: Exception) {
@@ -539,7 +543,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -670,7 +674,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -725,7 +729,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(

@@ -22,8 +22,7 @@ jobs:
         with:
           persist-credentials: true
 
-      - name: Download and integrate SynoCourier logo
-        if: github.event_name != 'pull_request'
+      - name: Generate SynoCourier launcher icons
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets
@@ -85,12 +84,14 @@ jobs:
           )
           PY
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/AndroidManifest.xml app/src/main/res app/src/main/assets/synocourier-logo.png
-          if ! git diff --cached --quiet; then
-            git commit -m "Add SynoCourier adaptive launcher logo"
-            git push origin HEAD:main
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/AndroidManifest.xml app/src/main/res app/src/main/assets/synocourier-logo.png
+            if ! git diff --cached --quiet; then
+              git commit -m "Generate SynoCourier launcher icons"
+              git push origin HEAD:main
+            fi
           fi
 
       - name: Set up Java

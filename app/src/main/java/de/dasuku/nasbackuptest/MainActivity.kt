@@ -508,7 +508,7 @@ OutlinedTextField(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "Ein eingetragener Fingerabdruck wird zusätzlich zur Zertifikatsprüfung kontrolliert.",
+                    if (acceptSelfSignedCertificates) "Bei aktivierter Option wird das NAS-Zertifikat ausschließlich anhand des SHA-256-Fingerabdrucks geprüft." else "Ein eingetragener Fingerabdruck wird zusätzlich zur Android-Systemprüfung kontrolliert.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -522,7 +522,7 @@ OutlinedTextField(
                 }
                 Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore(\" (\")}",
+                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore(" (")}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

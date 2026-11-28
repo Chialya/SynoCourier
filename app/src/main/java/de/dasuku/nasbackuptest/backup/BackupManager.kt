@@ -105,7 +105,7 @@ object BackupManager {
 
     fun testConnection(config: BackupConfig): ConnectionResult {
         config.validate()
-        val client = SynologyFileStationClient(config)
+        val client = SynologyFileStationClient(config, timeoutMs = 5_000)
         try {
             client.login()
             return ConnectionResult(

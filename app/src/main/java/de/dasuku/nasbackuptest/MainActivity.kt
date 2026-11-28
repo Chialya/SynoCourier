@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFE8E2D9)
+            val sand = Color(0xFFE8DEC8)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -169,11 +169,9 @@ private fun BackupScreen() {
     var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
     var nasPort by remember { mutableStateOf((initialUri?.port?.takeIf { it > 0 } ?: 5001).toString()) }
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
-    var password by remember { mutableStateOf("") }
-    var storedPassword by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
+    var password by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
+    var showInitialPasswordDots by remember { mutableStateOf(!initialConfig?.password.isNullOrEmpty()) }
     var passwordVisible by remember { mutableStateOf(false) }
-    var passwordFocused by remember { mutableStateOf(false) }
-    var passwordSaved by remember { mutableStateOf(!initialConfig?.password.isNullOrEmpty()) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
@@ -209,9 +207,7 @@ private fun BackupScreen() {
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var saveMessage by remember { mutableStateOf("") }
-    var connectionInfo by remember { mutableStateOf("") }
-    var connectionError by remember { mutableStateOf("") }
+    var nasFeedback by remember { mutableStateOf("") }
     var scheduleMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
     var localNetworkGranted by remember {
@@ -277,7 +273,7 @@ private fun BackupScreen() {
     fun currentConfig(): BackupConfig = BackupConfig(
         nasUrl = "https://" + nasHost.trim().removePrefix("https://").removeSuffix("/") + ":" + (nasPort.toIntOrNull() ?: 5001),
         username = username.trim(),
-        password = password.ifBlank { storedPassword },
+        password = password,
         targetPath = targetPath.trim(),
         backupHour = hourText.toIntOrNull() ?: -1,
         backupMinute = minuteText.toIntOrNull() ?: -1,
@@ -297,33 +293,27 @@ private fun BackupScreen() {
 
     fun testConnection() {
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            connectionError = "Berechtigung ACCESS_LOCAL_NETWORK fehlt. Bitte „Geräte in der Nähe“ erlauben."
-            status = "Lokaler Netzwerkzugriff nicht freigegeben."
+            nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
             requestRuntimePermissions()
             return
         }
         val config = try {
             currentConfig().also { it.validate() }
         } catch (e: Exception) {
-            connectionError = e.message ?: "Bitte prüfe die NAS-Einstellungen."
-            status = "Verbindungstest konnte nicht gestartet werden."
+            nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
             return
         }
 
         scope.launch {
             busy = true
-            status = "Verbindung zur NAS wird geprüft ..."
+            nasFeedback = "Verbindungstest läuft ..."
             try {
                 val result = withContext(Dispatchers.IO) {
                     BackupManager.testConnection(config)
                 }
-                status = result.message
-                connectionInfo = result.apiInfo
-                connectionError = ""
+                nasFeedback = result.message
             } catch (e: Exception) {
-                connectionError = e.message ?: "Unbekannter Verbindungsfehler"
-                status = "Verbindungstest fehlgeschlagen."
-                connectionInfo = ""
+                nasFeedback = "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
             } finally {
                 busy = false
             }
@@ -343,12 +333,7 @@ private fun BackupScreen() {
         }
 
         val config = try {
-            saveConfig().also {
-                storedPassword = it.password
-                password = ""
-                passwordVisible = false
-                passwordSaved = true
-            }
+            saveConfig()
         } catch (e: Exception) {
             status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
             return
@@ -411,7 +396,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -424,21 +409,21 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    Text("https://", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
-                        label = { Text("NAS-Adresse", style = MaterialTheme.typography.bodyMedium) },
+                        label = { Text("NAS-Adresse", style = MaterialTheme.typography.bodySmall) },
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    Text(":", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port", style = MaterialTheme.typography.bodyMedium) },
+                        label = { Text("Port", style = MaterialTheme.typography.bodySmall) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
@@ -449,20 +434,19 @@ private fun BackupScreen() {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("DSM-Benutzername", style = MaterialTheme.typography.bodyMedium) },
+                    label = { Text("DSM-Benutzername", style = MaterialTheme.typography.bodySmall) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                val showingSavedPasswordPlaceholder =
-                    passwordSaved && password.isEmpty() && !passwordFocused
                 OutlinedTextField(
-                    value = if (showingSavedPasswordPlaceholder) "·····" else password,
+                    value = if (showInitialPasswordDots) "·····" else password,
                     onValueChange = {
                         password = it
-                        passwordSaved = false
+                        showInitialPasswordDots = false
                     },
-                    label = { Text("Passwort", style = MaterialTheme.typography.bodyMedium) },
-                    visualTransformation = if (showingSavedPasswordPlaceholder || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
+                    label = { Text("Passwort", style = MaterialTheme.typography.bodySmall) },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    visualTransformation = if (showInitialPasswordDots || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
@@ -472,7 +456,7 @@ private fun BackupScreen() {
                     trailingIcon = {
                         IconButton(
                             onClick = { if (password.isNotEmpty()) passwordVisible = !passwordVisible },
-                            enabled = password.isNotEmpty()
+                            enabled = !showInitialPasswordDots && password.isNotEmpty()
                         ) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
@@ -481,14 +465,14 @@ private fun BackupScreen() {
                         }
                     },
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        passwordFocused = focusState.isFocused
+                        if (focusState.isFocused) showInitialPasswordDots = false
                         if (!focusState.isFocused) passwordVisible = false
                     }
                 )
 OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der Freigabe", style = MaterialTheme.typography.bodyMedium) },
+                    label = { Text("Zielordner innerhalb der Freigabe", style = MaterialTheme.typography.bodySmall) },
                     placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -496,7 +480,7 @@ OutlinedTextField(
                 OutlinedTextField(
                     value = certPin,
                     onValueChange = { certPin = it },
-                    label = { Text("NAS-Zertifikat SHA-256 (optional)", style = MaterialTheme.typography.bodyMedium) },
+                    label = { Text("NAS-Zertifikat SHA-256 (optional)", style = MaterialTheme.typography.bodySmall) },
                     placeholder = { Text("64 Hex-Zeichen; leer = Android-Systemprüfung") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -515,17 +499,11 @@ OutlinedTextField(
                         onClick = {
                             focusManager.clearFocus()
                             try {
-                                val saved = saveConfig()
-                                storedPassword = saved.password
-                                password = ""
-                                passwordVisible = false
-                                passwordSaved = true
-                                status = "Einstellungen verschlüsselt gespeichert."
-                                saveMessage = "Einstellungen sicher gespeichert."
+                                saveConfig()
+                                nasFeedback = "Einstellungen sicher gespeichert."
                                 saving = true
                             } catch (e: Exception) {
-                                saveMessage = "Fehler: " + (e.message ?: e.javaClass.simpleName)
-                                status = saveMessage
+                                nasFeedback = "Fehler: " + (e.message ?: e.javaClass.simpleName)
                             }
                         },
                         enabled = !busy && !saving,
@@ -547,28 +525,16 @@ OutlinedTextField(
                         } else Text("Verbindung testen")
                     }
                 }
-                if (saveMessage.isNotBlank()) {
-                    Text(saveMessage, style = MaterialTheme.typography.bodySmall,
-                        color = if (saveMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                }
-                if (connectionError.isNotBlank()) {
+                if (nasFeedback.isNotBlank()) {
                     Text(
-                        "Fehler: " + connectionError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                if (connectionInfo.isNotBlank()) {
-                    Text("Verbindung erfolgreich · DSM-API", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text(
-                        connectionInfo,
-                        modifier = Modifier.fillMaxWidth(),
+                        nasFeedback,
+                        color = if (nasFeedback.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
+                            }
         }
 
         Card(
@@ -601,10 +567,7 @@ OutlinedTextField(
                                 scheduleMessage = if (enabled) "Zeitplan wird eingerichtet ..." else "Zeitplan wird deaktiviert ..."
                                 try {
                                     if (enabled) {
-                                        val saved = saveConfig()
-                                        storedPassword = saved.password
-                                        password = ""
-                                        passwordSaved = true
+                                        saveConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         dailyEnabled = true
                                         scheduleMessage = "Zeitplan aktiviert. Nächster Lauf: " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr."
@@ -650,11 +613,7 @@ OutlinedTextField(
                                         scope.launch {
                                             scheduleBusy = true
                                             try {
-                                                val saved = saveConfig()
-                                                storedPassword = saved.password
-                                                password = ""
-                                                passwordVisible = false
-                                                passwordSaved = true
+                                                saveConfig()
                                                 withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                                 scheduleMessage = "Zeitplan aktualisiert."
                                             } catch (e: Exception) {
@@ -687,11 +646,7 @@ OutlinedTextField(
                                 scope.launch {
                                     scheduleBusy = true
                                     try {
-                                        val saved = saveConfig()
-                                        storedPassword = saved.password
-                                        password = ""
-                                        passwordVisible = false
-                                        passwordSaved = true
+                                        saveConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         scheduleMessage = "Zeitplan aktualisiert."
                                     } catch (e: Exception) {

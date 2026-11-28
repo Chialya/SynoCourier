@@ -9,11 +9,11 @@ import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import de.dasuku.synocourier.model.BackupConfig
 import org.json.JSONObject
-import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKeyFactory
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
@@ -82,7 +82,7 @@ object CredentialVault {
     fun securityLevel(): String {
         val key = getOrCreateKey()
         return runCatching {
-            val keyInfo = KeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+            val keyInfo = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
                 .getKeySpec(key, KeyInfo::class.java)
             if (Build.VERSION.SDK_INT >= 31) {
                 when (keyInfo.securityLevel) {
@@ -96,7 +96,7 @@ object CredentialVault {
                 "Software-Keystore"
             }
         }.getOrElse {
-            "Android Keystore aktiv (Hardwarestatus nicht ermittelbar)"
+            "Android Keystore aktiv (Hardwarestatus nicht ermittelbar: ${it.javaClass.simpleName})"
         }
     }
 

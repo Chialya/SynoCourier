@@ -622,7 +622,11 @@ private fun BackupScreen() {
                                         scope.launch {
                                             scheduleBusy = true
                                             try {
-                                                saveConfig()
+                                                val saved = saveConfig()
+                                                storedPassword = saved.password
+                                                password = ""
+                                                passwordVisible = false
+                                                passwordSaved = true
                                                 withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                                 scheduleMessage = "Zeitplan aktualisiert."
                                             } catch (e: Exception) {
@@ -655,7 +659,11 @@ private fun BackupScreen() {
                                 scope.launch {
                                     scheduleBusy = true
                                     try {
-                                        saveConfig()
+                                        val saved = saveConfig()
+                                        storedPassword = saved.password
+                                        password = ""
+                                        passwordVisible = false
+                                        passwordSaved = true
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         scheduleMessage = "Zeitplan aktualisiert."
                                     } catch (e: Exception) {

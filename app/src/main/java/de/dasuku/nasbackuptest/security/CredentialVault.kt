@@ -81,19 +81,22 @@ object CredentialVault {
 
     fun securityLevel(): String {
         val key = getOrCreateKey()
-        val keyInfo = KeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
-            .getKeySpec(key, KeyInfo::class.java)
-
-        return if (Build.VERSION.SDK_INT >= 31) {
-            when (keyInfo.securityLevel) {
-                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (hardwaregestützt)"
-                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (hardwaregestützt)"
-                else -> "Software-Keystore (kein Hardware-Schutz verfügbar)"
+        return runCatching {
+            val keyInfo = KeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+                .getKeySpec(key, KeyInfo::class.java)
+            if (Build.VERSION.SDK_INT >= 31) {
+                when (keyInfo.securityLevel) {
+                    KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (hardwaregestützt)"
+                    KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (hardwaregestützt)"
+                    else -> "Software-Keystore"
+                }
+            } else if (keyInfo.isInsideSecureHardware) {
+                "Hardwaregestützter Android-Keystore"
+            } else {
+                "Software-Keystore"
             }
-        } else if (keyInfo.isInsideSecureHardware) {
-            "Hardwaregestützter Android-Keystore"
-        } else {
-            "Software-Keystore"
+        }.getOrElse {
+            "Android Keystore aktiv (Hardwarestatus nicht ermittelbar)"
         }
     }
 

@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build SynoCourier APK
+    name: Build signed SynoCourier release APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -36,33 +39,48 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
 
-      - name: Prepare stable signing key
+      - name: Prepare permanent signing key
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.DSK_SIGNING }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/synocourier-signing.jks"
-          else
-            echo "No permanent signing key configured; using temporary debug signing."
-          fi
-
-      - name: Prepare fixed debug signing key
-        run: |
-          base64 --decode app/sbp-debug.keystore.base64 > app/sbp-debug.keystore
-
-      - name: Build APK
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ secrets.DSK_SIGNING != '' && format('{0}/synocourier-signing.jks', runner.temp) || '' }}
+          DSK_SIGNING: ${{ secrets.DSK_SIGNING }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$DSK_SIGNING" || { echo "GitHub Secret DSK_SIGNING fehlt."; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "GitHub Secret ANDROID_KEYSTORE_PASSWORD fehlt."; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "GitHub Secret ANDROID_KEY_PASSWORD fehlt."; exit 1; }
+          echo "$DSK_SIGNING" | base64 --decode > "$RUNNER_TEMP/synocourier-signing.jks"
+          test -s "$RUNNER_TEMP/synocourier-signing.jks"
+
+      - name: Build optimized release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/synocourier-signing.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: synocourier
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           APP_VERSION_CODE: ${{ github.run_number }}
-        run: gradle --no-daemon clean assembleDebug
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Verify APK signature and size
+        env:
+          EXPECTED_CERT_SHA256: 76bc7f61a977a22de4a1d93231832674ea04a53fb705420305596655ce10808a
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
+          ACTUAL=$(awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}' /tmp/apk-signature.txt)
+          test "$ACTUAL" = "$EXPECTED_CERT_SHA256" || {
+            echo "Falscher Signatur-Fingerabdruck: $ACTUAL"
+            exit 1
+          }
+          stat -c "Release-APK: %n (%s bytes)" "$APK"
+          echo "APK-Signatur stimmt mit dem bei Google bestätigten SynoCourier-Zertifikat überein."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: SynoCourier-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30

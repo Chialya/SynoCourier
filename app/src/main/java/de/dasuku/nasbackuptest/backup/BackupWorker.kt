@@ -11,17 +11,42 @@ class BackupWorker(
 ) : Worker(appContext, workerParams) {
 
     override fun doWork(): Result {
-        val config = try {
-            CredentialVault.load(applicationContext)
-        } catch (e: Exception) {
+        val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
+        val config = runCatching { CredentialVault.load(applicationContext) }.getOrNull() ?: run {
+            val message = "Zugangsdaten fehlen oder können nicht entschlüsselt werden. Bitte Einstellungen prüfen."
+            BackupRuntimeSettings.recordRun(applicationContext, false, message)
+            Notifier.show(applicationContext, false, message)
+            finishScheduledRun(scheduled)
             return Result.failure()
-        } ?: return Result.failure()
-
-        return try {
-            BackupManager.runBackup(applicationContext, config)
-            Result.success()
-        } catch (e: Exception) {
-            Result.retry()
         }
+
+        val outcome = BackupManager.runBackup(applicationContext, config)
+        if (outcome.skipped) {
+            finishScheduledRun(scheduled)
+            return Result.success()
+        }
+
+        val shouldRetry = scheduled &&
+            !outcome.ok &&
+            outcome.retryable &&
+            runAttemptCount < MAX_ATTEMPTS - 1
+        if (shouldRetry) return Result.retry()
+
+        BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message)
+        Notifier.show(applicationContext, outcome.ok, outcome.message)
+        finishScheduledRun(scheduled)
+
+        return if (outcome.ok) Result.success() else Result.failure()
+    }
+
+    private fun finishScheduledRun(scheduled: Boolean) {
+        if (scheduled && !isStopped) {
+            BackupScheduler.scheduleNext(applicationContext, fromWorker = true)
+        }
+    }
+
+    companion object {
+        const val KEY_SCHEDULED = "scheduled"
+        private const val MAX_ATTEMPTS = 4
     }
 }

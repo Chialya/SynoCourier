@@ -5,54 +5,133 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.network.SynologyFileStationClient
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.locks.ReentrantLock
 
 object BackupManager {
+    data class Outcome(
+        val ok: Boolean,
+        val retryable: Boolean,
+        val skipped: Boolean,
+        val message: String
+    )
 
-    fun runBackup(context: Context, config: BackupConfig): List<String> {
+    private data class ExportFile(val file: File, val remoteDirectory: String)
+
+    private val lock = ReentrantLock()
+
+    fun runBackup(context: Context, config: BackupConfig): Outcome {
+        if (!lock.tryLock()) {
+            return Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
+        }
+
+        val appContext = context.applicationContext
+        val exportDirectory = File(appContext.cacheDir, "synocourier-export")
+        var client: SynologyFileStationClient? = null
+
+        try {
+            config.validate()
+            checkPermission(appContext, Manifest.permission.READ_SMS, "SMS")
+            checkPermission(appContext, Manifest.permission.READ_CALL_LOG, "Anrufliste")
+
+            deleteContents(exportDirectory)
+            if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
+                return Outcome(false, false, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
+            }
+
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val stamp = today.format(DateTimeFormatter.BASIC_ISO_DATE)
+            val years = buildList {
+                add(today.year)
+                if (today.monthValue == 1 && today.dayOfMonth <= 7) add(today.year - 1)
+            }
+
+            val basePath = normalizeBasePath(config.targetPath)
+            val exports = ArrayList<ExportFile>()
+            val summaries = ArrayList<String>()
+
+            for (year in years) {
+                val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
+                val smsCount = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                exports += ExportFile(smsFile, "$basePath/SMS")
+
+                val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
+                val callsCount = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                exports += ExportFile(callsFile, "$basePath/Calls")
+
+                summaries += "$year: $smsCount SMS, $callsCount Anrufe"
+            }
+
+            client = SynologyFileStationClient(config)
+            client.login()
+
+            var allSizesVerified = true
+            for (export in exports) {
+                client.upload(export.file, export.remoteDirectory)
+                if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
+                    allSizesVerified = false
+                }
+            }
+
+            val verification = if (allSizesVerified) {
+                "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
+            } else {
+                "Die Uploads wurden bestätigt; eine Größenprüfung war für mindestens eine Datei nicht verfügbar."
+            }
+            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification")
+        } catch (e: SecurityException) {
+            return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
+        } catch (e: NasException) {
+            return Outcome(false, e.retryable, false, e.message ?: "NAS-Kommunikation fehlgeschlagen.")
+        } catch (e: IOException) {
+            return Outcome(false, false, false, "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}.")
+        } catch (e: Exception) {
+            return Outcome(false, false, false, "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}.")
+        } finally {
+            client?.logoutQuietly()
+            deleteContents(exportDirectory)
+            lock.unlock()
+        }
+    }
+
+    fun testConnection(config: BackupConfig): String {
         config.validate()
-        checkPermission(context, Manifest.permission.READ_SMS, "SMS")
-        checkPermission(context, Manifest.permission.READ_CALL_LOG, "Anrufliste")
-
-        val now = System.currentTimeMillis()
-        val year = Calendar.getInstance().get(Calendar.YEAR)
-        val backupDate = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(now))
-
-        val smsSnapshot = LocalSnapshotReader.readSms(context, year, now)
-        val callsSnapshot = LocalSnapshotReader.readCalls(context, year, now)
-
-        val smsName = "sms_\${year}_\${backupDate}.json"
-        val callsName = "calls_\${year}_\${backupDate}.json"
-        val smsBytes = smsSnapshot.toString(2).toByteArray(Charsets.UTF_8)
-        val callsBytes = callsSnapshot.toString(2).toByteArray(Charsets.UTF_8)
-
         val client = SynologyFileStationClient(config)
         try {
             client.login()
-            client.upload(
-                folder = config.targetPath.trimEnd('/') + "/SMS",
-                fileName = smsName,
-                content = smsBytes
-            )
-            client.upload(
-                folder = config.targetPath.trimEnd('/') + "/Calls",
-                fileName = callsName,
-                content = callsBytes
-            )
+            return "Verbindung und DSM-Anmeldung erfolgreich."
         } finally {
-            client.logout()
+            client.logoutQuietly()
         }
+    }
 
-        return listOf(smsName, callsName)
+    fun normalizeBasePath(path: String): String {
+        val cleaned = path.trim().replace('\\', '/').replace(Regex("/+"), "/").trimEnd('/')
+        val absolute = if (cleaned.startsWith("/")) cleaned else "/$cleaned"
+        require(absolute.isNotBlank() && absolute != "/") { "Bitte einen NAS-Zielordner angeben." }
+        require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(absolute)) {
+            "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
+        }
+        return absolute
     }
 
     private fun checkPermission(context: Context, permission: String, label: String) {
-        check(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-            "Die Berechtigung für $label fehlt. Bitte in Android freigeben."
+        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Die Berechtigung für $label fehlt.")
+        }
+    }
+
+    private fun deleteContents(directory: File) {
+        if (!directory.exists()) return
+        directory.listFiles()?.forEach { child ->
+            if (child.isDirectory) child.deleteRecursively() else child.delete()
         }
     }
 }

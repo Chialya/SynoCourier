@@ -1,6 +1,7 @@
 package de.dasuku.synocourier.model
 
 import org.json.JSONObject
+import java.net.URI
 
 data class BackupConfig(
     val nasUrl: String,
@@ -9,22 +10,34 @@ data class BackupConfig(
     val targetPath: String,
     val backupHour: Int,
     val backupMinute: Int,
-    val requireCharging: Boolean
+    val requireCharging: Boolean,
+    val certPin: String = ""
 ) {
     fun validate() {
-        require(nasUrl.startsWith("https://", ignoreCase = true)) {
-            "Die NAS-Adresse muss mit https:// beginnen."
+        val uri = runCatching { URI(nasUrl.trim()) }.getOrNull()
+        require(uri != null && uri.scheme?.equals("https", ignoreCase = true) == true && !uri.host.isNullOrBlank()) {
+            "Die NAS-Adresse muss eine gültige HTTPS-Adresse mit Hostname sein."
+        }
+        require(uri.userInfo == null && uri.query == null && uri.fragment == null) {
+            "Die NAS-Adresse darf keine Zugangsdaten, Query oder Fragment enthalten."
+        }
+        require(uri.port == -1 || uri.port in 1..65535) { "Der HTTPS-Port ist ungültig." }
+        require(uri.path.isNullOrEmpty() || uri.path == "/") {
+            "Bitte nur die NAS-Adresse mit Port eintragen, ohne zusätzlichen Pfad."
         }
         require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
         require(password.isNotEmpty()) { "Das DSM-Passwort fehlt." }
-        require(targetPath.startsWith("/")) {
-            "Der NAS-Zielpfad muss mit / beginnen."
-        }
-        require(!targetPath.contains("..")) {
-            "Der NAS-Zielpfad darf kein .. enthalten."
+        require(targetPath.startsWith("/")) { "Der NAS-Zielpfad muss mit / beginnen." }
+        require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
+            "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
         require(backupHour in 0..23) { "Die Stunde muss zwischen 0 und 23 liegen." }
         require(backupMinute in 0..59) { "Die Minute muss zwischen 0 und 59 liegen." }
+
+        val pin = certPin.replace(":", "").replace(" ", "").trim()
+        require(pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })) {
+            "Der NAS-Zertifikat-Fingerprint muss aus 64 SHA-256-Hex-Zeichen bestehen."
+        }
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -35,16 +48,18 @@ data class BackupConfig(
         .put("backupHour", backupHour)
         .put("backupMinute", backupMinute)
         .put("requireCharging", requireCharging)
+        .put("certPin", certPin)
 
     companion object {
         fun fromJson(json: JSONObject): BackupConfig = BackupConfig(
             nasUrl = json.getString("nasUrl"),
             username = json.getString("username"),
             password = json.getString("password"),
-            targetPath = json.optString("targetPath", "/Software/NASBackupTest"),
+            targetPath = json.optString("targetPath", "/Software/SynoCourier"),
             backupHour = json.optInt("backupHour", 3),
             backupMinute = json.optInt("backupMinute", 0),
-            requireCharging = json.optBoolean("requireCharging", false)
+            requireCharging = json.optBoolean("requireCharging", false),
+            certPin = json.optString("certPin", "")
         )
     }
 }

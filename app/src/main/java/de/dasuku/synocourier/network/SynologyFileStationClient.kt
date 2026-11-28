@@ -43,6 +43,9 @@ class SynologyFileStationClient(private val config: BackupConfig) {
     private var listPath = "entry.cgi"
     private var listVersion = 2
     private var sessionId: String? = null
+    private var apiInformationText: String = ""
+
+    fun apiInformation(): String = apiInformationText
 
     fun login() {
         discoverApis()
@@ -179,6 +182,7 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         ensureSuccess(response, "Abfrage der DSM-API")
         val data = response.optJSONObject("data")
             ?: throw NasException("DSM lieferte keine API-Informationen.", false)
+        apiInformationText = data.toString(2)
         val auth = data.optJSONObject("SYNO.API.Auth")
             ?: throw NasException("DSM stellt SYNO.API.Auth nicht bereit.", false)
         val upload = data.optJSONObject("SYNO.FileStation.Upload")

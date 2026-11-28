@@ -268,14 +268,16 @@ private fun BackupScreen() {
 
     fun testConnection() {
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt."
+            connectionError = "Berechtigung ACCESS_LOCAL_NETWORK fehlt. Bitte „Geräte in der Nähe“ erlauben."
+            status = "Lokaler Netzwerkzugriff nicht freigegeben."
             requestRuntimePermissions()
             return
         }
         val config = try {
             currentConfig().also { it.validate() }
         } catch (e: Exception) {
-            status = e.message ?: "Bitte prüfe die NAS-Einstellungen."
+            connectionError = e.message ?: "Bitte prüfe die NAS-Einstellungen."
+            status = "Verbindungstest konnte nicht gestartet werden."
             return
         }
 

@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
@@ -284,8 +285,8 @@ private fun BackupScreen() {
                 connectionInfo = result.apiInfo
                 connectionError = ""
             } catch (e: Exception) {
-                status = e.message ?: "Verbindungstest fehlgeschlagen."
-                connectionError = status
+                connectionError = e.message ?: "Unbekannter Verbindungsfehler"
+                status = "Verbindungstest fehlgeschlagen."
                 connectionInfo = ""
             } finally {
                 busy = false
@@ -306,7 +307,12 @@ private fun BackupScreen() {
         }
 
         val config = try {
-            saveConfig()
+            saveConfig().also {
+                storedPassword = it.password
+                password = ""
+                passwordVisible = false
+                passwordSaved = true
+            }
         } catch (e: Exception) {
             status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
             return
@@ -482,6 +488,10 @@ private fun BackupScreen() {
                         },
                         enabled = !busy && !saving,
                         modifier = Modifier.weight(1f)
+                    ,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
+                        )
                     ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },

@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BackupScheduler.ensureScheduled(this)
         setContent {
             val dark = isSystemInDarkTheme()
             val scheme = when {
@@ -340,7 +341,14 @@ private fun BackupScreen() {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { saveConfig(); status = "Einstellungen verschlüsselt gespeichert." },
+                        onClick = {
+                            try {
+                                saveConfig()
+                                status = "Einstellungen verschlüsselt gespeichert."
+                            } catch (e: Exception) {
+                                status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
+                            }
+                        },
                         enabled = !busy,
                         modifier = Modifier.weight(1f)
                     ) { Text("Speichern") }

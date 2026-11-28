@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 /** Tägliche OneTimeWorkRequests mit neu berechnetem Folgetermin und Sommer-/Winterzeit-Behandlung. */
 object BackupScheduler {
     private val dailyNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
+    private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private val executor = Executors.newSingleThreadExecutor()
 
     fun scheduleDaily(context: Context) {
@@ -26,6 +27,7 @@ object BackupScheduler {
         BackupRuntimeSettings.setAutoEnabled(app, true)
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
+        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
         scheduleNext(app, fromWorker = false)
     }
 
@@ -34,17 +36,33 @@ object BackupScheduler {
         BackupRuntimeSettings.setAutoEnabled(app, false)
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
+        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
     }
 
     fun ensureScheduled(context: Context) {
         val app = context.applicationContext
         executor.execute {
+            val manager = WorkManager.getInstance(app)
+            try {
+                val legacyInfos = manager.getWorkInfosForUniqueWork(LEGACY_PERIODIC_NAME).get()
+                val legacyWasActive = legacyInfos.any {
+                    it.state == WorkInfo.State.ENQUEUED ||
+                        it.state == WorkInfo.State.RUNNING ||
+                        it.state == WorkInfo.State.BLOCKED
+                }
+                if (legacyWasActive) {
+                    BackupRuntimeSettings.setAutoEnabled(app, true)
+                    manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
+                }
+            } catch (_: Exception) {
+                return@execute
+            }
+
             if (!BackupRuntimeSettings.isAutoEnabled(app)) return@execute
             val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return@execute
             if (runCatching { config.validate() }.isFailure) return@execute
 
             try {
-                val manager = WorkManager.getInstance(app)
                 for (name in dailyNames) {
                     val infos = manager.getWorkInfosForUniqueWork(name).get()
                     val active = infos.any {

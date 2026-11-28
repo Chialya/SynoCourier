@@ -117,12 +117,12 @@ class MainActivity : ComponentActivity() {
             )
             val baseTypography = Typography()
             val appTypography = baseTypography.copy(
-                displayLarge = baseTypography.displayLarge.copy(fontSize = 22.sp),
-                displayMedium = baseTypography.displayMedium.copy(fontSize = 22.sp),
-                displaySmall = baseTypography.displaySmall.copy(fontSize = 22.sp),
-                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Normal),
-                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 22.sp),
-                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 22.sp),
+                displayLarge = baseTypography.displayLarge.copy(fontSize = 23.sp),
+                displayMedium = baseTypography.displayMedium.copy(fontSize = 23.sp),
+                displaySmall = baseTypography.displaySmall.copy(fontSize = 23.sp),
+                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.Normal),
+                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 23.sp),
+                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 23.sp),
                 titleLarge = baseTypography.titleLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 titleMedium = baseTypography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 titleSmall = baseTypography.titleSmall.copy(fontSize = 15.sp),
@@ -166,6 +166,7 @@ private fun BackupScreen() {
     val initialConfig = remember {
         runCatching { CredentialVault.load(context) }.getOrNull()
     }
+    var savedConfig by remember { mutableStateOf(initialConfig) }
 
     val initialUri = remember { runCatching { URI(initialConfig?.nasUrl.orEmpty()) }.getOrNull() }
     var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
@@ -288,14 +289,33 @@ private fun BackupScreen() {
         acceptSelfSignedCertificates = acceptSelfSignedCertificates
     )
 
-    fun saveConfig(): BackupConfig {
+    fun validatedConfig(): BackupConfig {
+        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        val port = nasPort.toIntOrNull()
+        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
+        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
         val config = currentConfig()
+        require(config.password.isNotBlank()) { "Das NAS-Passwort fehlt." }
+        return config.also { it.validate() }
+    }
+
+    fun hasRequiredNasFields(): Boolean =
+        nasHost.isNotBlank() &&
+            (nasPort.toIntOrNull()?.let { it in 1..65535 } == true) &&
+            username.isNotBlank() &&
+            (passwordDraft.isNotBlank() || storedPassword.isNotBlank())
+
+    fun hasUnsavedChanges(): Boolean = savedConfig == null || currentConfig() != savedConfig
+
+    fun saveConfig(): BackupConfig {
+        val config = validatedConfig()
         securityText = CredentialVault.save(context, config)
         storedPassword = config.password
         passwordDraft = ""
         passwordInput = ""
         passwordVisible = false
         passwordFocused = false
+        savedConfig = config
         return config
     }
 
@@ -304,13 +324,14 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
+        focusManager.clearFocus()
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
             nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
             requestRuntimePermissions()
             return
         }
         val config = try {
-            currentConfig().also { it.validate() }
+            validatedConfig()
         } catch (e: Exception) {
             nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
             return
@@ -450,6 +471,16 @@ private fun BackupScreen() {
                     onValueChange = { username = it },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
+                    trailingIcon = {
+                        if (username.isNotBlank()) {
+                            IconButton(onClick = {
+                                username = ""
+                                focusManager.clearFocus()
+                            }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Benutzernamen löschen")
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -499,27 +530,40 @@ OutlinedTextField(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = certPin,
-                    onValueChange = { certPin = it },
-                    label = { Text("NAS-Zertifikat SHA-256") },
-                    placeholder = { Text(if (acceptSelfSignedCertificates) "64 Hex-Zeichen (erforderlich)" else "64 Hex-Zeichen (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    if (acceptSelfSignedCertificates) "Bei aktivierter Option wird das NAS-Zertifikat ausschließlich anhand des SHA-256-Fingerabdrucks geprüft." else "Ein eingetragener Fingerabdruck wird zusätzlich zur Android-Systemprüfung kontrolliert.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = acceptSelfSignedCertificates, onCheckedChange = { acceptSelfSignedCertificates = it })
+                    Switch(
+                        checked = acceptSelfSignedCertificates,
+                        onCheckedChange = { acceptSelfSignedCertificates = it }
+                    )
                 }
+                OutlinedTextField(
+                    value = certPin,
+                    onValueChange = { certPin = it },
+                    label = {
+                        Text(if (acceptSelfSignedCertificates) {
+                            "Zertifikat-Fingerprint (erforderlich)"
+                        } else {
+                            "Zertifikat-Fingerprint (optional)"
+                        })
+                    },
+                    placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    if (acceptSelfSignedCertificates) {
+                        "Selbstsignierte Zertifikate werden nur mit passendem SHA-256-Fingerprint akzeptiert."
+                    } else {
+                        "Reguläre Zertifikate werden durch Android geprüft; der Fingerprint kann zusätzlich verwendet werden."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
                 Text(
                     "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
@@ -531,13 +575,13 @@ OutlinedTextField(
                             focusManager.clearFocus()
                             try {
                                 saveConfig()
-                                nasFeedback = "Einstellungen sicher gespeichert."
+                                nasFeedback = "Einstellungen sicher gespeichert. ✓"
                                 saving = true
                             } catch (e: Exception) {
                                 nasFeedback = "Fehler: " + (e.message ?: e.javaClass.simpleName)
                             }
                         },
-                        enabled = !busy && !saving,
+                        enabled = !busy && !saving && hasRequiredNasFields() && hasUnsavedChanges(),
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
@@ -545,7 +589,7 @@ OutlinedTextField(
                     ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },
-                        enabled = !busy,
+                        enabled = !busy && hasRequiredNasFields(),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (busy) {
@@ -559,10 +603,15 @@ OutlinedTextField(
                 if (nasFeedback.isNotBlank()) {
                     Text(
                         nasFeedback,
-                        color = if (nasFeedback.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        color = when {
+                            nasFeedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
+                            nasFeedback.contains("erfolgreich", ignoreCase = true) ||
+                                nasFeedback.contains("gespeichert", ignoreCase = true) ||
+                                nasFeedback.contains("gelöscht", ignoreCase = true) -> Color(0xFF2E7D32)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                             }
@@ -622,7 +671,7 @@ OutlinedTextField(
                 }
                 if (scheduleMessage.isNotBlank()) {
                     Text(scheduleMessage, style = MaterialTheme.typography.bodySmall,
-                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else Color(0xFF2E7D32))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -771,7 +820,7 @@ OutlinedTextField(
                     )
                     Text(
                         if (lastRunOk) "Letztes Backup erfolgreich" else "Letztes Backup nicht erfolgreich",
-                        color = if (lastRunOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = if (lastRunOk) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelLarge
                     )
                 } else {
@@ -803,8 +852,10 @@ OutlinedTextField(
                         passwordDraft = ""
                         passwordInput = ""
                         passwordVisible = false
+                        savedConfig = configWithoutPassword
+                        focusManager.clearFocus()
                         showDeletePasswordDialog = false
-                        nasFeedback = "Gespeichertes Passwort gelöscht."
+                        nasFeedback = "Gespeichertes Passwort gelöscht. ✓"
                     } catch (e: Exception) {
                         showDeletePasswordDialog = false
                         nasFeedback = "Fehler: " + (e.message ?: "Passwort konnte nicht gelöscht werden.")

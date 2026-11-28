@@ -36,7 +36,8 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
     private val basePath = endpoint.path.orEmpty().trimEnd('/')
     private val baseApiPath = "$basePath/webapi"
     private val pin = normalizePin(config.certPin)
-    private val socketFactory: SSLSocketFactory? = createPinnedSocketFactory(pin)
+    private val acceptSelfSignedCertificates = config.acceptSelfSignedCertificates
+    private val socketFactory: SSLSocketFactory? = createPinnedSocketFactory(pin, acceptSelfSignedCertificates)
 
     private var authPath = "entry.cgi"
     private var authVersion = 6
@@ -254,8 +255,8 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
         connection.readTimeout = remainingTimeout ?: 120_000
         connection.instanceFollowRedirects = false
         socketFactory?.let { connection.sslSocketFactory = it }
-        if (pin != null) {
-            // The trust manager accepts only the exact pinned certificate.
+        if (acceptSelfSignedCertificates) {
+            // In this explicit mode, the configured certificate fingerprint is the sole identity check.
             connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
         return connection
@@ -339,30 +340,47 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             return normalized.takeIf { it.length == 64 && it.all { char -> char.digitToIntOrNull(16) != null } }
         }
 
-        private fun createPinnedSocketFactory(pin: String?): SSLSocketFactory? {
+        private fun createPinnedSocketFactory(pin: String?, allowSelfSigned: Boolean): SSLSocketFactory? {
             if (pin == null) return null
             return try {
                 val expected = ByteArray(pin.length / 2) { index ->
                     pin.substring(index * 2, index * 2 + 2).toInt(16).toByte()
                 }
+                val systemTrustManager = if (allowSelfSigned) null else defaultTrustManager()
                 SSLContext.getInstance("TLS").apply {
-                    init(null, arrayOf<TrustManager>(PinnedTrustManager(expected)), null)
+                    init(null, arrayOf<TrustManager>(PinnedTrustManager(expected, systemTrustManager)), null)
                 }.socketFactory
             } catch (e: GeneralSecurityException) {
                 throw IllegalArgumentException("NAS-Zertifikat-Pinning konnte nicht initialisiert werden.", e)
             }
         }
+
+        private fun defaultTrustManager(): X509TrustManager {
+            val factory = javax.net.ssl.TrustManagerFactory.getInstance(
+                javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()
+            )
+            factory.init(null as java.security.KeyStore?)
+            return factory.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                ?: throw GeneralSecurityException("Android-System-Zertifikatsprüfung ist nicht verfügbar.")
+        }
     }
 
-    private class PinnedTrustManager(private val expected: ByteArray) : X509TrustManager {
+    private class PinnedTrustManager(
+        private val expected: ByteArray,
+        private val systemTrustManager: X509TrustManager?
+    ) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
             throw CertificateException("Clientzertifikate werden nicht unterstützt.")
         }
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-            if (chain.isNullOrEmpty()) throw CertificateException("Die NAS hat kein Serverzertifikat geliefert.")
+            val certificates = chain?.takeIf { it.isNotEmpty() }
+                ?: throw CertificateException("Die NAS hat kein Serverzertifikat geliefert.")
+            if (systemTrustManager != null) {
+                systemTrustManager.checkServerTrusted(certificates, authType ?: throw CertificateException("TLS-Authentifizierungstyp fehlt."))
+            }
             try {
-                val actual = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
+                val actual = MessageDigest.getInstance("SHA-256").digest(certificates[0].encoded)
                 if (!MessageDigest.isEqual(expected, actual)) {
                     throw CertificateException("Der NAS-Zertifikat-Fingerprint stimmt nicht überein.")
                 }

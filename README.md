@@ -24,18 +24,20 @@ Die Android-Paketkennung lautet `de.dasuku.synocourier`. Dadurch kann SynoCourie
 
 Workflow: https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml
 
-Bei jedem Push auf `main` und bei manuellem Start wird `SynoCourier-APK` als Artefakt erzeugt. Die dreiteilige Versionsnummer (`versionName`) wird in `gradle.properties` gepflegt. Die Android-Buildnummer (`versionCode`) erhöht GitHub Actions automatisch über `github.run_number` bei jedem neuen Workflow-Lauf.
+Bei jedem Push auf `main` und bei manuellem Start wird eine optimierte, signierte Release-APK als Artefakt `SynoCourier-APK` erzeugt. Die dreiteilige Versionsnummer (`versionName`) wird in `gradle.properties` gepflegt. Die Android-Buildnummer (`versionCode`) erhöht GitHub Actions automatisch über `github.run_number` bei jedem neuen Workflow-Lauf.
 
 ### Dauerhafte APK-Signatur
 
-Damit neue APKs als Update über die vorherige Installation installiert werden können, müssen alle Versionen mit demselben privaten Android-Keystore signiert werden.
+Alle installierbaren Updates müssen mit demselben privaten Android-Keystore signiert werden.
 
-Der Workflow unterstützt dafür diese GitHub Actions Repository Secrets:
-- `ANDROID_KEYSTORE_BASE64`: Base64-Inhalt der JKS-Keystore-Datei.
+Der Workflow verwendet diese GitHub Actions Repository Secrets:
+
+- `DSK_SIGNING`: Base64-Inhalt der JKS-Keystore-Datei.
 - `ANDROID_KEYSTORE_PASSWORD`: Keystore-Passwort.
-- `ANDROID_KEY_ALIAS`: Alias des Schlüssels.
 - `ANDROID_KEY_PASSWORD`: Passwort des Schlüssels.
 
-Ohne diese Secrets wird vorerst die normale temporäre GitHub-Debug-Signatur verwendet. Solche APKs sind nicht als dauerhaft updatefähige Testinstallation geeignet.
+Der Alias ist fest auf `synocourier` eingestellt. Der Workflow bricht ab, wenn der dauerhafte Schlüssel oder eines der Passwörter fehlt. Es wird keine versehentlich anders signierte Release-APK erzeugt.
+
+Nach dem Build prüft der Workflow den SHA-256-Fingerabdruck der APK gegen das bei Google bestätigte Zertifikat.
 
 **Wichtig:** Den Keystore und die Passwörter niemals committen oder in Chatnachrichten senden. Den Keystore zusätzlich offline und verschlüsselt sichern. Wer den privaten Schlüssel verliert, kann die installierte App nicht mehr mit einer neuen Signatur aktualisieren.

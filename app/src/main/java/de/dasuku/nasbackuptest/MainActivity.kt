@@ -400,18 +400,26 @@ private fun BackupScreen() {
                             try {
                                 saveConfig()
                                 status = "Einstellungen verschlüsselt gespeichert."
+                                saving = true
                             } catch (e: Exception) {
                                 status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
                             }
                         },
-                        enabled = !busy,
+                        enabled = !busy && !saving,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Speichern") }
+                    ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },
                         enabled = !busy,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Verbindung testen") }
+                    ) {
+                        if (busy) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
+                                Text("Prüfe ...")
+                            }
+                        } else Text("Verbindung testen")
+                    }
                 }
             }
         }

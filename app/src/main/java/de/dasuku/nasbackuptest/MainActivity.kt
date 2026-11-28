@@ -326,9 +326,10 @@ private fun BackupScreen() {
                     onValueChange = { password = it },
                     label = { Text("DSM-Passwort") },
                     visualTransformation = if (password.isNotEmpty() && !passwordFocused) FixedFiveDotsTransformation else PasswordVisualTransformation(),
-                    onFocusChanged = { passwordFocused = it.isFocused },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { passwordFocused = it.isFocused }
                 )
                 OutlinedTextField(
                     value = targetPath,

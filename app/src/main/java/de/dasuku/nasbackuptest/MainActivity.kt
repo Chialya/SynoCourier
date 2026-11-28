@@ -412,7 +412,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEFE2CB)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -716,7 +716,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1E5D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -771,7 +771,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1E5D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(

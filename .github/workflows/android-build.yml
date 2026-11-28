@@ -34,7 +34,7 @@ jobs:
           import xml.etree.ElementTree as ET
 
           source = Image.open("app/src/main/assets/synocourier-logo.png").convert("RGB")
-          assert source.size == (1254, 1254), f"Unexpected logo dimensions: {source.size}"
+          assert source.size == (512, 512), f"Unexpected logo dimensions: {source.size}"
 
           res = Path("app/src/main/res")
           # Legacy launcher icons for older launchers.

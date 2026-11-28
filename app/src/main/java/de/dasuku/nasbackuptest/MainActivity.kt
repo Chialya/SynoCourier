@@ -439,19 +439,16 @@ private fun BackupScreen() {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val showingSavedPasswordPlaceholder =
+                    passwordSaved && password.isEmpty() && !passwordFocused
                 OutlinedTextField(
-                    value = password,
+                    value = if (showingSavedPasswordPlaceholder) "·····" else password,
                     onValueChange = {
                         password = it
                         passwordSaved = false
                     },
                     label = { Text("Passwort") },
-                    placeholder = {
-                        when {
-                            passwordSaved && password.isEmpty() && !passwordFocused -> Text("·····")
-                        }
-                    },
-                    visualTransformation = if (passwordVisible && password.isNotEmpty()) VisualTransformation.None else PasswordVisualTransformation(),
+                    visualTransformation = if (showingSavedPasswordPlaceholder || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,

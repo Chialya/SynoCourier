@@ -61,7 +61,7 @@ jobs:
           APP_VERSION_CODE: ${{ github.run_number }}
         run: gradle --no-daemon clean assembleRelease
 
-      - name: Verify APK signature
+      - name: Verify APK signature and size
         env:
           EXPECTED_CERT_SHA256: 76bc7f61a977a22de4a1d93231832674ea04a53fb705420305596655ce10808a
         run: |
@@ -69,11 +69,12 @@ jobs:
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
-          ACTUAL=$(awk '/Signer #1 certificate SHA-256 digest:/ {print tolower($NF); exit}' /tmp/apk-signature.txt)
+          ACTUAL=$(awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}' /tmp/apk-signature.txt)
           test "$ACTUAL" = "$EXPECTED_CERT_SHA256" || {
             echo "Falscher Signatur-Fingerabdruck: $ACTUAL"
             exit 1
           }
+          stat -c "Release-APK: %n (%s bytes)" "$APK"
           echo "APK-Signatur stimmt mit dem bei Google bestätigten SynoCourier-Zertifikat überein."
 
       - name: Upload APK artifact

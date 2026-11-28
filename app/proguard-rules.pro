@@ -1,5 +1,6 @@
-# WorkManager stores worker class names in its persistent database.
-# Keep worker classes and their constructors stable across optimized releases.
+# WorkManager references worker classes by their stored class names.
+# Keep the worker constructor and class name stable in R8-optimized releases.
 -keep class * extends androidx.work.ListenableWorker {
-    <init>(...);
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+-keepnames class * extends androidx.work.ListenableWorker

@@ -1,5 +1,6 @@
 package de.dasuku.synocourier.security
 
+import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
@@ -18,16 +19,19 @@ import javax.crypto.spec.GCMParameterSpec
 
 object CredentialVault {
     private const val PREFS_NAME = "nasbackup_secure_store"
-    private const val PREF_CONFIG = "encrypted_config"
+    private const val PREF_CONFIG_LEGACY = "encrypted_config"
+    private const val PREF_CONFIG_V2 = "encrypted_config_v2"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
+    private val AAD = "de.dasuku.synocourier:encrypted-config:v2".toByteArray(Charsets.UTF_8)
 
-    fun save(context: android.content.Context, config: BackupConfig): String {
+    fun save(context: Context, config: BackupConfig): String {
         config.validate()
         val key = getOrCreateKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
+        cipher.updateAAD(AAD)
 
         val plainText = config.toJson().toString().toByteArray(Charsets.UTF_8)
         val encrypted = cipher.doFinal(plainText)
@@ -36,27 +40,43 @@ object CredentialVault {
         System.arraycopy(iv, 0, stored, 0, iv.size)
         System.arraycopy(encrypted, 0, stored, iv.size, encrypted.size)
 
-        context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(PREF_CONFIG, Base64.encodeToString(stored, Base64.NO_WRAP))
+            .putString(PREF_CONFIG_V2, Base64.encodeToString(stored, Base64.NO_WRAP))
+            .remove(PREF_CONFIG_LEGACY)
             .apply()
 
         return securityLevel()
     }
 
-    fun load(context: android.content.Context): BackupConfig? {
-        val encoded = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            .getString(PREF_CONFIG, null) ?: return null
+    fun load(context: Context): BackupConfig? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val current = prefs.getString(PREF_CONFIG_V2, null)
+        if (current != null) return decrypt(context, current, useAad = true)
 
-        val stored = Base64.decode(encoded, Base64.NO_WRAP)
-        require(stored.size > 12) { "Die verschlüsselte Konfiguration ist beschädigt." }
+        // Migration of existing installations: the old AES-GCM blob had no AAD.
+        // The legacy value is removed only after the authenticated v2 value was saved.
+        val legacy = prefs.getString(PREF_CONFIG_LEGACY, null) ?: return null
+        val config = decrypt(context, legacy, useAad = false) ?: return null
+        save(context, config)
+        return config
+    }
 
-        val iv = stored.copyOfRange(0, 12)
-        val ciphertext = stored.copyOfRange(12, stored.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        val clearText = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
-        return BackupConfig.fromJson(JSONObject(clearText))
+    private fun decrypt(context: Context, encoded: String, useAad: Boolean): BackupConfig? {
+        return try {
+            val stored = Base64.decode(encoded, Base64.NO_WRAP)
+            require(stored.size > 12 + 16) { "Die verschlüsselte Konfiguration ist unvollständig." }
+
+            val iv = stored.copyOfRange(0, 12)
+            val ciphertext = stored.copyOfRange(12, stored.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            if (useAad) cipher.updateAAD(AAD)
+            val clearText = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+            BackupConfig.fromJson(JSONObject(clearText))
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun securityLevel(): String {
@@ -86,20 +106,16 @@ object CredentialVault {
             try {
                 return generateKey(useStrongBox = true)
             } catch (_: StrongBoxUnavailableException) {
-                // Pixel-Geräte ohne StrongBox müssen mit dem TEE weiterarbeiten können.
+                // Use the TEE when StrongBox is not present or unavailable.
             } catch (_: ProviderException) {
-                // Falls der Provider StrongBox nicht bereitstellen kann, TEE versuchen.
+                // Some Android providers report StrongBox failures as ProviderException.
             }
         }
-
         return generateKey(useStrongBox = false)
     }
 
     private fun generateKey(useStrongBox: Boolean): SecretKey {
-        val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_AES,
-            "AndroidKeyStore"
-        )
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         val builder = KeyGenParameterSpec.Builder(
             KEY_ALIAS,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
@@ -110,10 +126,7 @@ object CredentialVault {
             .setRandomizedEncryptionRequired(true)
             .setUserAuthenticationRequired(false)
 
-        if (Build.VERSION.SDK_INT >= 28) {
-            builder.setIsStrongBoxBacked(useStrongBox)
-        }
-
+        if (Build.VERSION.SDK_INT >= 28) builder.setIsStrongBoxBacked(useStrongBox)
         generator.init(builder.build())
         return generator.generateKey()
     }

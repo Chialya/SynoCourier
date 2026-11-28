@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
@@ -44,6 +45,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -169,11 +171,15 @@ private fun BackupScreen() {
     var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
     var nasPort by remember { mutableStateOf((initialUri?.port?.takeIf { it > 0 } ?: 5001).toString()) }
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
-    var password by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
-    var showInitialPasswordDots by remember { mutableStateOf(!initialConfig?.password.isNullOrEmpty()) }
+    var storedPassword by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
+    var passwordDraft by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordFocused by remember { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
+    var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
+    var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
     var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
     var minuteText by remember {
         mutableStateOf((initialConfig?.backupMinute ?: 0).toString().padStart(2, '0'))
@@ -273,17 +279,22 @@ private fun BackupScreen() {
     fun currentConfig(): BackupConfig = BackupConfig(
         nasUrl = "https://" + nasHost.trim().removePrefix("https://").removeSuffix("/") + ":" + (nasPort.toIntOrNull() ?: 5001),
         username = username.trim(),
-        password = password,
+        password = passwordDraft.ifEmpty { storedPassword },
         targetPath = targetPath.trim(),
         backupHour = hourText.toIntOrNull() ?: -1,
         backupMinute = minuteText.toIntOrNull() ?: -1,
         requireCharging = requireCharging,
-        certPin = certPin.trim()
+        certPin = certPin.trim(),
+        acceptSelfSignedCertificates = acceptSelfSignedCertificates
     )
 
     fun saveConfig(): BackupConfig {
         val config = currentConfig()
         securityText = CredentialVault.save(context, config)
+        storedPassword = config.password
+        passwordDraft = ""
+        passwordInput = ""
+        passwordVisible = false
         return config
     }
 
@@ -292,7 +303,6 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
-        showInitialPasswordDots = false
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
             nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
             requestRuntimePermissions()
@@ -416,7 +426,7 @@ private fun BackupScreen() {
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
-                        label = { Text("NAS-Adresse", style = MaterialTheme.typography.bodySmall) },
+                        label = { Text("NAS-Adresse") },
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -426,7 +436,7 @@ private fun BackupScreen() {
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port", style = MaterialTheme.typography.bodySmall) },
+                        label = { Text("Port") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
@@ -437,9 +447,48 @@ private fun BackupScreen() {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("DSM-Benutzername", style = MaterialTheme.typography.bodySmall) },
+                    label = { Text("DSM-Benutzername") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = if (passwordFocused) passwordInput else if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) "·····" else "",
+                    onValueChange = {
+                        passwordInput = it
+                        passwordDraft = it
+                        passwordVisible = false
+                    },
+                    label = { Text("Passwort") },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    visualTransformation = if (passwordFocused && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                        autoCorrect = false
+                    ),
+                    singleLine = true,
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = passwordFocused && passwordInput.isNotEmpty()) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen"
+                                )
+                            }
+                            if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) {
+                                IconButton(onClick = { showDeletePasswordDialog = true }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Gespeichertes Passwort löschen")
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        passwordFocused = focusState.isFocused
+                        if (focusState.isFocused) {
+                            passwordInput = ""
+                            passwordVisible = false
+                        } else passwordVisible = false
+                    }
                 )
                 OutlinedTextField(
                     value = if (showInitialPasswordDots) "·····" else password,
@@ -447,7 +496,7 @@ private fun BackupScreen() {
                         password = it
                         showInitialPasswordDots = false
                     },
-                    label = { Text("Passwort", style = MaterialTheme.typography.bodySmall) },
+                    label = { Text("Passwort") },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     visualTransformation = if (showInitialPasswordDots || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
@@ -475,7 +524,7 @@ private fun BackupScreen() {
 OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der Freigabe", style = MaterialTheme.typography.bodySmall) },
+                    label = { Text("Zielordner innerhalb der Freigabe") },
                     placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -483,18 +532,27 @@ OutlinedTextField(
                 OutlinedTextField(
                     value = certPin,
                     onValueChange = { certPin = it },
-                    label = { Text("NAS-Zertifikat SHA-256 (optional)", style = MaterialTheme.typography.bodySmall) },
-                    placeholder = { Text("64 Hex-Zeichen; leer = Android-Systemprüfung") },
+                    label = { Text("NAS-Zertifikat SHA-256") },
+                    placeholder = { Text(if (acceptSelfSignedCertificates) "64 Hex-Zeichen (erforderlich)" else "64 Hex-Zeichen (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "Bei einem selbstsignierten NAS-Zertifikat kann hier dessen SHA-256-Fingerabdruck hinterlegt werden.",
+                    "Ein eingetragener Fingerabdruck wird zusätzlich zur Zertifikatsprüfung kontrolliert.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = acceptSelfSignedCertificates, onCheckedChange = { acceptSelfSignedCertificates = it })
+                }
+                Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Zugangsdaten: AES-256-GCM, Android Keystore: $securityText",
+                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore(\" (\")}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,7 +561,6 @@ OutlinedTextField(
                             focusManager.clearFocus()
                             try {
                                 saveConfig()
-                                showInitialPasswordDots = false
                                 nasFeedback = "Einstellungen sicher gespeichert."
                                 saving = true
                             } catch (e: Exception) {
@@ -526,7 +583,7 @@ OutlinedTextField(
                                 CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
                                 Text("Prüfe ...")
                             }
-                        } else Text("Verbindung testen")
+                        } else Text("Testen")
                     }
                 }
                 if (nasFeedback.isNotBlank()) {
@@ -760,6 +817,34 @@ OutlinedTextField(
                 }
             }
         }
+    }
+
+    if (showDeletePasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeletePasswordDialog = false },
+            title = { Text("Passwort löschen?") },
+            text = { Text("Das gespeicherte NAS-Passwort wird dauerhaft aus den App-Einstellungen entfernt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val configWithoutPassword = currentConfig().copy(password = "")
+                        securityText = CredentialVault.save(context, configWithoutPassword)
+                        storedPassword = ""
+                        passwordDraft = ""
+                        passwordInput = ""
+                        passwordVisible = false
+                        showDeletePasswordDialog = false
+                        nasFeedback = "Gespeichertes Passwort gelöscht."
+                    } catch (e: Exception) {
+                        showDeletePasswordDialog = false
+                        nasFeedback = "Fehler: " + (e.message ?: "Passwort konnte nicht gelöscht werden.")
+                    }
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeletePasswordDialog = false }) { Text("Abbrechen") }
+            }
+        )
     }
 }
 

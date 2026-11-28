@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFE8DEC8)
+            val sand = Color(0xFFFEF8E8)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -153,11 +153,11 @@ private fun BackupScreen() {
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
         uncheckedTrackColor = Color.Transparent,
-        uncheckedBorderColor = Color(0xFFE8DEC8),
+        uncheckedBorderColor = Color(0xFFFEF8E8),
         disabledUncheckedTrackColor = Color.Transparent,
-        disabledUncheckedBorderColor = Color(0xFFE8DEC8),
-        disabledCheckedTrackColor = Color(0xFFE8DEC8),
-        disabledCheckedBorderColor = Color(0xFFE8DEC8)
+        disabledUncheckedBorderColor = Color(0xFFFEF8E8),
+        disabledCheckedTrackColor = Color(0xFFFEF8E8),
+        disabledCheckedBorderColor = Color(0xFFFEF8E8)
     )
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val backupPermissions = remember {
@@ -444,7 +444,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF8E8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -623,7 +623,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF8E8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -756,7 +756,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF8E8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -811,7 +811,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8DEC8)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF8E8)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(

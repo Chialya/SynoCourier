@@ -26,20 +26,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets
-          curl -fsSL "https://raw.githubusercontent.com/Chialya/tempfile/main/file_00000000dc688243af89cb4e2bb28c8e.png" -o /tmp/synocourier-logo.png
+          test -s app/src/main/assets/synocourier-logo.png
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
           import xml.etree.ElementTree as ET
 
-          source = Image.open("/tmp/synocourier-logo.png").convert("RGB")
+          source = Image.open("app/src/main/assets/synocourier-logo.png").convert("RGB")
           assert source.size == (1254, 1254), f"Unexpected logo dimensions: {source.size}"
 
           res = Path("app/src/main/res")
-          (Path("app/src/main/assets")).mkdir(parents=True, exist_ok=True)
-          Image.open("/tmp/synocourier-logo.png").save("app/src/main/assets/synocourier-logo.png", optimize=True)
-
           # Legacy launcher icons for older launchers.
           densities = {
               "mipmap-mdpi": 48,

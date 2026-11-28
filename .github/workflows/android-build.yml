@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -19,6 +19,81 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: true
+
+      - name: Download and integrate SynoCourier logo
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl -fsSL "https://raw.githubusercontent.com/Chialya/tempfile/main/file_00000000dc688243af89cb4e2bb28c8e.png" -o /tmp/synocourier-logo.png
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import xml.etree.ElementTree as ET
+
+          source = Image.open("/tmp/synocourier-logo.png").convert("RGB")
+          assert source.size == (1254, 1254), f"Unexpected logo dimensions: {source.size}"
+
+          res = Path("app/src/main/res")
+          (Path("app/src/main/assets")).mkdir(parents=True, exist_ok=True)
+          Image.open("/tmp/synocourier-logo.png").save("app/src/main/assets/synocourier-logo.png", optimize=True)
+
+          # Legacy launcher icons for older launchers.
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              target = res / folder
+              target.mkdir(parents=True, exist_ok=True)
+              icon = source.resize((size, size), Image.Resampling.LANCZOS)
+              icon.save(target / "ic_launcher.png", optimize=True)
+              icon.save(target / "ic_launcher_round.png", optimize=True)
+
+          # Adaptive icon: artwork is inset so Android's launcher mask does not
+          # clip the phone, message bubbles, NAS or backup arrow.
+          foreground = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+          art = source.resize((324, 324), Image.Resampling.LANCZOS).convert("RGBA")
+          foreground.alpha_composite(art, (54, 54))
+          drawable = res / "drawable-nodpi"
+          drawable.mkdir(parents=True, exist_ok=True)
+          foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
+
+          anydpi = res / "mipmap-anydpi-v26"
+          anydpi.mkdir(parents=True, exist_ok=True)
+          adaptive = """<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          """
+          (anydpi / "ic_launcher.xml").write_text(adaptive, encoding="utf-8")
+          (anydpi / "ic_launcher_round.xml").write_text(adaptive, encoding="utf-8")
+
+          values = res / "values"
+          values.mkdir(parents=True, exist_ok=True)
+          (values / "ic_launcher_background.xml").write_text(
+              """<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#00102B</color>
+          </resources>
+          """,
+              encoding="utf-8"
+          )
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/AndroidManifest.xml app/src/main/res app/src/main/assets/synocourier-logo.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Add SynoCourier adaptive launcher logo"
+            git push origin HEAD:main
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v5

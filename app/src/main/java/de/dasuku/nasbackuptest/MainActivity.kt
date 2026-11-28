@@ -121,7 +121,9 @@ private fun BackupScreen() {
         runCatching { CredentialVault.load(context) }.getOrNull()
     }
 
-    var nasUrl by remember { mutableStateOf(initialConfig?.nasUrl ?: "") }
+    val initialUri = remember { runCatching { URI(initialConfig?.nasUrl.orEmpty()) }.getOrNull() }
+    var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
+    var nasPort by remember { mutableStateOf((initialUri?.port?.takeIf { it > 0 } ?: 5001).toString()) }
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
     var password by remember { mutableStateOf(initialConfig?.password ?: "") }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
@@ -158,6 +160,16 @@ private fun BackupScreen() {
     }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var connectionInfo by remember { mutableStateOf("") }
+    var connectionError by remember { mutableStateOf("") }
+
+    LaunchedEffect(saving) {
+        if (saving) {
+            kotlinx.coroutines.delay(1400)
+            saving = false
+        }
+    }
     var status by remember {
         mutableStateOf(
             BackupRuntimeSettings.lastRunMessage(context).ifBlank {
@@ -201,7 +213,7 @@ private fun BackupScreen() {
     }
 
     fun currentConfig(): BackupConfig = BackupConfig(
-        nasUrl = nasUrl.trim(),
+        nasUrl = "https://" + nasHost.trim().removePrefix("https://").removeSuffix("/") + ":" + (nasPort.toIntOrNull() ?: 5001),
         username = username.trim(),
         password = password,
         targetPath = targetPath.trim(),

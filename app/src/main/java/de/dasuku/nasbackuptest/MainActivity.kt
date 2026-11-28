@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFEFE2CB)
+            val sand = Color(0xFFE8E2D9)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -122,14 +122,14 @@ class MainActivity : ComponentActivity() {
                 headlineLarge = baseTypography.headlineLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Normal),
                 headlineMedium = baseTypography.headlineMedium.copy(fontSize = 22.sp),
                 headlineSmall = baseTypography.headlineSmall.copy(fontSize = 22.sp),
-                titleLarge = baseTypography.titleLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                titleMedium = baseTypography.titleMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp),
-                bodyLarge = baseTypography.bodyLarge.copy(fontSize = 14.sp),
-                bodyMedium = baseTypography.bodyMedium.copy(fontSize = 14.sp),
+                titleLarge = baseTypography.titleLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                titleMedium = baseTypography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                titleSmall = baseTypography.titleSmall.copy(fontSize = 15.sp),
+                bodyLarge = baseTypography.bodyLarge.copy(fontSize = 15.sp),
+                bodyMedium = baseTypography.bodyMedium.copy(fontSize = 15.sp),
                 bodySmall = baseTypography.bodySmall.copy(fontSize = 12.sp),
-                labelLarge = baseTypography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                labelMedium = baseTypography.labelMedium.copy(fontSize = 14.sp),
+                labelLarge = baseTypography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                labelMedium = baseTypography.labelMedium.copy(fontSize = 15.sp),
                 labelSmall = baseTypography.labelSmall.copy(fontSize = 12.sp)
             )
             MaterialTheme(colorScheme = scheme, typography = appTypography) {
@@ -419,7 +419,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Synology NAS", style = MaterialTheme.typography.titleLarge)
+                Text("1. Synology NAS", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -550,15 +550,13 @@ OutlinedTextField(
                 }
                 if (saveMessage.isNotBlank()) {
                     Text(saveMessage, style = MaterialTheme.typography.bodySmall,
-                        color = if (saveMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        fontFamily = FontFamily.Monospace)
+                        color = if (saveMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
                 if (connectionError.isNotBlank()) {
                     Text(
                         "Fehler: " + connectionError,
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
                 if (connectionInfo.isNotBlank()) {
@@ -568,7 +566,6 @@ OutlinedTextField(
                         connectionInfo,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -577,14 +574,14 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1E5D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D9)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
+                Text("2. Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Tägliche Vollsicherung des laufenden Kalenderjahres. In den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
                     style = MaterialTheme.typography.bodySmall,
@@ -632,8 +629,7 @@ OutlinedTextField(
                 }
                 if (scheduleMessage.isNotBlank()) {
                     Text(scheduleMessage, style = MaterialTheme.typography.bodySmall,
-                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        fontFamily = FontFamily.Monospace)
+                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -727,7 +723,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
+                Text("3. Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
                 Text(
                     if (permissionsGranted) "SMS und Anrufliste: freigegeben"
                     else "SMS und/oder Anrufliste: noch nicht freigegeben",
@@ -782,7 +778,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Backup-Status", style = MaterialTheme.typography.titleLarge)
+                Text("4. Backup-Status", style = MaterialTheme.typography.titleLarge)
                 if (lastRunAt > 0L) {
                     Text(
                         "Letzter Lauf: ${formatTimestamp(lastRunAt)}",

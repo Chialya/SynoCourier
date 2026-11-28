@@ -245,11 +245,16 @@ private fun BackupScreen() {
             busy = true
             status = "Verbindung zur NAS wird geprüft ..."
             try {
-                status = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     BackupManager.testConnection(config)
                 }
+                status = result.message
+                connectionInfo = result.apiInfo
+                connectionError = ""
             } catch (e: Exception) {
                 status = e.message ?: "Verbindungstest fehlgeschlagen."
+                connectionError = status
+                connectionInfo = ""
             } finally {
                 busy = false
             }

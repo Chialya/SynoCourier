@@ -77,7 +77,7 @@ jobs:
           (values / "ic_launcher_background.xml").write_text(
               """<?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="ic_launcher_background">#00102B</color>
+              <color name="ic_launcher_background">#FDFDFD</color>
           </resources>
           """,
               encoding="utf-8"

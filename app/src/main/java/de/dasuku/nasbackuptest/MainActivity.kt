@@ -427,9 +427,14 @@ private fun BackupScreen() {
                         password = it
                         passwordSaved = false
                     },
-                    label = { Text("Passwort") },
+                    label = {
+                        if (!passwordSaved || passwordFocused) Text("Passwort")
+                    },
                     placeholder = {
-                        if (passwordSaved && password.isEmpty() && !passwordFocused) Text("·····")
+                        when {
+                            passwordSaved && password.isEmpty() && !passwordFocused -> Text("·····")
+                            !passwordSaved && password.isEmpty() && !passwordFocused -> Text("Passwort")
+                        }
                     },
                     visualTransformation = if (passwordVisible && password.isNotEmpty()) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(

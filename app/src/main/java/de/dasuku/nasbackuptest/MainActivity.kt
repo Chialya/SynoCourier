@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -53,6 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,27 +88,41 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.WHITE
-        window.navigationBarColor = android.graphics.Color.rgb(241, 229, 208)
+        window.navigationBarColor = android.graphics.Color.WHITE
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
         BackupScheduler.ensureScheduled(this)
         setContent {
+            val ink = Color(0xFF2B2418)
+            val sand = Color(0xFFEFE2CB)
+            val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
-                primary = Color(0xFF175CD3),
-                onPrimary = Color.White,
-                secondary = Color(0xFF526A91),
+                primary = ink,
+                onPrimary = Color(0xFFFFE6A3),
+                secondary = ink,
                 onSecondary = Color.White,
-                background = Color.White,
-                onBackground = Color(0xFF202939),
-                surface = Color(0xFFFFFFFF),
-                onSurface = Color(0xFF202939),
-                surfaceVariant = Color(0xFFF1F4F8),
-                onSurfaceVariant = Color(0xFF667085),
-                outline = Color(0xFFD0D5DD)
+                background = page,
+                onBackground = ink,
+                surface = Color.White,
+                onSurface = ink,
+                surfaceVariant = sand,
+                onSurfaceVariant = ink,
+                outline = ink
             )
-            MaterialTheme(colorScheme = scheme) {
+            val appTypography = Typography().copy(
+                headlineLarge = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Normal),
+                titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                titleMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                bodyLarge = TextStyle(fontSize = 16.sp),
+                bodyMedium = TextStyle(fontSize = 16.sp),
+                bodySmall = TextStyle(fontSize = 16.sp),
+                labelLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                labelMedium = TextStyle(fontSize = 16.sp),
+                labelSmall = TextStyle(fontSize = 16.sp)
+            )
+            MaterialTheme(colorScheme = scheme, typography = appTypography) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -379,7 +397,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1E5D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEFE2CB)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -392,7 +410,7 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("https://", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
@@ -402,14 +420,14 @@ private fun BackupScreen() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.weight(1f)
                     )
-                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(":", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
                         label = { Text("Port") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(76.dp).onFocusChanged { focusState ->
+                        modifier = Modifier.width(90.dp).onFocusChanged { focusState ->
                             if (!focusState.isFocused && nasPort.isBlank()) nasPort = "5001"
                         }
                     )

@@ -295,6 +295,7 @@ private fun BackupScreen() {
         passwordDraft = ""
         passwordInput = ""
         passwordVisible = false
+        passwordFocused = false
         return config
     }
 
@@ -488,37 +489,6 @@ private fun BackupScreen() {
                             passwordInput = ""
                             passwordVisible = false
                         } else passwordVisible = false
-                    }
-                )
-                OutlinedTextField(
-                    value = if (showInitialPasswordDots) "·····" else password,
-                    onValueChange = {
-                        password = it
-                        showInitialPasswordDots = false
-                    },
-                    label = { Text("Passwort") },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    visualTransformation = if (showInitialPasswordDots || (passwordVisible && password.isNotEmpty())) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                        autoCorrect = false
-                    ),
-                    singleLine = true,
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { if (password.isNotEmpty()) passwordVisible = !passwordVisible },
-                            enabled = !showInitialPasswordDots && password.isNotEmpty()
-                        ) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen"
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (focusState.isFocused) showInitialPasswordDots = false
-                        if (!focusState.isFocused) passwordVisible = false
                     }
                 )
 OutlinedTextField(

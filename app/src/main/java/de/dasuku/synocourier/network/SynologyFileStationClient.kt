@@ -118,6 +118,8 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             throw e
         } catch (e: SSLException) {
             throw NasException("TLS-Fehler beim Upload: ${e.message}", false, e)
+        } catch (e: SocketTimeoutException) {
+            throw NasException("Zeitüberschreitung beim Upload: Die NAS hat nicht rechtzeitig geantwortet.", true, e)
         } catch (e: IOException) {
             throw NasException("Netzwerkfehler beim Upload: ${e.message}", true, e)
         } finally {
@@ -217,6 +219,8 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             throw e
         } catch (e: SSLException) {
             throw NasException("TLS-Fehler: ${e.message}", false, e)
+        } catch (e: SocketTimeoutException) {
+            throw NasException("Zeitüberschreitung: Die NAS hat nicht rechtzeitig geantwortet.", true, e)
         } catch (e: IOException) {
             throw NasException("NAS nicht erreichbar: ${e.message}", true, e)
         } finally {
@@ -266,7 +270,7 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
         val deadline = deadlineNanos ?: return null
         val remainingNanos = deadline - System.nanoTime()
         if (remainingNanos <= 0L) {
-            throw SocketTimeoutException("Verbindungstest nach fünf Sekunden abgebrochen.")
+            throw SocketTimeoutException("Zeitüberschreitung beim Verbindungstest.")
         }
         return ((remainingNanos + 999_999L) / 1_000_000L)
             .coerceIn(1L, Int.MAX_VALUE.toLong())

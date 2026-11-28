@@ -26,7 +26,6 @@ data class BackupConfig(
             "Bitte nur die NAS-Adresse mit Port eintragen, ohne zusätzlichen Pfad."
         }
         require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
-        require(password.isNotEmpty()) { "Das DSM-Passwort fehlt." }
         require(targetPath.startsWith("/")) { "Der NAS-Zielpfad muss mit / beginnen." }
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."

@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,6 +37,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +54,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -81,16 +90,17 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val scheme = lightColorScheme(
-                primary = Color(0xFF392900),
-                onPrimary = Color(0xFFFFE6A3),
-                secondary = Color(0xFF795B20),
-                background = Color(0xFFFFF8EE),
-                onBackground = Color(0xFF2C261C),
-                surface = Color(0xFFF0E4CF),
-                onSurface = Color(0xFF2C261C),
-                surfaceVariant = Color(0xFFE7D9C1),
-                onSurfaceVariant = Color(0xFF5C5141),
-                outline = Color(0xFF766B5B)
+                primary = Color(0xFF175CD3),
+                onPrimary = Color.White,
+                secondary = Color(0xFF526A91),
+                onSecondary = Color.White,
+                background = Color(0xFFF3F5F8),
+                onBackground = Color(0xFF202939),
+                surface = Color(0xFFFFFFFF),
+                onSurface = Color(0xFF202939),
+                surfaceVariant = Color(0xFFF1F4F8),
+                onSurfaceVariant = Color(0xFF667085),
+                outline = Color(0xFFD0D5DD)
             )
             MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -110,11 +120,12 @@ private fun BackupScreen() {
         arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
     }
     val runtimePermissions = remember {
-        arrayOf(
-            Manifest.permission.READ_SMS,
-            Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.POST_NOTIFICATIONS
-        )
+        buildList {
+            add(Manifest.permission.READ_SMS)
+            add(Manifest.permission.READ_CALL_LOG)
+            add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
+        }.toTypedArray()
     }
 
     val initialConfig = remember {
@@ -125,7 +136,10 @@ private fun BackupScreen() {
     var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
     var nasPort by remember { mutableStateOf((initialUri?.port?.takeIf { it > 0 } ?: 5001).toString()) }
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
-    var password by remember { mutableStateOf(initialConfig?.password ?: "") }
+    var password by remember { mutableStateOf("") }
+    var storedPassword by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordSaved by remember { mutableStateOf(!initialConfig?.password.isNullOrEmpty()) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
@@ -163,6 +177,17 @@ private fun BackupScreen() {
     var saving by remember { mutableStateOf(false) }
     var connectionInfo by remember { mutableStateOf("") }
     var connectionError by remember { mutableStateOf("") }
+    var scheduleMessage by remember { mutableStateOf("") }
+    var localNetworkGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 37 ||
+                ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val appVersion = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unbekannt" }
+            .getOrDefault("unbekannt")
+    }
 
     LaunchedEffect(saving) {
         if (saving) {
@@ -189,15 +214,16 @@ private fun BackupScreen() {
         }
         notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
             grants[Manifest.permission.POST_NOTIFICATIONS] == true ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
+            grants["android.permission.ACCESS_LOCAL_NETWORK"] == true ||
+            ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
 
         status = when {
             !permissionsGranted -> "Für das Backup fehlen die SMS- oder Anruflistenberechtigungen."
+            !localNetworkGranted -> "Zugriff auf Geräte im lokalen Netzwerk wurde nicht freigegeben."
             !notificationPermissionGranted -> "Datenzugriff freigegeben. Android-Benachrichtigungen sind noch nicht erlaubt."
-            else -> "Berechtigungen wurden erteilt."
+            else -> "Alle erforderlichen Berechtigungen wurden erteilt."
         }
     }
 
@@ -215,7 +241,7 @@ private fun BackupScreen() {
     fun currentConfig(): BackupConfig = BackupConfig(
         nasUrl = "https://" + nasHost.trim().removePrefix("https://").removeSuffix("/") + ":" + (nasPort.toIntOrNull() ?: 5001),
         username = username.trim(),
-        password = password,
+        password = password.ifBlank { storedPassword },
         targetPath = targetPath.trim(),
         backupHour = hourText.toIntOrNull() ?: -1,
         backupMinute = minuteText.toIntOrNull() ?: -1,
@@ -234,6 +260,11 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
+        if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt."
+            requestRuntimePermissions()
+            return
+        }
         val config = try {
             currentConfig().also { it.validate() }
         } catch (e: Exception) {
@@ -262,6 +293,11 @@ private fun BackupScreen() {
     }
 
     fun runBackupNow() {
+        if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt."
+            requestRuntimePermissions()
+            return
+        }
         if (!permissionsGranted) {
             status = "Bitte zuerst den Zugriff auf SMS und Anrufliste freigeben."
             requestRuntimePermissions()
@@ -310,8 +346,15 @@ private fun BackupScreen() {
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text("SynoCourier", style = MaterialTheme.typography.headlineLarge)
+            Text("v$appVersion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 "SMS und Anrufliste sicher auf deiner Synology speichern.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -333,7 +376,7 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("https://", style = MaterialTheme.typography.bodyLarge)
+                    Text("https://", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
@@ -351,7 +394,7 @@ private fun BackupScreen() {
                         placeholder = { Text("5001") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.width(92.dp)
+                        modifier = Modifier.width(76.dp)
                     )
                 }
                 OutlinedTextField(
@@ -363,12 +406,39 @@ private fun BackupScreen() {
                 )
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        passwordSaved = false
+                    },
                     label = { Text("DSM-Passwort") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = {
+                        if (passwordSaved && password.isEmpty()) Text("Gespeichertes Passwort hinterlegt ········")
+                    },
+                    visualTransformation = if (passwordVisible && password.isNotEmpty()) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                        autoCorrect = false
+                    ),
                     singleLine = true,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { if (password.isNotEmpty()) passwordVisible = !passwordVisible },
+                            enabled = password.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen"
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (passwordSaved && password.isEmpty()) {
+                    Text("Passwort sicher gespeichert. Bei einer Änderung einfach neu eingeben.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 OutlinedTextField(
                     value = targetPath,
                     onValueChange = { targetPath = it },
@@ -398,7 +468,11 @@ private fun BackupScreen() {
                     Button(
                         onClick = {
                             try {
-                                saveConfig()
+                                val saved = saveConfig()
+                                storedPassword = saved.password
+                                password = ""
+                                passwordVisible = false
+                                passwordSaved = true
                                 status = "Einstellungen verschlüsselt gespeichert."
                                 saving = true
                             } catch (e: Exception) {
@@ -422,18 +496,23 @@ private fun BackupScreen() {
                     }
                 }
                 if (connectionError.isNotBlank()) {
-                    Text(connectionError, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        "Fehler: " + connectionError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
                 if (connectionInfo.isNotBlank()) {
-                    Text("DSM-API-Informationen", style = MaterialTheme.typography.titleSmall)
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                        Text(
-                            connectionInfo,
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
+                    Text("Verbindung erfolgreich · DSM-API", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        connectionInfo,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -464,21 +543,32 @@ private fun BackupScreen() {
                         onCheckedChange = { enabled ->
                             try {
                                 if (enabled) {
-                                    saveConfig()
+                                    val saved = saveConfig()
+                                    storedPassword = saved.password
+                                    password = ""
+                                    passwordSaved = true
                                     BackupScheduler.scheduleDaily(context)
                                     dailyEnabled = true
+                                    scheduleMessage = "Zeitplan aktiviert."
                                     status = "Tägliches Backup wurde eingeplant."
                                 } else {
                                     BackupScheduler.cancel(context)
                                     dailyEnabled = false
+                                    scheduleMessage = "Zeitplan deaktiviert."
                                     status = "Täglicher Backup-Zeitplan wurde deaktiviert."
                                 }
                             } catch (e: Exception) {
                                 dailyEnabled = false
-                                status = e.message ?: "Zeitplan konnte nicht geändert werden."
+                                scheduleMessage = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+                                status = scheduleMessage
                             }
                         }
                     )
+                }
+                if (scheduleMessage.isNotBlank()) {
+                    Text(scheduleMessage, style = MaterialTheme.typography.bodySmall,
+                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        fontFamily = FontFamily.Monospace)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -544,6 +634,12 @@ private fun BackupScreen() {
                     if (permissionsGranted) "SMS und Anrufliste: freigegeben"
                     else "SMS und/oder Anrufliste: noch nicht freigegeben",
                     style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    if (localNetworkGranted) "Lokales Netzwerk: freigegeben"
+                    else "Geräte in der Nähe / lokales Netzwerk: nicht freigegeben",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (localNetworkGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Text(
                     if (notificationPermissionGranted) "Benachrichtigungen: erlaubt"

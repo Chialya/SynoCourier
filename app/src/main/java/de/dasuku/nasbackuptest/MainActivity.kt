@@ -105,7 +105,10 @@ class MainActivity : ComponentActivity() {
                 outline = Color(0xFFD0D5DD)
             )
             MaterialTheme(colorScheme = scheme) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
                     BackupScreen()
                 }
             }

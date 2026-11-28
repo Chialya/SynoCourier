@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
@@ -150,6 +151,12 @@ private fun BackupScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val switchColors = SwitchDefaults.colors(
+        disabledUncheckedTrackColor = Color.Transparent,
+        disabledUncheckedBorderColor = Color(0xFFE8DEC8),
+        disabledCheckedTrackColor = Color(0xFFE8DEC8),
+        disabledCheckedBorderColor = Color(0xFFE8DEC8)
+    )
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val backupPermissions = remember {
         arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
@@ -538,7 +545,8 @@ OutlinedTextField(
                     Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = acceptSelfSignedCertificates,
-                        onCheckedChange = { acceptSelfSignedCertificates = it }
+                        onCheckedChange = { acceptSelfSignedCertificates = it },
+                        colors = switchColors
                     )
                 }
                 OutlinedTextField(
@@ -641,6 +649,7 @@ OutlinedTextField(
                     Switch(
                         checked = dailyEnabled,
                         enabled = !busy && !scheduleBusy,
+                        colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {
                                 scheduleBusy = true
@@ -720,6 +729,7 @@ OutlinedTextField(
                     Text("Nur während des Ladens")
                     Switch(
                         checked = requireCharging,
+                        colors = switchColors,
                         onCheckedChange = {
                             requireCharging = it
                             if (dailyEnabled) {

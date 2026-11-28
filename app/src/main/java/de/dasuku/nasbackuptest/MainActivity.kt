@@ -178,6 +178,7 @@ private fun BackupScreen() {
     var connectionInfo by remember { mutableStateOf("") }
     var connectionError by remember { mutableStateOf("") }
     var scheduleMessage by remember { mutableStateOf("") }
+    var scheduleBusy by remember { mutableStateOf(false) }
     var localNetworkGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 37 ||
@@ -539,28 +540,34 @@ private fun BackupScreen() {
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = dailyEnabled,
-                        enabled = !busy,
+                        enabled = !busy && !scheduleBusy,
                         onCheckedChange = { enabled ->
-                            try {
-                                if (enabled) {
-                                    val saved = saveConfig()
-                                    storedPassword = saved.password
-                                    password = ""
-                                    passwordSaved = true
-                                    BackupScheduler.scheduleDaily(context)
-                                    dailyEnabled = true
-                                    scheduleMessage = "Zeitplan aktiviert."
-                                    status = "Tägliches Backup wurde eingeplant."
-                                } else {
-                                    BackupScheduler.cancel(context)
+                            scope.launch {
+                                scheduleBusy = true
+                                scheduleMessage = if (enabled) "Zeitplan wird eingerichtet ..." else "Zeitplan wird deaktiviert ..."
+                                try {
+                                    if (enabled) {
+                                        val saved = saveConfig()
+                                        storedPassword = saved.password
+                                        password = ""
+                                        passwordSaved = true
+                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                        dailyEnabled = true
+                                        scheduleMessage = "Zeitplan aktiviert. Nächster Lauf: " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr."
+                                        status = "Tägliches Backup wurde eingeplant."
+                                    } else {
+                                        withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
+                                        dailyEnabled = false
+                                        scheduleMessage = "Zeitplan deaktiviert."
+                                        status = "Täglicher Backup-Zeitplan wurde deaktiviert."
+                                    }
+                                } catch (e: Exception) {
                                     dailyEnabled = false
-                                    scheduleMessage = "Zeitplan deaktiviert."
-                                    status = "Täglicher Backup-Zeitplan wurde deaktiviert."
+                                    scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+                                    status = scheduleMessage
+                                } finally {
+                                    scheduleBusy = false
                                 }
-                            } catch (e: Exception) {
-                                dailyEnabled = false
-                                scheduleMessage = "Fehler: " + (e.message ?: e.javaClass.simpleName)
-                                status = scheduleMessage
                             }
                         }
                     )
@@ -587,11 +594,18 @@ private fun BackupScreen() {
                                     hourText = selectedHour.toString()
                                     minuteText = selectedMinute.toString().padStart(2, '0')
                                     if (dailyEnabled) {
-                                        runCatching {
-                                            saveConfig()
-                                            BackupScheduler.scheduleDaily(context)
-                                        }.onFailure {
-                                            status = it.message ?: "Uhrzeit konnte nicht gespeichert werden."
+                                        scope.launch {
+                                            scheduleBusy = true
+                                            try {
+                                                saveConfig()
+                                                withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                                scheduleMessage = "Zeitplan aktualisiert."
+                                            } catch (e: Exception) {
+                                                scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+                                                status = scheduleMessage
+                                            } finally {
+                                                scheduleBusy = false
+                                            }
                                         }
                                     }
                                 },
@@ -610,7 +624,24 @@ private fun BackupScreen() {
                     Text("Nur während des Ladens")
                     Switch(
                         checked = requireCharging,
-                        onCheckedChange = { requireCharging = it }
+                        onCheckedChange = {
+                            requireCharging = it
+                            if (dailyEnabled) {
+                                scope.launch {
+                                    scheduleBusy = true
+                                    try {
+                                        saveConfig()
+                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                        scheduleMessage = "Zeitplan aktualisiert."
+                                    } catch (e: Exception) {
+                                        scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+                                        status = scheduleMessage
+                                    } finally {
+                                        scheduleBusy = false
+                                    }
+                                }
+                            }
+                        }
                     )
                 }
                 Text(

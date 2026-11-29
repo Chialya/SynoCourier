@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,9 @@ import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -164,9 +168,6 @@ private fun BackupScreen() {
         disabledCheckedBorderColor = Color(0xFF2B2418)
     )
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
-    val backupPermissions = remember {
-        arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
-    }
     val runtimePermissions = remember {
         buildList {
             add(Manifest.permission.READ_SMS)
@@ -214,22 +215,19 @@ private fun BackupScreen() {
                 .getOrDefault("Noch kein Android-Keystore-Schlüssel angelegt")
         )
     }
-    var permissionsGranted by remember {
-        mutableStateOf(
-            backupPermissions.all {
-                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-            }
-        )
+    var smsPermissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
+    }
+    var callLogPermissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
     }
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 33 ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         )
     }
+    val permissionsGranted = smsPermissionGranted && callLogPermissionGranted
     var isDefaultSmsApp by remember {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
@@ -248,6 +246,37 @@ private fun BackupScreen() {
                 ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
         )
     }
+    val lifecycleOwner = context as? LifecycleOwner
+
+    fun refreshPermissionStatus() {
+        smsPermissionGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        callLogPermissionGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALL_LOG
+        ) == PackageManager.PERMISSION_GRANTED
+        notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(
+                context, "android.permission.ACCESS_LOCAL_NETWORK"
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    LaunchedEffect(Unit) {
+        refreshPermissionStatus()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshPermissionStatus()
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
     val appVersion = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unbekannt" }
             .getOrDefault("unbekannt")
@@ -271,22 +300,13 @@ private fun BackupScreen() {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        permissionsGranted = backupPermissions.all {
-            grants[it] == true ||
-                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-        notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-            grants[Manifest.permission.POST_NOTIFICATIONS] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
-            grants["android.permission.ACCESS_LOCAL_NETWORK"] == true ||
-            ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
-
+    ) { _ ->
+        refreshPermissionStatus()
         status = when {
-            !permissionsGranted -> "Für das Backup fehlen die SMS- oder Anruflistenberechtigungen."
-            !localNetworkGranted -> "Zugriff auf Geräte im lokalen Netzwerk wurde nicht freigegeben."
-            !notificationPermissionGranted -> "Datenzugriff freigegeben. Android-Benachrichtigungen sind noch nicht erlaubt."
+            !smsPermissionGranted -> "Die SMS-Berechtigung wurde nicht erteilt."
+            !callLogPermissionGranted -> "Die Anruflistenberechtigung wurde nicht erteilt."
+            !localNetworkGranted -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
+            !notificationPermissionGranted -> "Benachrichtigungen sind noch nicht erlaubt."
             else -> "Alle erforderlichen Berechtigungen wurden erteilt."
         }
     }
@@ -916,23 +936,10 @@ OutlinedTextField(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("3. Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    if (permissionsGranted) "SMS und Anrufliste: freigegeben"
-                    else "SMS und/oder Anrufliste: noch nicht freigegeben",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    if (localNetworkGranted) "Lokales Netzwerk: freigegeben"
-                    else "Geräte in der Nähe / lokales Netzwerk: nicht freigegeben",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (localNetworkGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                )
-                Text(
-                    if (notificationPermissionGranted) "Benachrichtigungen: erlaubt"
-                    else "Benachrichtigungen: noch nicht erlaubt",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                PermissionStatusRow("SMS", smsPermissionGranted)
+                PermissionStatusRow("Anrufliste", callLogPermissionGranted)
+                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted)
+                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
                 Button(
                     onClick = { requestRuntimePermissions() },
                     enabled = nasConfigValid,

@@ -28,6 +28,14 @@ object CredentialVault {
 
     fun save(context: Context, config: BackupConfig): String {
         config.validate()
+        return storeEncryptedConfig(context, config)
+    }
+
+    fun saveAfterPasswordDeletion(context: Context, config: BackupConfig): String {
+        return storeEncryptedConfig(context, config.copy(password = ""))
+    }
+
+    private fun storeEncryptedConfig(context: Context, config: BackupConfig): String {
         val key = getOrCreateKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)

@@ -2,6 +2,7 @@ package de.dasuku.synocourier
 
 import android.app.ActivityManager
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
 import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.Lifecycle
@@ -40,14 +40,22 @@ internal fun BackgroundSettingsCard() {
     val activityManager = remember {
         context.getSystemService(ActivityManager::class.java)
     }
+    val connectivityManager = remember {
+        context.getSystemService(ConnectivityManager::class.java)
+    }
     val lifecycleOwner = context as? LifecycleOwner
 
     var backgroundRestricted by remember { mutableStateOf<Boolean?>(null) }
     var unusedRestrictionsStatus by remember { mutableStateOf<Int?>(null) }
+    var backgroundDataStatus by remember { mutableStateOf<Int?>(null) }
 
     fun refreshStatus() {
         backgroundRestricted = runCatching {
             activityManager?.isBackgroundRestricted()
+        }.getOrNull()
+
+        backgroundDataStatus = runCatching {
+            connectivityManager?.restrictBackgroundStatus
         }.getOrNull()
 
         val future = PackageManagerCompat.getUnusedAppRestrictionsStatus(context)
@@ -90,17 +98,6 @@ internal fun BackgroundSettingsCard() {
         settingsLauncher.launch(intent)
     }
 
-    fun openUnusedRestrictionsSettings() {
-        val intent = runCatching {
-            IntentCompat.createManageUnusedAppRestrictionsIntent(context, context.packageName)
-        }.getOrElse {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-        }
-        settingsLauncher.launch(intent)
-    }
-
     val green = Color(0xFF2E7D32)
     val red = Color(0xFFB3261E)
     val amber = Color(0xFF8A5A00)
@@ -136,6 +133,22 @@ internal fun BackgroundSettingsCard() {
         else -> muted
     }
 
+    val backgroundDataText = when (backgroundDataStatus) {
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ->
+            "Erlaubt"
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED ->
+            "Erlaubt (Datensparmodus-Ausnahme)"
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED ->
+            "Eingeschränkt – bitte Hintergrunddaten erlauben"
+        else -> "Status nicht ermittelbar"
+    }
+    val backgroundDataColor = when (backgroundDataStatus) {
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED -> green
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> red
+        else -> amber
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -147,43 +160,39 @@ internal fun BackgroundSettingsCard() {
         ) {
             Text("4. Android-Hintergrundbetrieb", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Diese beiden Einstellungen müssen den täglichen Hintergrund-Backupbetrieb erlauben.",
+                "Diese drei Einstellungen sollten den täglichen Hintergrund-Backupbetrieb erlauben.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Hintergrundnutzung zulassen", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    backgroundText,
-                    color = backgroundColor,
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Button(
-                    onClick = { openAppSettings() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("App-Einstellungen öffnen")
-                }
+                Text(backgroundText, color = backgroundColor, style = MaterialTheme.typography.labelLarge)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
+                Text(unusedText, color = unusedColor, style = MaterialTheme.typography.labelLarge)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Mobile Daten & WLAN – Hintergrunddaten", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    unusedText,
-                    color = unusedColor,
+                    backgroundDataText,
+                    color = backgroundDataColor,
                     style = MaterialTheme.typography.labelLarge
                 )
-                Button(
-                    onClick = { openUnusedRestrictionsSettings() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Pausieren-Einstellung öffnen")
-                }
+            }
+
+            Button(
+                onClick = { openAppSettings() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("App-Einstellungen öffnen")
             }
 
             Text(
-                "Android lässt Änderungen dieser Systemschalter nur in den Systemeinstellungen zu. Nach der Rückkehr werden beide Werte automatisch erneut geprüft.",
+                "Nach Änderungen in den Android-Einstellungen werden die drei Werte bei der Rückkehr automatisch erneut geprüft.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )

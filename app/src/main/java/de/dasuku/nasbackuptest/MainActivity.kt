@@ -745,12 +745,13 @@ OutlinedTextField(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                if (nasFeedback.isNotBlank()) {
+                if (nasFeedback.isNotBlank() || connectionTestSuccessful) {
+                    val feedback = nasFeedback.ifBlank { "NAS-Verbindung zuletzt erfolgreich getestet." }
                     Text(
-                        nasFeedback,
+                        feedback,
                         color = when {
-                            nasFeedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
-                            connectionTestSuccessful && nasFeedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)
+                            feedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
+                            connectionTestSuccessful && feedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         style = MaterialTheme.typography.bodySmall,

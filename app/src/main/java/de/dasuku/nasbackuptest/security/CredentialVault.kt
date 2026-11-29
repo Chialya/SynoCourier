@@ -32,7 +32,11 @@ object CredentialVault {
     }
 
     fun saveAfterPasswordDeletion(context: Context, config: BackupConfig): String {
-        return storeEncryptedConfig(context, config.copy(password = ""))
+        return saveWithoutValidation(context, config.copy(password = ""))
+    }
+
+    fun saveWithoutValidation(context: Context, config: BackupConfig): String {
+        return storeEncryptedConfig(context, config)
     }
 
     private fun storeEncryptedConfig(context: Context, config: BackupConfig): String {

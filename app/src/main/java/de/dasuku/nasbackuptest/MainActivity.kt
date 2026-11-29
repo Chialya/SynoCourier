@@ -588,7 +588,7 @@ private fun BackupScreen() {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) updateNasValidationMessage()
+                        if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                 )
                 OutlinedTextField(
@@ -643,7 +643,7 @@ OutlinedTextField(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) updateNasValidationMessage()
+                        if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                 )
                 Row(
@@ -684,7 +684,7 @@ OutlinedTextField(
                         }
                     },
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) updateNasValidationMessage()
+                        if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                 )
                 Text(
@@ -791,7 +791,7 @@ OutlinedTextField(
                                 scheduleMessage = if (enabled) "Zeitplan wird eingerichtet ..." else "Zeitplan wird deaktiviert ..."
                                 try {
                                     if (enabled) {
-                                        saveConfig()
+                                        saveScheduleConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         dailyEnabled = true
                                         scheduleMessage = "Zeitplan aktiviert. Nächster Lauf: " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr."

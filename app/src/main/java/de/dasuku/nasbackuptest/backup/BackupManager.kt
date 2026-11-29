@@ -71,7 +71,7 @@ object BackupManager {
                 summaries += "$year: $smsCount SMS, $callsCount Anrufe"
             }
 
-            client = SynologyFileStationClient(config)
+            client = SynologyFileStationClient(appContext, config)
             client.login()
 
             var allSizesVerified = true
@@ -103,9 +103,9 @@ object BackupManager {
         }
     }
 
-    fun testConnection(config: BackupConfig): ConnectionResult {
+    fun testConnection(context: Context, config: BackupConfig): ConnectionResult {
         config.validate()
-        val client = SynologyFileStationClient(config, timeoutMs = 15_000)
+        val client = SynologyFileStationClient(context.applicationContext, config, timeoutMs = 15_000)
         try {
             client.login()
             return ConnectionResult(

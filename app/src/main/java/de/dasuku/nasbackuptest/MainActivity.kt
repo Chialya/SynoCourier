@@ -262,6 +262,7 @@ private fun BackupScreen() {
             ContextCompat.checkSelfPermission(
                 context, "android.permission.ACCESS_LOCAL_NETWORK"
             ) == PackageManager.PERMISSION_GRANTED
+        isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
     }
 
     LaunchedEffect(Unit) {
@@ -812,7 +813,7 @@ OutlinedTextField(
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("2. Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -925,7 +926,7 @@ OutlinedTextField(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
@@ -940,7 +941,6 @@ OutlinedTextField(
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
                 Button(
                     onClick = { requestRuntimePermissions() },
-                    enabled = nasConfigValid,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Berechtigungen anfordern") }
 
@@ -954,32 +954,6 @@ OutlinedTextField(
 
                 BackgroundSettingsSection()
 
-                Text(
-                    if (isDefaultSmsApp) "Standard-SMS-App: SynoCourier ist ausgewählt"
-                    else "Standard-SMS-App: SynoCourier ist nicht ausgewählt",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "Für die spätere SMS-/MMS-Funktion muss SynoCourier als Standard-SMS-App festgelegt werden.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = {
-                        if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {
-                            roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_SMS))
-                        } else {
-                            status = "Die Android-SMS-Rolle ist auf diesem Gerät nicht verfügbar."
-                        }
-                    },
-                    enabled = nasConfigValid,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Als Standard-SMS-App auswählen") }
-                Text(
-                    "Die SMS-/MMS-Empfangs- und Antwortkomponenten bleiben im Manifest erhalten. Die vollständige SMS-/MMS-Wiederherstellung und Nachrichtenoberfläche folgt später; bis dahin sollte SynoCourier nicht als tägliche Nachrichten-App verwendet werden.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -1014,6 +988,51 @@ OutlinedTextField(
                 ) {
                     Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
                 }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("5. Standard-SMS-App", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Standard-SMS-App:", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (isDefaultSmsApp) "Ausgewählt" else "Nicht ausgewählt",
+                        color = if (isDefaultSmsApp) Color(0xFF2E7D32) else Color(0xFF8A5A00),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                Text(
+                    "Für die spätere SMS-/MMS-Wiederherstellung muss SynoCourier als Standard-SMS-App festgelegt werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = {
+                        if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                            roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_SMS))
+                        } else {
+                            status = "Die Android-SMS-Rolle ist auf diesem Gerät nicht verfügbar."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Als Standard-SMS-App auswählen") }
+                Text(
+                    "Die SMS-/MMS-Empfangs- und Antwortkomponenten bleiben im Manifest erhalten. Die vollständige SMS-/MMS-Wiederherstellung und Nachrichtenoberfläche folgt später; bis dahin sollte SynoCourier nicht als tägliche Nachrichten-App verwendet werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

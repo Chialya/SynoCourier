@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -101,7 +102,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFF3EDDF)
+            val sand = Color(0xFFE8E2D0)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -153,12 +154,12 @@ private fun BackupScreen() {
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
         uncheckedThumbColor = Color(0xFF2B2418),
-        uncheckedTrackColor = Color(0xFFF3EDDF),
+        uncheckedTrackColor = Color(0xFFE8E2D0),
         uncheckedBorderColor = Color(0xFF2B2418),
         disabledUncheckedThumbColor = Color(0xFF2B2418),
-        disabledUncheckedTrackColor = Color(0xFFF3EDDF),
+        disabledUncheckedTrackColor = Color(0xFFE8E2D0),
         disabledUncheckedBorderColor = Color(0xFF2B2418),
-        disabledCheckedTrackColor = Color(0xFFF3EDDF),
+        disabledCheckedTrackColor = Color(0xFFE8E2D0),
         disabledCheckedBorderColor = Color(0xFF2B2418)
     )
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
@@ -190,6 +191,7 @@ private fun BackupScreen() {
     var passwordVisible by remember { mutableStateOf(false) }
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
+    var showResetNasDialog by remember { mutableStateOf(false) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
@@ -227,6 +229,7 @@ private fun BackupScreen() {
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
+    var nasValidationMessage by remember { mutableStateOf("") }
     var scheduleMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
     var localNetworkGranted by remember {
@@ -311,17 +314,45 @@ private fun BackupScreen() {
         return config.also { it.validate() }
     }
 
-    fun hasRequiredNasFields(): Boolean {
-        val pin = certPin.replace(":", "").replace(" ", "").trim()
-        val pinValid = pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })
-        val requiredPinPresent = !acceptSelfSignedCertificates || pin.isNotEmpty()
-        return nasHost.isNotBlank() &&
-            (nasPort.toIntOrNull()?.let { it in 1..65535 } == true) &&
-            username.isNotBlank() &&
-            (passwordDraft.isNotBlank() || storedPassword.isNotBlank()) &&
-            pinValid &&
-            requiredPinPresent
+    fun hasRequiredNasFields(): Boolean =
+        runCatching { validatedConfig() }.isSuccess
+
+    fun updateNasValidationMessage() {
+        nasValidationMessage = runCatching { validatedConfig() }
+            .exceptionOrNull()?.message.orEmpty()
     }
+
+    fun resetNasConfig() {
+        val resetConfig = currentConfig().copy(
+            nasUrl = "https://:5001",
+            username = "",
+            password = "",
+            targetPath = "/Software/SynoCourier",
+            certPin = "",
+            acceptSelfSignedCertificates = false
+        )
+        securityText = CredentialVault.saveWithoutValidation(context, resetConfig)
+        nasHost = ""
+        nasPort = "5001"
+        username = ""
+        storedPassword = ""
+        passwordDraft = ""
+        passwordInput = ""
+        passwordFocused = false
+        passwordVisible = false
+        targetPath = "/Software/SynoCourier"
+        certPin = ""
+        acceptSelfSignedCertificates = false
+        savedConfig = resetConfig
+        nasFeedback = "NAS-Verbindung zurückgesetzt. Zugangsdaten entfernt."
+        nasValidationMessage = "Die NAS-Domain fehlt."
+        showResetNasDialog = false
+        showDeletePasswordDialog = false
+        showDeleteFingerprintDialog = false
+        focusManager.clearFocus()
+    }
+
+    val nasConfigValid = hasRequiredNasFields()
 
     fun hasUnsavedChanges(): Boolean = savedConfig == null || currentConfig() != savedConfig
 
@@ -453,7 +484,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EDDF)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -474,7 +505,9 @@ private fun BackupScreen() {
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).onFocusChanged { focusState ->
+                        if (!focusState.isFocused) updateNasValidationMessage()
+                    }
                     )
                     Text(":", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     OutlinedTextField(
@@ -484,7 +517,10 @@ private fun BackupScreen() {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
-                            if (!focusState.isFocused && nasPort.isBlank()) nasPort = "5001"
+                            if (!focusState.isFocused) {
+                                if (nasPort.isBlank()) nasPort = "5001"
+                                updateNasValidationMessage()
+                            }
                         }
                     )
                 }
@@ -493,7 +529,9 @@ private fun BackupScreen() {
                     onValueChange = { username = it },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) updateNasValidationMessage()
+                    }
                 )
                 OutlinedTextField(
                     value = if (passwordFocused) passwordInput else if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) "·····" else "",
@@ -531,7 +569,10 @@ private fun BackupScreen() {
                         if (focusState.isFocused) {
                             passwordInput = ""
                             passwordVisible = false
-                        } else passwordVisible = false
+                        } else {
+                            passwordVisible = false
+                            updateNasValidationMessage()
+                        }
                     }
                 )
 OutlinedTextField(
@@ -540,7 +581,9 @@ OutlinedTextField(
                     label = { Text("Zielordner innerhalb der Freigabe") },
                     placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) updateNasValidationMessage()
+                    }
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -550,7 +593,10 @@ OutlinedTextField(
                     Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = acceptSelfSignedCertificates,
-                        onCheckedChange = { acceptSelfSignedCertificates = it },
+                        onCheckedChange = {
+                            acceptSelfSignedCertificates = it
+                            updateNasValidationMessage()
+                        },
                         colors = switchColors
                     )
                 }
@@ -573,7 +619,9 @@ OutlinedTextField(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) updateNasValidationMessage()
+                    }
                 )
                 Text(
                     if (acceptSelfSignedCertificates) {
@@ -620,6 +668,20 @@ OutlinedTextField(
                         } else Text("Testen")
                     }
                 }
+                TextButton(
+                    onClick = { showResetNasDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
+                }
+                if (nasValidationMessage.isNotBlank()) {
+                    Text(
+                        nasValidationMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 if (nasFeedback.isNotBlank()) {
                     Text(
                         nasFeedback,
@@ -638,8 +700,8 @@ OutlinedTextField(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EDDF)),
+            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -660,7 +722,7 @@ OutlinedTextField(
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = dailyEnabled,
-                        enabled = !busy && !scheduleBusy,
+                        enabled = nasConfigValid && !busy && !scheduleBusy,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {
@@ -702,6 +764,7 @@ OutlinedTextField(
                     Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
                         style = MaterialTheme.typography.titleMedium)
                     TextButton(
+                        enabled = nasConfigValid,
                         onClick = {
                             val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
                             val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
@@ -741,6 +804,7 @@ OutlinedTextField(
                     Text("Nur während des Ladens")
                     Switch(
                         checked = requireCharging,
+                        enabled = nasConfigValid,
                         colors = switchColors,
                         onCheckedChange = {
                             requireCharging = it
@@ -771,8 +835,8 @@ OutlinedTextField(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EDDF)),
+            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -799,6 +863,7 @@ OutlinedTextField(
                 )
                 Button(
                     onClick = { requestRuntimePermissions() },
+                    enabled = nasConfigValid,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Berechtigungen prüfen / anfordern") }
                 Spacer(modifier = Modifier.height(2.dp))
@@ -815,6 +880,7 @@ OutlinedTextField(
                             status = "Die Android-SMS-Rolle ist auf diesem Gerät nicht verfügbar."
                         }
                     },
+                    enabled = nasConfigValid,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Als Standard-SMS-App auswählen") }
                 Text(
@@ -826,8 +892,8 @@ OutlinedTextField(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF3EDDF)),
+            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -851,13 +917,34 @@ OutlinedTextField(
                 Text(status, style = MaterialTheme.typography.bodyMedium)
                 Button(
                     onClick = { runBackupNow() },
-                    enabled = !busy,
+                    enabled = nasConfigValid && !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
                 }
             }
         }
+    }
+
+    if (showResetNasDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetNasDialog = false },
+            title = { Text("NAS-Verbindung zurücksetzen?") },
+            text = { Text("NAS-Adresse, Zugangsdaten und Zertifikat-Einstellungen werden gelöscht. Die Einstellungen des Backup-Zeitplans bleiben erhalten.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        resetNasConfig()
+                    } catch (e: Exception) {
+                        showResetNasDialog = false
+                        nasFeedback = "Fehler: " + (e.message ?: "NAS-Einstellungen konnten nicht zurückgesetzt werden.")
+                    }
+                }) { Text("Zurücksetzen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetNasDialog = false }) { Text("Abbrechen") }
+            }
+        )
     }
 
     if (showDeleteFingerprintDialog) {
@@ -869,6 +956,7 @@ OutlinedTextField(
                 TextButton(onClick = {
                     certPin = ""
                     showDeleteFingerprintDialog = false
+                    updateNasValidationMessage()
                 }) { Text("Löschen") }
             },
             dismissButton = {
@@ -895,6 +983,7 @@ OutlinedTextField(
                         focusManager.clearFocus()
                         showDeletePasswordDialog = false
                         nasFeedback = "Gespeichertes Passwort gelöscht. ✓"
+                        updateNasValidationMessage()
                     } catch (e: Exception) {
                         showDeletePasswordDialog = false
                         nasFeedback = "Fehler: " + (e.message ?: "Passwort konnte nicht gelöscht werden.")

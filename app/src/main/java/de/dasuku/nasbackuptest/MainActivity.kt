@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFE2D4B5)
+            val sand = Color(0xFFF6EDDC)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -538,7 +538,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -646,23 +646,24 @@ OutlinedTextField(
                         if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = acceptSelfSignedCertificates,
-                        onCheckedChange = {
-                            acceptSelfSignedCertificates = it
-                            clearTransientNasFeedback()
-                            updateNasValidationMessage()
-                        },
-                        colors = switchColors
-                    )
-                }
-                OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = acceptSelfSignedCertificates,
+                            onCheckedChange = {
+                                acceptSelfSignedCertificates = it
+                                clearTransientNasFeedback()
+                                updateNasValidationMessage()
+                            },
+                            colors = switchColors
+                        )
+                    }
+                    OutlinedTextField(
                     value = certPin,
                     onValueChange = { certPin = it },
                     label = {
@@ -686,7 +687,8 @@ OutlinedTextField(
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
                         if (!focusState.isFocused) onNasFieldFocusLost()
                     }
-                )
+                    )
+                }
                 Text(
                     if (acceptSelfSignedCertificates) {
                         "Selbstsignierte Zertifikate werden nur mit passendem SHA-256-Fingerprint akzeptiert."
@@ -695,11 +697,6 @@ OutlinedTextField(
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
-                Text(
-                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
-                    style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -732,10 +729,20 @@ OutlinedTextField(
                         } else Text("Testen")
                     }
                 }
-                TextButton(
-                    onClick = { showResetNasDialog = true }
+                Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
+                    TextButton(
+                        onClick = { showResetNasDialog = true }
+                    ) {
+                        Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (nasValidationMessage.isNotBlank()) {
                     Text(
@@ -763,7 +770,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -898,7 +905,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -955,7 +962,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(

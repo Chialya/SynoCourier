@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFF6EDDC)
+            val sand = Color(0xFFECE1CE)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -544,7 +544,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -789,7 +789,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -908,7 +908,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -963,16 +963,18 @@ OutlinedTextField(
             }
         }
 
+        BackgroundSettingsCard()
+
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF6EDDC)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("4. Backup-Status", style = MaterialTheme.typography.titleLarge)
+                Text("5. Backup-Status", style = MaterialTheme.typography.titleLarge)
                 if (lastRunAt > 0L) {
                     Text(
                         "Letzter Lauf: ${formatTimestamp(lastRunAt)}",

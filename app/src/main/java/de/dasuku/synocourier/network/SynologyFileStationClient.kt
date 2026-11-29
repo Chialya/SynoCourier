@@ -163,7 +163,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         )
 
         val response = try {
-            post("$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "getinfo")}", body)
+            post(listPath, body)
         } catch (e: NasException) {
             if (e.retryable) throw e
             return false

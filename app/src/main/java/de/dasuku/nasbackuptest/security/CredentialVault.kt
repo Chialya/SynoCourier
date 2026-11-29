@@ -21,25 +21,51 @@ object CredentialVault {
     private const val PREFS_NAME = "nasbackup_secure_store"
     private const val PREF_CONFIG_LEGACY = "encrypted_config"
     private const val PREF_CONFIG_V2 = "encrypted_config_v2"
+    private const val PREF_CONNECTION_TEST_SUCCESSFUL = "connection_test_successful"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
     private val AAD = "de.dasuku.synocourier:encrypted-config:v2".toByteArray(Charsets.UTF_8)
 
-    fun save(context: Context, config: BackupConfig): String {
+    fun save(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
         config.validate()
-        return storeEncryptedConfig(context, config)
+        return storeEncryptedConfig(context, config, invalidateConnectionTest)
     }
 
     fun saveAfterPasswordDeletion(context: Context, config: BackupConfig): String {
-        return saveWithoutValidation(context, config.copy(password = ""))
+        return saveWithoutValidation(context, config.copy(password = ""), invalidateConnectionTest = true)
     }
 
-    fun saveWithoutValidation(context: Context, config: BackupConfig): String {
-        return storeEncryptedConfig(context, config)
+    fun saveWithoutValidation(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
+        return storeEncryptedConfig(context, config, invalidateConnectionTest)
     }
 
-    private fun storeEncryptedConfig(context: Context, config: BackupConfig): String {
+    fun hasSuccessfulConnectionTest(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
+
+    fun setSuccessfulConnectionTest(context: Context, successful: Boolean) {
+        check(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
+                .commit()
+        ) { "Verbindungsstatus konnte nicht gespeichert werden." }
+    }
+
+    private fun storeEncryptedConfig(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
         val key = getOrCreateKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -52,11 +78,14 @@ object CredentialVault {
         System.arraycopy(iv, 0, stored, 0, iv.size)
         System.arraycopy(encrypted, 0, stored, iv.size, encrypted.size)
 
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(PREF_CONFIG_V2, Base64.encodeToString(stored, Base64.NO_WRAP))
             .remove(PREF_CONFIG_LEGACY)
-            .apply()
+        if (invalidateConnectionTest) {
+            editor.putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
+        }
+        check(editor.commit()) { "NAS-Konfiguration konnte nicht gespeichert werden." }
 
         return securityLevel()
     }

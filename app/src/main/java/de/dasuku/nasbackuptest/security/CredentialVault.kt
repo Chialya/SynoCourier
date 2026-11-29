@@ -61,6 +61,46 @@ object CredentialVault {
         ) { "Verbindungsstatus konnte nicht gespeichert werden." }
     }
 
+    fun saveSessionCookie(context: Context, nasUrl: String, username: String, cookie: String) {
+        require(cookie.startsWith("id=") && cookie.length > 3) { "DSM-Session-Cookie ist ungültig." }
+        val scope = sessionCookieScope(nasUrl, username)
+        val aad = "de.dasuku.synocourier:session-cookie:v1:$scope".toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(aad)
+        val encrypted = cipher.doFinal(cookie.toByteArray(Charsets.UTF_8))
+        val stored = cipher.iv + encrypted
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("session_cookie_$scope", Base64.encodeToString(stored, Base64.NO_WRAP))
+            .commit()) { "DSM-Session-Cookie konnte nicht gespeichert werden." }
+    }
+
+    fun loadSessionCookie(context: Context, nasUrl: String, username: String): String? {
+        val scope = sessionCookieScope(nasUrl, username)
+        val encoded = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("session_cookie_$scope", null) ?: return null
+        return runCatching {
+            val stored = Base64.decode(encoded, Base64.NO_WRAP)
+            require(stored.size > 28)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, stored.copyOfRange(0, 12)))
+            cipher.updateAAD("de.dasuku.synocourier:session-cookie:v1:$scope".toByteArray(Charsets.UTF_8))
+            cipher.doFinal(stored.copyOfRange(12, stored.size)).toString(Charsets.UTF_8)
+                .takeIf { it.startsWith("id=") && it.length > 3 }
+        }.getOrNull()
+    }
+
+    fun clearSessionCookie(context: Context, nasUrl: String, username: String) {
+        val scope = sessionCookieScope(nasUrl, username)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .remove("session_cookie_$scope").apply()
+    }
+
+    private fun sessionCookieScope(nasUrl: String, username: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest("$nasUrl|$username".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
     private fun storeEncryptedConfig(
         context: Context,
         config: BackupConfig,

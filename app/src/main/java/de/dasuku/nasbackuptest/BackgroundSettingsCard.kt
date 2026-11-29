@@ -152,28 +152,28 @@ internal fun BackgroundSettingsSection() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
             Text(
-                "Hintergrundnutzung zulassen, App-Pausierung und Hintergrunddaten sollten den täglichen Backupbetrieb erlauben.",
+                "Die folgenden Android-Einstellungen sollten den täglichen Backupbetrieb im Hintergrund erlauben.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Hintergrundnutzung zulassen", style = MaterialTheme.typography.bodyLarge)
+                Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
                 Text(backgroundText, color = backgroundColor, style = MaterialTheme.typography.labelLarge)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                Text(unusedText, color = unusedColor, style = MaterialTheme.typography.labelLarge)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Mobile Datennutzung – Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
+                Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     backgroundDataText,
                     color = backgroundDataColor,
                     style = MaterialTheme.typography.labelLarge
                 )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
+                Text(unusedText, color = unusedColor, style = MaterialTheme.typography.labelLarge)
             }
 
             Button(

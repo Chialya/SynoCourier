@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -233,7 +234,6 @@ private fun BackupScreen() {
         mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
     }
     var nasValidationMessage by remember { mutableStateOf("") }
-    var scheduleMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
     var localNetworkGranted by remember {
         mutableStateOf(
@@ -334,7 +334,9 @@ private fun BackupScreen() {
 
     fun clearTransientNasFeedback() {
         if (nasFeedback.contains("gespeichert", ignoreCase = true) ||
-            nasFeedback.contains("gelöscht", ignoreCase = true)) nasFeedback = ""
+            nasFeedback.contains("gelöscht", ignoreCase = true) ||
+            nasFeedback.contains("zurückgesetzt", ignoreCase = true) ||
+            nasFeedback.contains("entfernt", ignoreCase = true)) nasFeedback = ""
     }
 
     fun onNasFieldFocusLost() {
@@ -796,34 +798,23 @@ OutlinedTextField(
                         onCheckedChange = { enabled ->
                             scope.launch {
                                 scheduleBusy = true
-                                scheduleMessage = if (enabled) "Zeitplan wird eingerichtet ..." else "Zeitplan wird deaktiviert ..."
                                 try {
                                     if (enabled) {
                                         saveScheduleConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         dailyEnabled = true
-                                        scheduleMessage = "Zeitplan aktiviert. Nächster Lauf: " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr."
-                                        status = "Tägliches Backup wurde eingeplant."
                                     } else {
                                         withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
                                         dailyEnabled = false
-                                        scheduleMessage = "Zeitplan deaktiviert."
-                                        status = "Täglicher Backup-Zeitplan wurde deaktiviert."
                                     }
                                 } catch (e: Exception) {
-                                    dailyEnabled = false
-                                    scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
-                                    status = scheduleMessage
+                                    dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
                                 } finally {
                                     scheduleBusy = false
                                 }
                             }
                         }
                     )
-                }
-                if (scheduleMessage.isNotBlank()) {
-                    Text(scheduleMessage, style = MaterialTheme.typography.bodySmall,
-                        color = if (scheduleMessage.startsWith("Fehler:")) MaterialTheme.colorScheme.error else Color(0xFF2E7D32))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -848,10 +839,7 @@ OutlinedTextField(
                                             try {
                                                 saveScheduleConfig()
                                                 withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                                scheduleMessage = "Zeitplan aktualisiert."
                                             } catch (e: Exception) {
-                                                scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
-                                                status = scheduleMessage
                                             } finally {
                                                 scheduleBusy = false
                                             }
@@ -863,6 +851,7 @@ OutlinedTextField(
                                 true
                             ).show()
                         }
+                    , contentPadding = PaddingValues(0.dp)
                     ) { Text("✎ Ändern") }
                 }
                 Row(
@@ -883,10 +872,7 @@ OutlinedTextField(
                                     try {
                                         saveScheduleConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                        scheduleMessage = "Zeitplan aktualisiert."
                                     } catch (e: Exception) {
-                                        scheduleMessage = "Fehler: " + (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
-                                        status = scheduleMessage
                                     } finally {
                                         scheduleBusy = false
                                     }

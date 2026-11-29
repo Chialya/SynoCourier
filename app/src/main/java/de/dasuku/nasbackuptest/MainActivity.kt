@@ -7,6 +7,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -100,7 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 241)
+        window.statusBarColor = android.graphics.Color.rgb(177, 233, 252)
         window.navigationBarColor = android.graphics.Color.rgb(255, 248, 241)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
@@ -157,6 +165,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BackupScreen() {
     val context = LocalContext.current
+    var currentPage by remember { mutableStateOf(1) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
@@ -535,35 +546,35 @@ private fun BackupScreen() {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { focusManager.clearFocus() }
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("SynoCourier", style = MaterialTheme.typography.headlineLarge)
-            Text("v$appVersion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }.verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Surface(color = Color(0xFFB1E9FC), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("SynoCourier", style = MaterialTheme.typography.titleLarge, color = Color(0xFF173344))
+                    Text("v$appVersion", style = MaterialTheme.typography.labelSmall, color = Color(0xFF31566A))
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        listOf("Startseite", "Berechtigungen", "Synology NAS", "Backup", "Wiederherstellung", "Über SynoCourier").forEachIndexed { index, label ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = index + 1; menuExpanded = false; focusManager.clearFocus() })
+                        }
+                    }
+                }
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "SMS und Anrufliste sicher auf deiner Synology speichern.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (currentPage == 1) {
+                Text("Ihre Backup-App für Android", style = MaterialTheme.typography.headlineMedium)
+                Text("Sichere deine SMS, Anrufliste und MMS automatisch auf deiner Synology NAS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DashboardStatusCard("Berechtigungen", if (permissionsGranted && notificationPermissionGranted && localNetworkGranted) "Alle erforderlichen Berechtigungen vorhanden" else "Berechtigungen prüfen", permissionsGranted && notificationPermissionGranted && localNetworkGranted) { currentPage = 2 }
+                DashboardStatusCard("NAS-Verbindung", if (connectionTestSuccessful) "Verbindung erfolgreich" else "Noch nicht verbunden", connectionTestSuccessful) { currentPage = 3 }
+                DashboardStatusCard("Backup-Zeitplan", if (dailyEnabled) "Aktiv – täglich um ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr" else "Nicht aktiviert", dailyEnabled) { currentPage = 4 }
+                DashboardStatusCard("Letztes Backup", if (lastRunAt > 0L) "${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(lastRunAt))} – ${if (lastRunOk) "Erfolgreich" else "Nicht erfolgreich"}" else "Noch kein Backup ausgeführt", lastRunAt > 0L && lastRunOk) { currentPage = 4 }
+            }
 
+        if (currentPage == 3) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -809,6 +820,9 @@ OutlinedTextField(
                             }
         }
 
+
+        }
+        if (currentPage == 4) {
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -930,6 +944,9 @@ OutlinedTextField(
             }
         }
 
+
+        }
+        if (currentPage == 2) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -962,6 +979,9 @@ OutlinedTextField(
             }
         }
 
+
+        }
+        if (currentPage == 4) {
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -996,6 +1016,9 @@ OutlinedTextField(
             }
         }
 
+
+        }
+        if (currentPage == 5) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1038,6 +1061,33 @@ OutlinedTextField(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        }
+
+        if (currentPage == 5) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Wiederherstellung", style = MaterialTheme.typography.titleLarge)
+                    Text("Die Wiederherstellung von SMS und MMS ist noch nicht implementiert. Die zugehörigen Funktionen werden in einer späteren Version ergänzt.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        if (currentPage == 6) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Über SynoCourier", style = MaterialTheme.typography.titleLarge)
+                    Text("Zweck", style = MaterialTheme.typography.titleMedium)
+                    Text("SynoCourier dient dazu, SMS und Anruflisten eines Android-Geräts auf einer eigenen Synology-NAS zu sichern.")
+                    Text("Entwicklung", style = MaterialTheme.typography.titleMedium)
+                    Text("SynoCourier ist ein eigenständiges Projekt und wird schrittweise weiterentwickelt.")
+                    Text("Status", style = MaterialTheme.typography.titleMedium)
+                    Text("Die automatische Sicherung und die NAS-Verbindung sind implementiert. Die vollständige SMS-/MMS-Wiederherstellung ist noch in Entwicklung.")
+                    Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
+                    Text("Die NAS-Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert. Die Sicherungsdaten werden an die von dir konfigurierte NAS übertragen.")
+                    Text("Hinweis", style = MaterialTheme.typography.titleMedium)
+                    Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
+                }
             }
         }
     }
@@ -1111,6 +1161,19 @@ OutlinedTextField(
                 TextButton(onClick = { showDeletePasswordDialog = false }) { Text("Abbrechen") }
             }
         )
+    }
+}
+
+@Composable
+private fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = if (ok) Color(0xFF2E7D32) else Color(0xFF8A5A00))
+            }
+            Text("›", style = MaterialTheme.typography.headlineMedium)
+        }
     }
 }
 

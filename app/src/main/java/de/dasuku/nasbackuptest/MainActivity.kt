@@ -367,12 +367,12 @@ private fun BackupScreen() {
         acceptSelfSignedCertificates = false
         savedConfig = resetConfig
         connectionTestSuccessful = false
+        focusManager.clearFocus()
         nasFeedback = "NAS-Verbindung zurückgesetzt. Zugangsdaten entfernt."
         nasValidationMessage = "Die NAS-Domain fehlt."
         showResetNasDialog = false
         showDeletePasswordDialog = false
         showDeleteFingerprintDialog = false
-        focusManager.clearFocus()
     }
 
     val nasInputValid = hasRequiredNasFields()
@@ -851,7 +851,7 @@ OutlinedTextField(
                                 true
                             ).show()
                         }
-                    , contentPadding = PaddingValues(0.dp)
+                        contentPadding = PaddingValues(0.dp)
                     ) { Text("✎ Ändern") }
                 }
                 Row(

@@ -36,6 +36,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -448,8 +450,7 @@ private fun BackupScreen() {
             return
         }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
-            requestRuntimePermissions()
+            nasFeedback = "Berechtigung für lokale Netzwerkgeräte fehlt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
             return
         }
         val config = try {
@@ -489,13 +490,15 @@ private fun BackupScreen() {
 
     fun runBackupNow() {
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt."
-            requestRuntimePermissions()
+            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
             return
         }
-        if (!permissionsGranted) {
-            status = "Bitte zuerst den Zugriff auf SMS und Anrufliste freigeben."
-            requestRuntimePermissions()
+        if (!callLogPermissionGranted) {
+            status = "Die Anruflistenberechtigung fehlt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
+            return
+        }
+        if (!smsPermissionGranted) {
+            status = "Die SMS-Berechtigung muss manuell in den Android-App-Einstellungen freigegeben werden."
             return
         }
 
@@ -811,9 +814,10 @@ OutlinedTextField(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text("2. Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -922,6 +926,7 @@ OutlinedTextField(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
             }
         }
 

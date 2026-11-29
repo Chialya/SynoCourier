@@ -97,13 +97,12 @@ object CredentialVault {
             .remove("session_cookie_$scope").commit()) { "DSM-Session-Cookie konnte nicht gelöscht werden." }
     }
 
-    fun clearAllSessionCookies(context: Context) {
+    fun clearAll(context: Context) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val editor = preferences.edit()
-        preferences.all.keys
-            .filter { it.startsWith("session_cookie_") }
-            .forEach { editor.remove(it) }
-        check(editor.commit()) { "DSM-Session-Cookies konnten nicht vollständig gelöscht werden." }
+        check(preferences.edit().clear().commit()) { "Gespeicherte Zugangsdaten und Sessions konnten nicht gelöscht werden." }
+
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
     }
 
     private fun sessionCookieScope(nasUrl: String, username: String): String =

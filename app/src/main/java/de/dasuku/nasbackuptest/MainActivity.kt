@@ -189,6 +189,7 @@ private fun BackupScreen() {
     var passwordFocused by remember { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
+    var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
@@ -310,11 +311,17 @@ private fun BackupScreen() {
         return config.also { it.validate() }
     }
 
-    fun hasRequiredNasFields(): Boolean =
-        nasHost.isNotBlank() &&
+    fun hasRequiredNasFields(): Boolean {
+        val pin = certPin.replace(":", "").replace(" ", "").trim()
+        val pinValid = pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })
+        val requiredPinPresent = !acceptSelfSignedCertificates || pin.isNotEmpty()
+        return nasHost.isNotBlank() &&
             (nasPort.toIntOrNull()?.let { it in 1..65535 } == true) &&
             username.isNotBlank() &&
-            (passwordDraft.isNotBlank() || storedPassword.isNotBlank())
+            (passwordDraft.isNotBlank() || storedPassword.isNotBlank()) &&
+            pinValid &&
+            requiredPinPresent
+    }
 
     fun hasUnsavedChanges(): Boolean = savedConfig == null || currentConfig() != savedConfig
 
@@ -559,6 +566,13 @@ OutlinedTextField(
                     },
                     placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
                     singleLine = true,
+                    trailingIcon = {
+                        if (certPin.isNotBlank()) {
+                            IconButton(onClick = { showDeleteFingerprintDialog = true }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Fingerprint löschen")
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
@@ -846,6 +860,23 @@ OutlinedTextField(
         }
     }
 
+    if (showDeleteFingerprintDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteFingerprintDialog = false },
+            title = { Text("Fingerprint löschen?") },
+            text = { Text("Der eingetragene Zertifikat-Fingerprint wird aus dem Feld entfernt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    certPin = ""
+                    showDeleteFingerprintDialog = false
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteFingerprintDialog = false }) { Text("Abbrechen") }
+            }
+        )
+    }
+
     if (showDeletePasswordDialog) {
         AlertDialog(
             onDismissRequest = { showDeletePasswordDialog = false },
@@ -855,7 +886,7 @@ OutlinedTextField(
                 TextButton(onClick = {
                     try {
                         val configWithoutPassword = currentConfig().copy(password = "")
-                        securityText = CredentialVault.save(context, configWithoutPassword)
+                        securityText = CredentialVault.saveAfterPasswordDeletion(context, configWithoutPassword)
                         storedPassword = ""
                         passwordDraft = ""
                         passwordInput = ""

@@ -170,7 +170,6 @@ private fun BackupScreen() {
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val runtimePermissions = remember {
         buildList {
-            add(Manifest.permission.READ_SMS)
             add(Manifest.permission.READ_CALL_LOG)
             add(Manifest.permission.POST_NOTIFICATIONS)
             if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
@@ -303,11 +302,10 @@ private fun BackupScreen() {
     ) { _ ->
         refreshPermissionStatus()
         status = when {
-            !smsPermissionGranted -> "Die SMS-Berechtigung wurde nicht erteilt."
             !callLogPermissionGranted -> "Die Anruflistenberechtigung wurde nicht erteilt."
             !localNetworkGranted -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
             !notificationPermissionGranted -> "Benachrichtigungen sind noch nicht erlaubt."
-            else -> "Alle erforderlichen Berechtigungen wurden erteilt."
+            else -> "Alle anforderbaren Berechtigungen wurden erteilt."
         }
     }
 
@@ -936,7 +934,7 @@ OutlinedTextField(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("3. Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
-                PermissionStatusRow("SMS", smsPermissionGranted)
+
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted)
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
@@ -944,12 +942,27 @@ OutlinedTextField(
                     onClick = { requestRuntimePermissions() },
                     enabled = nasConfigValid,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Berechtigungen prüfen / anfordern") }
-                Spacer(modifier = Modifier.height(2.dp))
+                ) { Text("Berechtigungen anfordern") }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                PermissionStatusRow("SMS", smsPermissionGranted)
+                Text(
+                    "Die SMS-Berechtigung muss manuell freigegeben werden: Öffne oben rechts das Menü ⋮ und wähle „Eingeschränkte Einstellungen zulassen“. Gehe anschließend zu „Berechtigungen“ → „SMS“ und erteile den Zugriff.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                BackgroundSettingsSection()
+
                 Text(
                     if (isDefaultSmsApp) "Standard-SMS-App: SynoCourier ist ausgewählt"
                     else "Standard-SMS-App: SynoCourier ist nicht ausgewählt",
                     style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "Für die spätere SMS-/MMS-Funktion muss SynoCourier als Standard-SMS-App festgelegt werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = {
@@ -970,8 +983,6 @@ OutlinedTextField(
             }
         }
 
-        BackgroundSettingsCard()
-
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -981,7 +992,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("5. Backup-Status", style = MaterialTheme.typography.titleLarge)
+                Text("4. Backup-Status", style = MaterialTheme.typography.titleLarge)
                 if (lastRunAt > 0L) {
                     Text(
                         "Letzter Lauf: ${formatTimestamp(lastRunAt)}",

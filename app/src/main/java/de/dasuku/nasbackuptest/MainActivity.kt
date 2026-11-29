@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         BackupScheduler.ensureScheduled(this)
         setContent {
             val ink = Color(0xFF2B2418)
-            val sand = Color(0xFFE8E2D0)
+            val sand = Color(0xFFE2D4B5)
             val page = Color(0xFFFFF8F1)
             val scheme = lightColorScheme(
                 primary = ink,
@@ -154,12 +154,12 @@ private fun BackupScreen() {
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
         uncheckedThumbColor = Color(0xFF2B2418),
-        uncheckedTrackColor = Color(0xFFE8E2D0),
+        uncheckedTrackColor = Color(0xFFE2D4B5),
         uncheckedBorderColor = Color(0xFF2B2418),
         disabledUncheckedThumbColor = Color(0xFF2B2418),
-        disabledUncheckedTrackColor = Color(0xFFE8E2D0),
+        disabledUncheckedTrackColor = Color(0xFFE2D4B5),
         disabledUncheckedBorderColor = Color(0xFF2B2418),
-        disabledCheckedTrackColor = Color(0xFFE8E2D0),
+        disabledCheckedTrackColor = Color(0xFFE2D4B5),
         disabledCheckedBorderColor = Color(0xFF2B2418)
     )
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
@@ -229,6 +229,9 @@ private fun BackupScreen() {
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
+    var connectionTestSuccessful by remember {
+        mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
+    }
     var nasValidationMessage by remember { mutableStateOf("") }
     var scheduleMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
@@ -329,6 +332,16 @@ private fun BackupScreen() {
         nasValidationMessage = nasValidationError().orEmpty()
     }
 
+    fun clearTransientNasFeedback() {
+        if (nasFeedback.contains("gespeichert", ignoreCase = true) ||
+            nasFeedback.contains("gelöscht", ignoreCase = true)) nasFeedback = ""
+    }
+
+    fun onNasFieldFocusLost() {
+        clearTransientNasFeedback()
+        updateNasValidationMessage()
+    }
+
     fun resetNasConfig() {
         val resetConfig = currentConfig().copy(
             nasUrl = "https://:5001",
@@ -338,7 +351,7 @@ private fun BackupScreen() {
             certPin = "",
             acceptSelfSignedCertificates = false
         )
-        securityText = CredentialVault.saveWithoutValidation(context, resetConfig)
+        securityText = CredentialVault.saveWithoutValidation(context, resetConfig, invalidateConnectionTest = true)
         nasHost = ""
         nasPort = "5001"
         username = ""
@@ -351,6 +364,7 @@ private fun BackupScreen() {
         certPin = ""
         acceptSelfSignedCertificates = false
         savedConfig = resetConfig
+        connectionTestSuccessful = false
         nasFeedback = "NAS-Verbindung zurückgesetzt. Zugangsdaten entfernt."
         nasValidationMessage = "Die NAS-Domain fehlt."
         showResetNasDialog = false
@@ -359,18 +373,41 @@ private fun BackupScreen() {
         focusManager.clearFocus()
     }
 
-    val nasConfigValid = hasRequiredNasFields()
+    val nasInputValid = hasRequiredNasFields()
+    val nasConfigValid = connectionTestSuccessful
 
-    fun hasUnsavedChanges(): Boolean = savedConfig == null || currentConfig() != savedConfig
+    fun nasConnectionPart(config: BackupConfig): BackupConfig =
+        config.copy(backupHour = 3, backupMinute = 0, requireCharging = false)
+
+    fun hasUnsavedNasChanges(): Boolean =
+        savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
 
     fun saveConfig(): BackupConfig {
+        val connectionSettingsChanged = hasUnsavedNasChanges()
         val config = validatedConfig()
-        securityText = CredentialVault.save(context, config)
+        securityText = CredentialVault.save(context, config, invalidateConnectionTest = connectionSettingsChanged)
         storedPassword = config.password
         passwordDraft = ""
         passwordInput = ""
         passwordVisible = false
         passwordFocused = false
+        savedConfig = config
+        if (connectionSettingsChanged) {
+            connectionTestSuccessful = false
+            nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
+        }
+        return config
+    }
+
+    fun saveScheduleConfig(): BackupConfig {
+        val base = savedConfig ?: validatedConfig()
+        val config = base.copy(
+            backupHour = hourText.toIntOrNull() ?: -1,
+            backupMinute = minuteText.toIntOrNull() ?: -1,
+            requireCharging = requireCharging
+        )
+        config.validate()
+        securityText = CredentialVault.save(context, config)
         savedConfig = config
         return config
     }
@@ -381,14 +418,20 @@ private fun BackupScreen() {
 
     fun testConnection() {
         focusManager.clearFocus()
+        if (hasUnsavedNasChanges()) {
+            nasFeedback = "Bitte zuerst die geänderten NAS-Einstellungen speichern."
+            return
+        }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
             nasFeedback = "Fehler: Berechtigung für lokale Netzwerkgeräte fehlt."
             requestRuntimePermissions()
             return
         }
         val config = try {
-            validatedConfig()
+            currentConfig().copy(backupHour = 3, backupMinute = 0).also { it.validate() }
         } catch (e: Exception) {
+            connectionTestSuccessful = false
+            CredentialVault.setSuccessfulConnectionTest(context, false)
             nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
             return
         }
@@ -402,8 +445,12 @@ private fun BackupScreen() {
                         BackupManager.testConnection(config)
                     }
                 }
+                connectionTestSuccessful = true
+                CredentialVault.setSuccessfulConnectionTest(context, true)
                 nasFeedback = result.message
             } catch (e: Exception) {
+                connectionTestSuccessful = false
+                CredentialVault.setSuccessfulConnectionTest(context, false)
                 nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
                     "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
                 } else {
@@ -428,7 +475,7 @@ private fun BackupScreen() {
         }
 
         val config = try {
-            saveConfig()
+            saveScheduleConfig()
         } catch (e: Exception) {
             status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
             return
@@ -491,7 +538,7 @@ private fun BackupScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -511,9 +558,10 @@ private fun BackupScreen() {
                         label = { Text("NAS-Adresse") },
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         modifier = Modifier.weight(1f).onFocusChanged { focusState ->
-                        if (!focusState.isFocused) updateNasValidationMessage()
+                        if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                     )
                     Text(":", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
@@ -522,11 +570,12 @@ private fun BackupScreen() {
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
                         label = { Text("Port") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
                             if (!focusState.isFocused) {
                                 if (nasPort.isBlank()) nasPort = "5001"
-                                updateNasValidationMessage()
+                                onNasFieldFocusLost()
                             }
                         }
                     )
@@ -536,6 +585,8 @@ private fun BackupScreen() {
                     onValueChange = { username = it },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
                         if (!focusState.isFocused) updateNasValidationMessage()
                     }
@@ -555,6 +606,7 @@ private fun BackupScreen() {
                         imeAction = ImeAction.Done,
                         autoCorrect = false
                     ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     singleLine = true,
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -578,7 +630,7 @@ private fun BackupScreen() {
                             passwordVisible = false
                         } else {
                             passwordVisible = false
-                            updateNasValidationMessage()
+                            onNasFieldFocusLost()
                         }
                     }
                 )
@@ -588,6 +640,8 @@ OutlinedTextField(
                     label = { Text("Zielordner innerhalb der Freigabe") },
                     placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
                         if (!focusState.isFocused) updateNasValidationMessage()
                     }
@@ -602,6 +656,7 @@ OutlinedTextField(
                         checked = acceptSelfSignedCertificates,
                         onCheckedChange = {
                             acceptSelfSignedCertificates = it
+                            clearTransientNasFeedback()
                             updateNasValidationMessage()
                         },
                         colors = switchColors
@@ -619,6 +674,8 @@ OutlinedTextField(
                     },
                     placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     trailingIcon = {
                         if (certPin.isNotBlank()) {
                             IconButton(onClick = { showDeleteFingerprintDialog = true }) {
@@ -650,13 +707,13 @@ OutlinedTextField(
                             focusManager.clearFocus()
                             try {
                                 saveConfig()
-                                nasFeedback = "Einstellungen sicher gespeichert. ✓"
+                                nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
                                 saving = true
                             } catch (e: Exception) {
                                 nasFeedback = "Fehler: " + (e.message ?: e.javaClass.simpleName)
                             }
                         },
-                        enabled = !busy && !saving && hasRequiredNasFields() && hasUnsavedChanges(),
+                        enabled = !busy && !saving && nasInputValid && hasUnsavedNasChanges(),
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
@@ -664,7 +721,7 @@ OutlinedTextField(
                     ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },
-                        enabled = !busy && hasRequiredNasFields(),
+                        enabled = !busy && nasInputValid && !hasUnsavedNasChanges(),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (busy) {
@@ -676,8 +733,7 @@ OutlinedTextField(
                     }
                 }
                 TextButton(
-                    onClick = { showResetNasDialog = true },
-                    modifier = Modifier.fillMaxWidth()
+                    onClick = { showResetNasDialog = true }
                 ) {
                     Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
                 }
@@ -694,9 +750,7 @@ OutlinedTextField(
                         nasFeedback,
                         color = when {
                             nasFeedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
-                            nasFeedback.contains("erfolgreich", ignoreCase = true) ||
-                                nasFeedback.contains("gespeichert", ignoreCase = true) ||
-                                nasFeedback.contains("gelöscht", ignoreCase = true) -> Color(0xFF2E7D32)
+                            connectionTestSuccessful && nasFeedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -708,7 +762,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -784,7 +838,7 @@ OutlinedTextField(
                                         scope.launch {
                                             scheduleBusy = true
                                             try {
-                                                saveConfig()
+                                                saveScheduleConfig()
                                                 withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                                 scheduleMessage = "Zeitplan aktualisiert."
                                             } catch (e: Exception) {
@@ -819,7 +873,7 @@ OutlinedTextField(
                                 scope.launch {
                                     scheduleBusy = true
                                     try {
-                                        saveConfig()
+                                        saveScheduleConfig()
                                         withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
                                         scheduleMessage = "Zeitplan aktualisiert."
                                     } catch (e: Exception) {
@@ -843,7 +897,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -900,7 +954,7 @@ OutlinedTextField(
 
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8E2D0)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2D4B5)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
@@ -982,6 +1036,7 @@ OutlinedTextField(
                     try {
                         val configWithoutPassword = currentConfig().copy(password = "")
                         securityText = CredentialVault.saveAfterPasswordDeletion(context, configWithoutPassword)
+                        connectionTestSuccessful = false
                         storedPassword = ""
                         passwordDraft = ""
                         passwordInput = ""
@@ -989,7 +1044,7 @@ OutlinedTextField(
                         savedConfig = configWithoutPassword
                         focusManager.clearFocus()
                         showDeletePasswordDialog = false
-                        nasFeedback = "Gespeichertes Passwort gelöscht. ✓"
+                        nasFeedback = "Gespeichertes Passwort gelöscht. Bitte NAS-Verbindung erneut einrichten und testen."
                         updateNasValidationMessage()
                     } catch (e: Exception) {
                         showDeletePasswordDialog = false

@@ -345,17 +345,8 @@ private fun BackupScreen() {
     }
 
     fun resetNasConfig() {
-        val previousConfig = currentConfig()
-        CredentialVault.clearAllSessionCookies(context)
-        val resetConfig = previousConfig.copy(
-            nasUrl = "https://:5001",
-            username = "",
-            password = "",
-            targetPath = "/Software/SynoCourier",
-            certPin = "",
-            acceptSelfSignedCertificates = false
-        )
-        securityText = CredentialVault.saveWithoutValidation(context, resetConfig, invalidateConnectionTest = true)
+        CredentialVault.clearAll(context)
+        BackupScheduler.cancel(context)
         nasHost = ""
         nasPort = "5001"
         username = ""
@@ -367,10 +358,15 @@ private fun BackupScreen() {
         targetPath = "/Software/SynoCourier"
         certPin = ""
         acceptSelfSignedCertificates = false
-        savedConfig = resetConfig
+        hourText = "3"
+        minuteText = "00"
+        requireCharging = false
+        dailyEnabled = false
+        savedConfig = null
+        securityText = "Noch nicht initialisiert"
         connectionTestSuccessful = false
         focusManager.clearFocus()
-        nasFeedback = "NAS-Verbindung zurückgesetzt. Zugangsdaten entfernt."
+        nasFeedback = "Alle gespeicherten Einstellungen und Session-Cookies wurden gelöscht."
         nasValidationMessage = "Die NAS-Domain fehlt."
         showResetNasDialog = false
         showDeletePasswordDialog = false
@@ -985,7 +981,7 @@ OutlinedTextField(
         AlertDialog(
             onDismissRequest = { showResetNasDialog = false },
             title = { Text("NAS-Verbindung zurücksetzen?") },
-            text = { Text("NAS-Adresse, Zugangsdaten und Zertifikat-Einstellungen werden gelöscht. Die Einstellungen des Backup-Zeitplans bleiben erhalten.") },
+            text = { Text("Alle gespeicherten NAS-Zugangsdaten, Zertifikat-Einstellungen, Session-Cookies und Backup-Zeitplaneinstellungen werden gelöscht.") },
             confirmButton = {
                 TextButton(onClick = {
                     try {

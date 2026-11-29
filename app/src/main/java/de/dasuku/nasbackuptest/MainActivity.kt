@@ -345,7 +345,9 @@ private fun BackupScreen() {
     }
 
     fun resetNasConfig() {
-        val resetConfig = currentConfig().copy(
+        val previousConfig = currentConfig()
+        CredentialVault.clearSessionCookie(context, previousConfig.nasUrl, previousConfig.username)
+        val resetConfig = previousConfig.copy(
             nasUrl = "https://:5001",
             username = "",
             password = "",

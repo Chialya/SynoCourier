@@ -193,7 +193,14 @@ private fun BackupScreen() {
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var showResetNasDialog by remember { mutableStateOf(false) }
-    var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
+    var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "") }
+    var targetPathManuallyEdited by remember {
+        mutableStateOf(
+            initialConfig != null &&
+                initialConfig.targetPath.isNotBlank() &&
+                initialConfig.targetPath != "/homes/${initialConfig.username}"
+        )
+    }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
     var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
@@ -355,7 +362,8 @@ private fun BackupScreen() {
         passwordInput = ""
         passwordFocused = false
         passwordVisible = false
-        targetPath = "/Software/SynoCourier"
+        targetPath = ""
+        targetPathManuallyEdited = false
         certPin = ""
         acceptSelfSignedCertificates = false
         hourText = "3"
@@ -586,7 +594,12 @@ private fun BackupScreen() {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) onNasFieldFocusLost()
+                        if (!focusState.isFocused) {
+                            if (!targetPathManuallyEdited) {
+                                targetPath = username.trim().takeIf { it.isNotEmpty() }?.let { "/homes/$it" }.orEmpty()
+                            }
+                            onNasFieldFocusLost()
+                        }
                     }
                 )
                 OutlinedTextField(
@@ -634,14 +647,22 @@ private fun BackupScreen() {
                 )
 OutlinedTextField(
                     value = targetPath,
-                    onValueChange = { targetPath = it },
+                    onValueChange = {
+                        targetPath = it
+                        targetPathManuallyEdited = it.isNotBlank()
+                    },
                     label = { Text("Zielordner innerhalb der Freigabe") },
-                    placeholder = { Text("/Software/SynoCourier") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) onNasFieldFocusLost()
+                        if (!focusState.isFocused) {
+                            if (targetPath.isBlank()) {
+                                targetPath = username.trim().takeIf { it.isNotEmpty() }?.let { "/homes/$it" }.orEmpty()
+                                targetPathManuallyEdited = false
+                            }
+                            onNasFieldFocusLost()
+                        }
                     }
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

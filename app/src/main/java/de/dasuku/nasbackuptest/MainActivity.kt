@@ -664,27 +664,27 @@ OutlinedTextField(
                         )
                     }
                     OutlinedTextField(
-                    value = certPin,
-                    onValueChange = { certPin = it },
-                    label = {
-                        Text(if (acceptSelfSignedCertificates) {
-                            "Zertifikat-Fingerprint (erforderlich)"
-                        } else {
-                            "Zertifikat-Fingerprint (optional)"
-                        })
-                    },
-                    placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    trailingIcon = {
-                        if (certPin.isNotBlank()) {
-                            IconButton(onClick = { showDeleteFingerprintDialog = true }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Fingerprint löschen")
+                        value = certPin,
+                        onValueChange = { certPin = it },
+                        label = {
+                            Text(if (acceptSelfSignedCertificates) {
+                                "Zertifikat-Fingerprint (erforderlich)"
+                            } else {
+                                "Zertifikat-Fingerprint (optional)"
+                            })
+                        },
+                        placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        trailingIcon = {
+                            if (certPin.isNotBlank()) {
+                                IconButton(onClick = { showDeleteFingerprintDialog = true }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Fingerprint löschen")
+                                }
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        },
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
                         if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                     )

@@ -59,9 +59,8 @@ class SynologyFileStationClient(private val context: Context, private val config
         if (savedCookie != null && listVersion > 0) {
             sessionCookie = savedCookie
             try {
-                val probe = post(
-                    "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}",
-                    ""
+                val probe = get(
+                    "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}"
                 )
                 ensureSuccess(probe, "Wiederverwendung der DSM-Sitzung")
                 return

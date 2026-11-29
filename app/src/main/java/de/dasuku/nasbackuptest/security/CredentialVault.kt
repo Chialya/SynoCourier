@@ -37,6 +37,7 @@ object CredentialVault {
     }
 
     fun saveAfterPasswordDeletion(context: Context, config: BackupConfig): String {
+        clearSessionCookie(context, config.nasUrl, config.username)
         return saveWithoutValidation(context, config.copy(password = ""), invalidateConnectionTest = true)
     }
 

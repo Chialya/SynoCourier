@@ -1079,5 +1079,21 @@ OutlinedTextField(
     }
 }
 
+@Composable
+private fun PermissionStatusRow(label: String, granted: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (granted) "Erteilt" else "Nicht erteilt",
+            color = if (granted) Color(0xFF2E7D32) else Color(0xFFB3261E),
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+}
+
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))

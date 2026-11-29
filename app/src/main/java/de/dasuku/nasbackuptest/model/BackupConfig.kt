@@ -28,6 +28,9 @@ data class BackupConfig(
         }
         require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
         require(targetPath.startsWith("/")) { "Der NAS-Zielpfad muss mit / beginnen." }
+        require(targetPath.drop(1).any { !it.isWhitespace() && it != '/' }) {
+            "Der NAS-Zielpfad muss mindestens einen Ordnernamen enthalten."
+        }
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
@@ -59,7 +62,7 @@ data class BackupConfig(
             nasUrl = json.getString("nasUrl"),
             username = json.getString("username"),
             password = json.getString("password"),
-            targetPath = json.optString("targetPath", "/Software/SynoCourier"),
+            targetPath = json.optString("targetPath", ""),
             backupHour = json.optInt("backupHour", 3),
             backupMinute = json.optInt("backupMinute", 0),
             requireCharging = json.optBoolean("requireCharging", false),

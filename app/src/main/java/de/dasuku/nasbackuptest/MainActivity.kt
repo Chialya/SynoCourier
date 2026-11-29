@@ -1091,6 +1091,7 @@ OutlinedTextField(
             }
         }
     }
+    }
 
     if (showResetNasDialog) {
         AlertDialog(

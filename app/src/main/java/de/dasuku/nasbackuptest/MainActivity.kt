@@ -850,7 +850,7 @@ OutlinedTextField(
                                 minute,
                                 true
                             ).show()
-                        }
+                        },
                         contentPadding = PaddingValues(0.dp)
                     ) { Text("✎ Ändern") }
                 }

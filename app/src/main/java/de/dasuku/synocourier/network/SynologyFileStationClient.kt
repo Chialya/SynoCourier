@@ -1,6 +1,8 @@
 package de.dasuku.synocourier.network
 
+import android.content.Context
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.security.CredentialVault
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -28,7 +30,7 @@ import javax.net.ssl.X509TrustManager
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
  * dateibasierter Streaming-Upload und anschließende serverseitige Größenkontrolle.
  */
-class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int? = null) {
+class SynologyFileStationClient(private val context: Context, private val config: BackupConfig, timeoutMs: Int? = null) {
     private val deadlineNanos = timeoutMs?.let { System.nanoTime() + it.toLong() * 1_000_000L }
     private val endpoint = URI(config.nasUrl.trim())
     private val host = endpoint.host
@@ -45,13 +47,35 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
     private var uploadVersion = 2
     private var listPath = "entry.cgi"
     private var listVersion = 2
-    private var sessionId: String? = null
+    private var sessionCookie: String? = null
     private var apiInformationText: String = ""
 
     fun apiInformation(): String = apiInformationText
 
     fun login() {
         discoverApis()
+
+        val savedCookie = CredentialVault.loadSessionCookie(context, config.nasUrl, config.username)
+        if (savedCookie != null && listVersion > 0) {
+            sessionCookie = savedCookie
+            try {
+                val probe = post(
+                    "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}",
+                    ""
+                )
+                ensureSuccess(probe, "Wiederverwendung der DSM-Sitzung")
+                return
+            } catch (e: NasException) {
+                val code = e.message?.substringAfterLast("(")?.substringBefore(")")?.toIntOrNull()
+                if (code != 106 && code != 107) throw e
+                sessionCookie = null
+                CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+            }
+        } else if (savedCookie != null) {
+            CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+        }
+
+        sessionCookie = null
         val body = form(
             "api" to "SYNO.API.Auth",
             "version" to authVersion.toString(),
@@ -59,17 +83,17 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             "account" to config.username,
             "passwd" to config.password,
             "session" to "FileStation",
-            "format" to "sid"
+            "format" to "cookie"
         )
         val response = post(authPath, body)
         ensureSuccess(response, "DSM-Anmeldung")
-        sessionId = response.optJSONObject("data")?.optString("sid")
-            ?.takeIf { it.isNotBlank() }
-            ?: throw NasException("DSM hat keine Session-ID zurückgegeben.", false)
+        val cookie = sessionCookie
+            ?: throw NasException("DSM hat kein Session-Cookie (id) zurückgegeben.", false)
+        CredentialVault.saveSessionCookie(context, config.nasUrl, config.username, cookie)
     }
 
     fun upload(file: File, remoteDirectory: String) {
-        val sid = requireSession()
+        requireSession()
         if (!file.isFile) throw NasException("Lokale Exportdatei fehlt: ${file.name}", false)
 
         val boundary = "----SynoCourier-${UUID.randomUUID().toString().replace("-", "")}"
@@ -87,7 +111,6 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             "api" to "SYNO.FileStation.Upload",
             "version" to uploadVersion.toString(),
             "method" to "upload",
-            "_sid" to sid
         )
 
         val connection = open("$uploadPath?$query")
@@ -129,7 +152,7 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
 
     fun verifySize(remoteDirectory: String, fileName: String, expectedSize: Long): Boolean {
         if (listVersion < 1) return false
-        val sid = requireSession()
+        requireSession()
         val path = "$remoteDirectory/$fileName"
         val body = form(
             "api" to "SYNO.FileStation.List",
@@ -140,7 +163,7 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
         )
 
         val response = try {
-            post("$listPath?${form("_sid" to sid)}", body)
+            post("$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "getinfo")}", body)
         } catch (e: NasException) {
             if (e.retryable) throw e
             return false
@@ -161,19 +184,8 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
     }
 
     fun logoutQuietly() {
-        val sid = sessionId ?: return
-        sessionId = null
-        runCatching {
-            post(
-                "$authPath?${form("_sid" to sid)}",
-                form(
-                    "api" to "SYNO.API.Auth",
-                    "version" to authVersion.toString(),
-                    "method" to "logout",
-                    "session" to "FileStation"
-                )
-            )
-        }
+        // Die NAS-Sitzung bleibt bestehen; das verschlüsselte Cookie wird bei Bedarf wiederverwendet.
+        sessionCookie = null
     }
 
     private fun discoverApis() {
@@ -263,6 +275,7 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
             // In this explicit mode, the configured certificate fingerprint is the sole identity check.
             connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
+        sessionCookie?.let { connection.setRequestProperty("Cookie", it) }
         return connection
     }
 
@@ -278,6 +291,7 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
     }
 
     private fun readJson(connection: HttpsURLConnection): JSONObject {
+        captureSessionCookie(connection)
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val text = stream?.use { input ->
@@ -308,8 +322,22 @@ class SynologyFileStationClient(private val config: BackupConfig, timeoutMs: Int
         throw NasException("$operation fehlgeschlagen: ${describeError(code)}", code == 106 || code == 107)
     }
 
-    private fun requireSession(): String =
-        sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false)
+    private fun requireSession() {
+        if (sessionCookie.isNullOrBlank()) throw NasException("Es besteht keine DSM-Sitzung.", false)
+    }
+
+    private fun captureSessionCookie(connection: HttpsURLConnection) {
+        val headers = connection.headerFields.entries
+            .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+            .flatMap { it.value.orEmpty() }
+        for (header in headers) {
+            val pair = header.substringBefore(';').trim()
+            if (pair.startsWith("id=") && pair.length > 3) {
+                sessionCookie = pair
+                return
+            }
+        }
+    }
 
     private fun normalizeApiPath(path: String): String =
         path.trim().trimStart('/').removePrefix("webapi/").ifBlank { "entry.cgi" }

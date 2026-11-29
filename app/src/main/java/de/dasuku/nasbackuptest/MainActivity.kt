@@ -346,7 +346,7 @@ private fun BackupScreen() {
 
     fun resetNasConfig() {
         val previousConfig = currentConfig()
-        CredentialVault.clearSessionCookie(context, previousConfig.nasUrl, previousConfig.username)
+        CredentialVault.clearAllSessionCookies(context)
         val resetConfig = previousConfig.copy(
             nasUrl = "https://:5001",
             username = "",
@@ -387,19 +387,17 @@ private fun BackupScreen() {
         savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
 
     fun saveConfig(): BackupConfig {
-        val connectionSettingsChanged = hasUnsavedNasChanges()
         val config = validatedConfig()
-        securityText = CredentialVault.save(context, config, invalidateConnectionTest = connectionSettingsChanged)
+        CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+        securityText = CredentialVault.save(context, config, invalidateConnectionTest = true)
         storedPassword = config.password
         passwordDraft = ""
         passwordInput = ""
         passwordVisible = false
         passwordFocused = false
         savedConfig = config
-        if (connectionSettingsChanged) {
-            connectionTestSuccessful = false
-            nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
-        }
+        connectionTestSuccessful = false
+        nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
         return config
     }
 

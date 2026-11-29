@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +33,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 
 @Composable
-internal fun BackgroundSettingsCard() {
+internal fun BackgroundSettingsSection() {
     val context = LocalContext.current
     val activityManager = remember {
         context.getSystemService(ActivityManager::class.java)
@@ -149,18 +147,12 @@ internal fun BackgroundSettingsCard() {
         else -> amber
     }
 
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("4. Android-Hintergrundbetrieb", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Diese drei Einstellungen sollten den täglichen Hintergrund-Backupbetrieb erlauben.",
+                "Hintergrundnutzung zulassen, App-Pausierung und Hintergrunddaten sollten den täglichen Backupbetrieb erlauben.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )
@@ -176,7 +168,7 @@ internal fun BackgroundSettingsCard() {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Mobile Daten & WLAN – Hintergrunddaten", style = MaterialTheme.typography.bodyLarge)
+                Text("Mobile Datennutzung – Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     backgroundDataText,
                     color = backgroundDataColor,
@@ -196,6 +188,5 @@ internal fun BackgroundSettingsCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )
-        }
     }
 }

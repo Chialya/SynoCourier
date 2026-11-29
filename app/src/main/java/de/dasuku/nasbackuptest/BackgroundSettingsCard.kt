@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +33,6 @@ import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import java.util.concurrent.ExecutionException
 
 @Composable
 internal fun BackgroundSettingsCard() {
@@ -50,7 +47,7 @@ internal fun BackgroundSettingsCard() {
 
     fun refreshStatus() {
         backgroundRestricted = runCatching {
-            activityManager?.isBackgroundRestricted() ?: false
+            activityManager?.isBackgroundRestricted()
         }.getOrNull()
 
         val future = PackageManagerCompat.getUnusedAppRestrictionsStatus(context)
@@ -166,7 +163,7 @@ internal fun BackgroundSettingsCard() {
                     onClick = { openAppSettings() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Hintergrundnutzung einstellen")
+                    Text("App-Einstellungen öffnen")
                 }
             }
 

@@ -444,7 +444,7 @@ private fun BackupScreen() {
             try {
                 val result = kotlinx.coroutines.withTimeout(15_000) {
                     withContext(Dispatchers.IO) {
-                        BackupManager.testConnection(config)
+                        BackupManager.testConnection(context, config)
                     }
                 }
                 connectionTestSuccessful = true

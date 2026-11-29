@@ -314,12 +314,19 @@ private fun BackupScreen() {
         return config.also { it.validate() }
     }
 
-    fun hasRequiredNasFields(): Boolean =
-        runCatching { validatedConfig() }.isSuccess
+    fun nasValidationError(): String? = runCatching {
+        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        val port = nasPort.toIntOrNull()
+        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
+        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
+        require((passwordDraft.isNotBlank() || storedPassword.isNotBlank())) { "Das NAS-Passwort fehlt." }
+        currentConfig().copy(backupHour = 3, backupMinute = 0).validate()
+    }.exceptionOrNull()?.message
+
+    fun hasRequiredNasFields(): Boolean = nasValidationError() == null
 
     fun updateNasValidationMessage() {
-        nasValidationMessage = runCatching { validatedConfig() }
-            .exceptionOrNull()?.message.orEmpty()
+        nasValidationMessage = nasValidationError().orEmpty()
     }
 
     fun resetNasConfig() {

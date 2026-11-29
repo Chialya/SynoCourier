@@ -139,7 +139,7 @@ internal fun BackgroundSettingsCard() {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED ->
             "Erlaubt (Datensparmodus-Ausnahme)"
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED ->
-            "Eingeschränkt – bitte Hintergrunddaten erlauben"
+            "Eingeschränkt – Hintergrunddaten oder Datensparmodus"
         else -> "Status nicht ermittelbar"
     }
     val backgroundDataColor = when (backgroundDataStatus) {
@@ -192,7 +192,7 @@ internal fun BackgroundSettingsCard() {
             }
 
             Text(
-                "Nach Änderungen in den Android-Einstellungen werden die drei Werte bei der Rückkehr automatisch erneut geprüft.",
+                "Der dritte Status zeigt, ob Android Hintergrunddaten auf getakteten Verbindungen einschränkt. Nach Änderungen werden alle drei Werte bei der Rückkehr erneut geprüft.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )

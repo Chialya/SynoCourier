@@ -239,6 +239,8 @@ private fun BackupScreen() {
         )
     }
     val permissionsGranted = smsPermissionGranted && callLogPermissionGranted
+    val dashboardPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
+        notificationPermissionGranted && localNetworkGranted
     var isDefaultSmsApp by remember {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
@@ -249,6 +251,7 @@ private fun BackupScreen() {
     var connectionTestSuccessful by remember {
         mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
     }
+    var connectionTestAt by remember { mutableStateOf(CredentialVault.connectionTestAt(context)) }
     var nasValidationMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
     var localNetworkGranted by remember {
@@ -283,7 +286,15 @@ private fun BackupScreen() {
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshPermissionStatus()
+            if (event == Lifecycle.Event.ON_RESUME) {
+            refreshPermissionStatus()
+            connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
+            connectionTestAt = CredentialVault.connectionTestAt(context)
+            dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+            lastRunAt = BackupRuntimeSettings.lastRunAt(context)
+            lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+        }
         }
         lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
@@ -406,6 +417,7 @@ private fun BackupScreen() {
         savedConfig = null
         securityText = "Noch nicht initialisiert"
         connectionTestSuccessful = false
+        connectionTestAt = 0L
         focusManager.clearFocus()
         nasFeedback = "Alle gespeicherten Einstellungen und Session-Cookies wurden gelöscht."
         nasValidationMessage = "Die NAS-Domain fehlt."
@@ -434,6 +446,7 @@ private fun BackupScreen() {
         passwordFocused = false
         savedConfig = config
         connectionTestSuccessful = false
+        connectionTestAt = 0L
         nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
         return config
     }
@@ -484,11 +497,13 @@ private fun BackupScreen() {
                     }
                 }
                 connectionTestSuccessful = true
-                CredentialVault.setSuccessfulConnectionTest(context, true)
+                CredentialVault.recordConnectionTest(context, true)
+                connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasFeedback = result.message
             } catch (e: Exception) {
                 connectionTestSuccessful = false
-                CredentialVault.setSuccessfulConnectionTest(context, false)
+                CredentialVault.recordConnectionTest(context, false)
+                connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
                     "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
                 } else {
@@ -606,18 +621,34 @@ private fun BackupScreen() {
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val dashboardError = Color(0xFFB3261E)
                         Text("Übersicht", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Alle erforderlichen Berechtigungen vorhanden",
-                            color = Color(0xFF2E7D32),
+                            if (dashboardPermissionsGranted) "Alle erforderlichen Berechtigungen vorhanden"
+                            else "Nicht alle erforderlichen Berechtigungen vorhanden",
+                            color = if (dashboardPermissionsGranted) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
+
+                        Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
+                        val nasDashboardText = when {
+                            connectionTestAt > 0L -> "${formatTimestamp(connectionTestAt)} – " +
+                                if (connectionTestSuccessful) "Verbindung erfolgreich" else "Verbindung fehlgeschlagen"
+                            connectionTestSuccessful -> "Verbindung erfolgreich – Zeitpunkt nicht verfügbar"
+                            else -> "Noch kein erfolgreicher Verbindungstest"
+                        }
                         Text(
-                            "30.11.2026 12:00 – Verbindung erfolgreich",
-                            color = Color(0xFF2E7D32),
+                            nasDashboardText,
+                            color = when {
+                                connectionTestSuccessful -> Color(0xFF2E7D32)
+                                connectionTestAt > 0L -> dashboardError
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             style = MaterialTheme.typography.bodyMedium
                         )
+
+                        Spacer(Modifier.height(8.dp))
                         Text("Backup", style = MaterialTheme.typography.titleMedium)
                         listOf("Anrufliste", "SMS", "Signal").forEach { item ->
                             Row(
@@ -629,15 +660,24 @@ private fun BackupScreen() {
                                 Text(item, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+
+                        Spacer(Modifier.height(8.dp))
                         Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Aktiv (täglich 3:00 Uhr)",
-                            color = Color(0xFF2E7D32),
+                            if (dailyEnabled) "Aktiv (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
+                            else "Deaktiviert",
+                            color = if (dailyEnabled) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            "Zuletzt: 30.06.2026 erfolgreich",
-                            color = Color(0xFF2E7D32),
+                            if (lastRunAt > 0L) "Zuletzt: ${formatTimestamp(lastRunAt)} – " +
+                                if (lastRunOk) "erfolgreich" else "fehlgeschlagen"
+                            else "Zuletzt: Noch kein Backup durchgeführt",
+                            color = when {
+                                lastRunAt == 0L -> MaterialTheme.colorScheme.onSurfaceVariant
+                                lastRunOk -> Color(0xFF2E7D32)
+                                else -> dashboardError
+                            },
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -1046,7 +1086,7 @@ private fun BackupScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Öffne die App-Einstellungen. Wähle oben rechts im Menü (drei vertikale Punkte) und wähle „Eingeschränkte Einstellungen zulassen“.",
+                    "Öffne die App-Einstellungen. Wähle oben rechts im Menü ⋮ und wähle „Eingeschränkte Einstellungen zulassen“.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1055,7 +1095,17 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                PermissionStatusRow("Berechtigungen → SMS", smsPermissionGranted)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("Berechtigungen → SMS", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (smsPermissionGranted) "Erteilt" else "Nicht erteilt",
+                        color = if (smsPermissionGranted) Color(0xFF2E7D32) else Color(0xFFB3261E),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
                 BackgroundSettingsSection()
             }
         }

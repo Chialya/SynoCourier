@@ -678,7 +678,7 @@ private fun BackupScreen() {
                         Text(
                             if (dailyEnabled) "Aktiv (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
                             else "Deaktiviert",
-                            color = if (dailyEnabled) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(

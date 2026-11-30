@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
 private fun BackupScreen() {
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val horizontalPagePadding = if (isLandscape) 32.dp else 18.dp
     var currentPage by remember { mutableStateOf(1) }
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
@@ -648,7 +649,7 @@ private fun BackupScreen() {
                 .background(Color(0xFFB1E9FC))
                 .statusBarsPadding()
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPagePadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
                 Box(
                     modifier = Modifier.weight(1f).height(48.dp),
@@ -674,11 +675,10 @@ private fun BackupScreen() {
         }
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .padding(start = if (isLandscape) 16.dp else 0.dp)
                 .background(Color(0xFFFFF8F1))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = horizontalPagePadding, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (currentPage == 1) {

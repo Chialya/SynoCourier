@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.pm.PackageManager
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.provider.DocumentsContract
 import android.content.res.Configuration
 import android.os.Build
@@ -248,6 +252,36 @@ private fun BackupScreen() {
         mutableStateOf((initialConfig?.backupMinute ?: 0).toString().padStart(2, '0'))
     }
     var requireCharging by remember { mutableStateOf(initialConfig?.requireCharging ?: false) }
+    var deviceIsCharging by remember {
+        mutableStateOf(
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                ?.let { it == BatteryManager.BATTERY_STATUS_CHARGING || it == BatteryManager.BATTERY_STATUS_FULL }
+                ?: false
+        )
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_POWER_CONNECTED -> deviceIsCharging = true
+                    Intent.ACTION_POWER_DISCONNECTED -> deviceIsCharging = false
+                    Intent.ACTION_BATTERY_CHANGED -> {
+                        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                        deviceIsCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                            status == BatteryManager.BATTERY_STATUS_FULL
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
     var securityText by remember {
         mutableStateOf(
             runCatching { CredentialVault.securityLevel() }
@@ -1111,9 +1145,14 @@ private fun BackupScreen() {
                     )
                 }
                 Text(
-                    if (dailyEnabled) "Zeitplan: aktiviert" else "Zeitplan: deaktiviert",
+                    when {
+                        !dailyEnabled -> "Zeitplan: deaktiviert"
+                        requireCharging && !deviceIsCharging -> "Zeitplan: aktiviert - es wird nicht geladen"
+                        else -> "Zeitplan: aktiviert"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (dailyEnabled && requireCharging && !deviceIsCharging) dashboardError
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             }

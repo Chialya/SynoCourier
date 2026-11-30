@@ -936,6 +936,10 @@ private fun BackupScreen() {
 
         }
         if (currentPage == 4) {
+        Text(
+            "Backup",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -944,13 +948,27 @@ private fun BackupScreen() {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Backup", style = MaterialTheme.typography.titleLarge)
+                Text("Einstellungen", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Tägliche Vollsicherung des laufenden Kalenderjahres. In den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = targetPath,
+                    onValueChange = { targetPath = it },
+                    label = { Text("Zielordner innerhalb der NAS-Freigabe") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) {
+                            if (targetPath.isBlank()) targetPath = "/home"
+                            onNasFieldFocusLost()
+                        }
+                    }
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1021,20 +1039,7 @@ private fun BackupScreen() {
                         contentPadding = PaddingValues(0.dp)
                     ) { Text("✎ Ändern") }
                 }
-                OutlinedTextField(
-                    value = targetPath,
-                    onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der Freigabe") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) {
-                            if (targetPath.isBlank()) targetPath = "/home"
-                            onNasFieldFocusLost()
-                        }
-                    }
-                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

@@ -559,7 +559,7 @@ private fun BackupScreen() {
                 ) {
                     Text(
                         "SynoCourier",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 30.sp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
                         color = Color(0xFF173344),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -971,7 +971,7 @@ OutlinedTextField(
         if (currentPage == 2) {
         Text(
             "Android-Berechtigungen",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -991,8 +991,6 @@ OutlinedTextField(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Berechtigungen anfordern") }
-
-                BackgroundSettingsSection()
             }
         }
         Card(
@@ -1011,6 +1009,8 @@ OutlinedTextField(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                BackgroundSettingsSection()
             }
         }
 

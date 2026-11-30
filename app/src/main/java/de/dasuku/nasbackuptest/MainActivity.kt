@@ -74,6 +74,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
@@ -1082,17 +1085,21 @@ private fun BackupScreen() {
             ) {
                 Text("Manuell", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Die Berechtigungen müssen manuell freigegeben werden.",
+                    buildAnnotatedString {
+                        append("Diese Berechtigungen müssen aufgrund der Android-Sicherheitsbeschränkung ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("manuell") }
+                        append(" in den App-Einstellungen freigegeben werden.")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Öffne die App-Einstellungen. Wähle oben rechts im Menü ⋮ und wähle „Eingeschränkte Einstellungen zulassen“.",
+                    "Öffne die App-Info für SynoCourier. Tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Erteile anschließend die nachfolgenden Berechtigungen, welche für den täglichen Backupbetrieb im Hintergrund benötigt werden.",
+                    "Erteile anschließend die Berechtigung für die folgenden Punkte:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -151,12 +151,6 @@ internal fun BackgroundSettingsSection() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-            Text(
-                "Die folgenden Android-Einstellungen sollten den täglichen Backupbetrieb im Hintergrund erlauben.",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted
-            )
-
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
                 Text(backgroundText, color = backgroundColor, style = MaterialTheme.typography.labelLarge)
@@ -183,10 +177,5 @@ internal fun BackgroundSettingsSection() {
                 Text("App-Einstellungen öffnen")
             }
 
-            Text(
-                "Der dritte Status zeigt, ob Android Hintergrunddaten auf getakteten Verbindungen einschränkt. Nach Änderungen werden alle drei Werte bei der Rückkehr erneut geprüft.",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted
-            )
     }
 }

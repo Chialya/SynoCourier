@@ -141,12 +141,12 @@ class MainActivity : ComponentActivity() {
             )
             val baseTypography = Typography()
             val appTypography = baseTypography.copy(
-                displayLarge = baseTypography.displayLarge.copy(fontSize = 23.sp),
-                displayMedium = baseTypography.displayMedium.copy(fontSize = 23.sp),
-                displaySmall = baseTypography.displaySmall.copy(fontSize = 23.sp),
-                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.Normal),
-                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 23.sp),
-                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 23.sp),
+                displayLarge = baseTypography.displayLarge.copy(fontSize = 22.sp),
+                displayMedium = baseTypography.displayMedium.copy(fontSize = 22.sp),
+                displaySmall = baseTypography.displaySmall.copy(fontSize = 22.sp),
+                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Normal),
+                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 22.sp),
+                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 22.sp),
                 titleLarge = baseTypography.titleLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 titleMedium = baseTypography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 titleSmall = baseTypography.titleSmall.copy(fontSize = 15.sp),
@@ -643,6 +643,10 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    "Übersicht",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                )
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -653,7 +657,10 @@ private fun BackupScreen() {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val dashboardError = Color(0xFFB3261E)
-                        Text("Übersicht", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Berechtigungen",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                        )
                         val permissionStatusText = when {
                             !necessaryPermissionsGranted -> "Notwendige Berechtigungen fehlen"
                             allPermissionsGranted -> "Alle Berechtigungen vorhanden"
@@ -687,29 +694,29 @@ private fun BackupScreen() {
                         )
                         Text(
                             if (connectionTestAt > 0L) formatTimestamp(connectionTestAt) else "Datum/Uhrzeit unbekannt",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(Modifier.height(8.dp))
                         Text("Backup", style = MaterialTheme.typography.titleMedium)
-                        listOf("Anrufliste", "SMS").forEach { item ->
+                        listOf(
+                            "Anrufliste" to callLogModuleEnabled,
+                            "SMS" to smsModuleEnabled,
+                            "Signal" to signalModuleEnabled
+                        ).forEach { (label, enabled) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("✓", color = Color(0xFF2E7D32), style = MaterialTheme.typography.titleMedium)
-                                Text(item, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    if (enabled) "✓" else "✕",
+                                    color = if (enabled) Color(0xFF2E7D32) else dashboardError,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(label, style = MaterialTheme.typography.bodyMedium)
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("🚫", style = MaterialTheme.typography.titleMedium)
-                            Text("Signal", style = MaterialTheme.typography.bodyMedium)
                         }
 
                         Spacer(Modifier.height(8.dp))
@@ -720,18 +727,18 @@ private fun BackupScreen() {
                             color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (lastRunAt > 0L) "Zuletzt: ${formatTimestamp(lastRunAt)} – " else "Zuletzt: Noch kein Backup durchgeführt",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (lastRunAt > 0L) {
+                        if (lastRunAt > 0L) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Zuletzt: ", style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     if (lastRunOk) "erfolgreich" else "fehlgeschlagen",
                                     color = if (lastRunOk) Color(0xFF2E7D32) else dashboardError,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
+                            Text(formatTimestamp(lastRunAt), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -1158,7 +1165,7 @@ private fun BackupScreen() {
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodyMedium
                         )
                         TextButton(
                             onClick = { signalFolderPicker.launch(null) },

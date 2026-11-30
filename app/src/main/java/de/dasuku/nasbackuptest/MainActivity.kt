@@ -1026,7 +1026,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("4. Backup-Status", style = MaterialTheme.typography.titleLarge)
+                Text("Backup-Status", style = MaterialTheme.typography.titleLarge)
                 if (lastRunAt > 0L) {
                     Text(
                         "Letzter Lauf: ${formatTimestamp(lastRunAt)}",
@@ -1063,7 +1063,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("5. Standard-SMS-App", style = MaterialTheme.typography.titleLarge)
+                Text("Standard-SMS-App", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

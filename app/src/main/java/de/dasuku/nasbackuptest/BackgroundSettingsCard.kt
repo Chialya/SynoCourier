@@ -33,7 +33,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 
 @Composable
-internal fun BackgroundSettingsSection() {
+internal fun BackgroundSettingsSection(
+    onRequirementsChanged: (Boolean?) -> Unit = {}
+) {
     val context = LocalContext.current
     val activityManager = remember {
         context.getSystemService(ActivityManager::class.java)
@@ -87,6 +89,22 @@ internal fun BackgroundSettingsSection() {
 
     LaunchedEffect(Unit) {
         refreshStatus()
+    }
+
+    LaunchedEffect(backgroundRestricted, unusedRestrictionsStatus, backgroundDataStatus) {
+        val statusKnown = backgroundRestricted != null &&
+            unusedRestrictionsStatus != null && backgroundDataStatus != null
+        val requirementsGranted = statusKnown &&
+            backgroundRestricted == false &&
+            unusedRestrictionsStatus in setOf(
+                UnusedAppRestrictionsConstants.DISABLED,
+                UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
+            ) &&
+            backgroundDataStatus in setOf(
+                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
+                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
+            )
+        onRequirementsChanged(if (statusKnown) requirementsGranted else null)
     }
 
     fun openAppSettings() {

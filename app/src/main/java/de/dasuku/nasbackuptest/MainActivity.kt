@@ -211,11 +211,7 @@ private fun BackupScreen() {
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var showResetNasDialog by remember { mutableStateOf(false) }
     var targetPath by remember {
-        mutableStateOf(
-            initialConfig?.targetPath?.takeIf {
-                it.isNotBlank() && it != "/homes/${initialConfig.username}"
-            } ?: "/home"
-        )
+        mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }

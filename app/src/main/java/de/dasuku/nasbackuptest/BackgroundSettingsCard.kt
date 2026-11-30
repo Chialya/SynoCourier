@@ -116,8 +116,8 @@ internal fun BackgroundSettingsSection(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     val backgroundText = when (backgroundRestricted) {
-        false -> "Erlaubt"
-        true -> "Eingeschränkt – bitte freigeben"
+        false -> "Aktiviert"
+        true -> "Deaktiviert"
         null -> "Wird geprüft"
     }
     val backgroundColor = when (backgroundRestricted) {
@@ -147,11 +147,11 @@ internal fun BackgroundSettingsSection(
 
     val backgroundDataText = when (backgroundDataStatus) {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ->
-            "Erlaubt"
+            "Aktiviert"
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED ->
-            "Erlaubt (Datensparmodus-Ausnahme)"
+            "Aktiviert"
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED ->
-            "Eingeschränkt – Hintergrunddaten oder Datensparmodus"
+            "Deaktiviert"
         else -> "Status nicht ermittelbar"
     }
     val backgroundDataColor = when (backgroundDataStatus) {

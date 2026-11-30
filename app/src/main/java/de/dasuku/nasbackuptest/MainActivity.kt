@@ -239,8 +239,6 @@ private fun BackupScreen() {
         )
     }
     val permissionsGranted = smsPermissionGranted && callLogPermissionGranted
-    val dashboardPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
-        notificationPermissionGranted && localNetworkGranted
     var isDefaultSmsApp by remember {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
@@ -260,6 +258,8 @@ private fun BackupScreen() {
                 ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
         )
     }
+    val dashboardPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
+        notificationPermissionGranted && localNetworkGranted
     val lifecycleOwner = context as? LifecycleOwner
 
     fun refreshPermissionStatus() {

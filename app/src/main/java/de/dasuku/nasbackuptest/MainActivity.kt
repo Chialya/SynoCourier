@@ -636,19 +636,16 @@ private fun BackupScreen() {
 
                         Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
-                        val nasDashboardText = when {
-                            connectionTestAt > 0L -> "${formatTimestamp(connectionTestAt)} – " +
-                                if (connectionTestSuccessful) "Verbindung erfolgreich" else "Verbindung fehlgeschlagen"
-                            connectionTestSuccessful -> "Verbindung erfolgreich – Zeitpunkt nicht verfügbar"
-                            else -> "Noch kein erfolgreicher Verbindungstest"
+                        val connectionTestTime = if (connectionTestAt > 0L) {
+                            formatTimestamp(connectionTestAt)
+                        } else {
+                            "unbekannt"
                         }
+                        val nasDashboardText = "Verbindungstest ($connectionTestTime) " +
+                            if (connectionTestSuccessful) "erfolgreich" else "fehlgeschlagen"
                         Text(
                             nasDashboardText,
-                            color = when {
-                                connectionTestSuccessful -> Color(0xFF2E7D32)
-                                connectionTestAt > 0L -> dashboardError
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = if (connectionTestSuccessful) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
 

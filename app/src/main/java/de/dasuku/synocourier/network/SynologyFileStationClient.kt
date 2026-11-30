@@ -95,7 +95,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         CredentialVault.saveSessionCookie(context, config.nasUrl, config.username, cookie)
     }
 
-    fun upload(file: File, remoteDirectory: String, overwrite: Boolean = true) {
+    fun upload(file: File, remoteDirectory: String, overwrite: Boolean = true, remoteFileName: String = file.name) {
         requireSession()
         if (!file.isFile) throw NasException("Lokale Exportdatei fehlt: ${file.name}", false)
 
@@ -105,7 +105,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             textPart(boundary, "create_parents", "true") +
             textPart(boundary, "overwrite", overwrite.toString()) +
             "--$boundary\r\n" +
-            "Content-Disposition: form-data; name=\"file\"; filename=\"${file.name}\"\r\n" +
+            "Content-Disposition: form-data; name=\"file\"; filename=\"$remoteFileName\"\r\n" +
             "Content-Type: application/json; charset=utf-8\r\n\r\n"
         ).toByteArray(StandardCharsets.UTF_8)
         val tail = "\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8)
@@ -194,6 +194,7 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     fun createFolder(parent: String, name: String) {
         requireSession()
+        if (createVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Erstellen von Ordnern.", false)
         val response = post(createPath, form(
             "api" to "SYNO.FileStation.CreateFolder", "version" to createVersion.toString(),
             "method" to "create", "folder_path" to JSONArray().put(parent).toString(),
@@ -204,6 +205,7 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     fun deletePath(path: String, recursive: Boolean) {
         requireSession()
+        if (deleteVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Löschen.", false)
         val start = post(deleteApiPath, form(
             "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
             "method" to "start", "path" to JSONArray().put(path).toString(),
@@ -296,11 +298,14 @@ class SynologyFileStationClient(private val context: Context, private val config
         } else {
             listVersion = 0
         }
-        if (create == null || delete == null) throw NasException("DSM bietet die benötigten Ordnerfunktionen nicht an.", false)
-        createPath = normalizeApiPath(create.optString("path", createPath))
-        createVersion = create.optInt("maxVersion", createVersion).coerceAtMost(2).coerceAtLeast(1)
-        deleteApiPath = normalizeApiPath(delete.optString("path", deleteApiPath))
-        deleteVersion = delete.optInt("maxVersion", deleteVersion).coerceAtMost(2).coerceAtLeast(1)
+        if (create != null) {
+            createPath = normalizeApiPath(create.optString("path", createPath))
+            createVersion = create.optInt("maxVersion", createVersion).coerceAtMost(2).coerceAtLeast(1)
+        } else createVersion = 0
+        if (delete != null) {
+            deleteApiPath = normalizeApiPath(delete.optString("path", deleteApiPath))
+            deleteVersion = delete.optInt("maxVersion", deleteVersion).coerceAtMost(2).coerceAtLeast(1)
+        } else deleteVersion = 0
     }
 
     private fun get(pathAndQuery: String): JSONObject {

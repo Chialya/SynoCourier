@@ -67,7 +67,7 @@ object SignalBackupSynchronizer {
                 if (copied != item.size || temp.length() != item.size) throw IOException("Signal-Datei '$rel' wurde unvollständig gelesen.")
                 val parent = rel.substringBeforeLast('/', "")
                 val remoteDir = if (parent.isBlank()) remoteRoot else "$remoteRoot/$parent"
-                client.upload(temp, remoteDir, overwrite = false)
+                client.upload(temp, remoteDir, overwrite = false, remoteFileName = rel.substringAfterLast('/'))
                 if (!client.verifySize(remoteDir, rel.substringAfterLast('/'), item.size)) throw IOException("Größenprüfung für '$rel' fehlgeschlagen.")
                 uploaded++
             } finally { temp.delete() }

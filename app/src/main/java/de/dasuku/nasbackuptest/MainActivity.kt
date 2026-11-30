@@ -971,7 +971,7 @@ OutlinedTextField(
         if (currentPage == 2) {
         Text(
             "Android-Berechtigungen",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
         )
         Card(
             modifier = Modifier.fillMaxWidth(),

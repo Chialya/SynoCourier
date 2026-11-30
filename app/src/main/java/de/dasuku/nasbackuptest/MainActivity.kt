@@ -1344,21 +1344,23 @@ private fun BackupScreen() {
         }
 
         if (currentPage == 6) {
+            Text(
+                "Über",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+            )
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Über", style = MaterialTheme.typography.titleLarge)
+                    Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
                     Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
+                    Text("© Chialya 2026", style = MaterialTheme.typography.bodySmall)
                     Text("Zweck", style = MaterialTheme.typography.titleMedium)
-                    Text("SynoCourier dient dazu, SMS und Anruflisten eines Android-Geräts auf einer eigenen Synology-NAS zu sichern.")
+                    Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
                     Text("Entwicklung", style = MaterialTheme.typography.titleMedium)
-                    Text("SynoCourier ist ein eigenständiges Projekt und wird schrittweise weiterentwickelt.")
-                    Text("Status", style = MaterialTheme.typography.titleMedium)
-                    Text("Die automatische Sicherung und die NAS-Verbindung sind implementiert. Die vollständige SMS-/MMS-Wiederherstellung ist noch in Entwicklung.")
+                    Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt.")
                     Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
-                    Text("Die NAS-Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert. Die Sicherungsdaten werden an die von dir konfigurierte NAS übertragen.")
+                    Text("Die Zugangsdaten werden verschlüsselt auf dem Android-Gerät gespeichert. Die Sicherungsdaten werden an das konfigurierte NAS per HTTPS übertragen.")
                     Text("Hinweis", style = MaterialTheme.typography.titleMedium)
                     Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
-                    Text("© 2026 Chialya", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

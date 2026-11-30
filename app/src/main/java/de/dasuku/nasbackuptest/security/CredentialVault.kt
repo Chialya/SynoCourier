@@ -22,6 +22,7 @@ object CredentialVault {
     private const val PREF_CONFIG_LEGACY = "encrypted_config"
     private const val PREF_CONFIG_V2 = "encrypted_config_v2"
     private const val PREF_CONNECTION_TEST_SUCCESSFUL = "connection_test_successful"
+    private const val PREF_CONNECTION_TEST_AT = "connection_test_at"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
@@ -54,13 +55,26 @@ object CredentialVault {
             .getBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
 
     fun setSuccessfulConnectionTest(context: Context, successful: Boolean) {
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
+        if (!successful) editor.remove(PREF_CONNECTION_TEST_AT)
+        check(editor.commit()) { "Verbindungsstatus konnte nicht gespeichert werden." }
+    }
+
+    fun recordConnectionTest(context: Context, successful: Boolean) {
         check(
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
+                .putLong(PREF_CONNECTION_TEST_AT, System.currentTimeMillis())
                 .commit()
-        ) { "Verbindungsstatus konnte nicht gespeichert werden." }
+        ) { "Verbindungstestergebnis konnte nicht gespeichert werden." }
     }
+
+    fun connectionTestAt(context: Context): Long =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(PREF_CONNECTION_TEST_AT, 0L)
 
     fun saveSessionCookie(context: Context, nasUrl: String, username: String, cookie: String) {
         require(cookie.startsWith("id=") && cookie.length > 3) { "DSM-Session-Cookie ist ungültig." }
@@ -133,6 +147,7 @@ object CredentialVault {
             .remove(PREF_CONFIG_LEGACY)
         if (invalidateConnectionTest) {
             editor.putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
+            editor.remove(PREF_CONNECTION_TEST_AT)
         }
         check(editor.commit()) { "NAS-Konfiguration konnte nicht gespeichert werden." }
 

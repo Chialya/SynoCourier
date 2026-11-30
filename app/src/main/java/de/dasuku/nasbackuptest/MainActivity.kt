@@ -1074,7 +1074,7 @@ private fun BackupScreen() {
                 Text("Automatisch", style = MaterialTheme.typography.titleMedium)
 
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
-                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted)
+                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
                 Button(
                     onClick = { requestRuntimePermissions() },
@@ -1330,7 +1330,11 @@ private fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onCl
 }
 
 @Composable
-private fun PermissionStatusRow(label: String, granted: Boolean) {
+private fun PermissionStatusRow(
+    label: String,
+    granted: Boolean,
+    missingColor: Color = Color(0xFFB3261E)
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1339,7 +1343,7 @@ private fun PermissionStatusRow(label: String, granted: Boolean) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Text(
             if (granted) "Erteilt" else "Nicht erteilt",
-            color = if (granted) Color(0xFF2E7D32) else Color(0xFFB3261E),
+            color = if (granted) Color(0xFF2E7D32) else missingColor,
             style = MaterialTheme.typography.labelLarge
         )
     }

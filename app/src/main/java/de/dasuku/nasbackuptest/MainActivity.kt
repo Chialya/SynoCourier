@@ -738,6 +738,10 @@ private fun BackupScreen() {
             }
 
         if (currentPage == 3) {
+        Text(
+            "Verbindungen",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -747,7 +751,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Verbindung", style = MaterialTheme.typography.titleLarge)
+                Text("Synology DS file", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

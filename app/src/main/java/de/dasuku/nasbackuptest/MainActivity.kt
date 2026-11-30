@@ -1351,3 +1351,4 @@ private fun PermissionStatusRow(
 
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
+

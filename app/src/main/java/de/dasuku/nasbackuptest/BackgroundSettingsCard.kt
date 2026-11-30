@@ -96,14 +96,10 @@ internal fun BackgroundSettingsSection(
             unusedRestrictionsStatus != null && backgroundDataStatus != null
         val requirementsGranted = statusKnown &&
             backgroundRestricted == false &&
-            unusedRestrictionsStatus in setOf(
-                UnusedAppRestrictionsConstants.DISABLED,
-                UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
-            ) &&
-            backgroundDataStatus in setOf(
-                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
-                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
-            )
+            (unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
+                unusedRestrictionsStatus == UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE) &&
+            (backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ||
+                backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED)
         onRequirementsChanged(if (statusKnown) requirementsGranted else null)
     }
 

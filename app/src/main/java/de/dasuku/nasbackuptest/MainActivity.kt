@@ -483,6 +483,7 @@ private fun BackupScreen() {
         } catch (e: Exception) {
             connectionTestSuccessful = false
             CredentialVault.setSuccessfulConnectionTest(context, false)
+            connectionTestAt = 0L
             nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
             return
         }

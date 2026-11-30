@@ -225,6 +225,8 @@ private fun BackupScreen() {
     var signalFolderDisplay by remember {
         mutableStateOf(modulePreferences.getString("signal_folder_display", null) ?: "Nicht ausgewählt")
     }
+    var showSignalPathError by remember { mutableStateOf(false) }
+    val signalFolderValid = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
     val signalFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -234,10 +236,18 @@ private fun BackupScreen() {
                 )
                 val documentId = DocumentsContract.getTreeDocumentId(uri)
                 val relativePath = documentId.substringAfter(':', documentId).trim('/')
-                signalFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
+                val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
+                signalFolderDisplay = selectedFolderDisplay
+                val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
+                if (selectedFolderValid) {
+                    showSignalPathError = false
+                } else if (signalModuleEnabled) {
+                    signalModuleEnabled = false
+                    modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                }
                 modulePreferences.edit()
                     .putString("signal_folder_uri", uri.toString())
-                    .putString("signal_folder_display", signalFolderDisplay)
+                    .putString("signal_folder_display", selectedFolderDisplay)
                     .apply()
             }
         }
@@ -1195,9 +1205,16 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Signal", style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = signalModuleEnabled, onCheckedChange = {
-                            signalModuleEnabled = it
-                            modulePreferences.edit().putBoolean("signal_enabled", it).apply()
+                        Switch(checked = signalModuleEnabled, onCheckedChange = { enabled ->
+                            if (enabled && !signalFolderValid) {
+                                signalModuleEnabled = false
+                                showSignalPathError = true
+                                modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                            } else {
+                                signalModuleEnabled = enabled
+                                if (enabled) showSignalPathError = false
+                                modulePreferences.edit().putBoolean("signal_enabled", enabled).apply()
+                            }
                         }, colors = switchColors)
                     }
                     Row(
@@ -1216,6 +1233,18 @@ private fun BackupScreen() {
                             onClick = { signalFolderPicker.launch(null) },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) { Text("✎ Ändern") }
+                    }
+                    Text(
+                        "Gib den Pfad für den Ordner SignalBackups an.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (showSignalPathError) {
+                        Text(
+                            "Falscher Pfad ausgewählt. Bitte den Ordner SignalBackups auswählen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFB3261E)
+                        )
                     }
                 }
             }

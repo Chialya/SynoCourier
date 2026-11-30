@@ -1293,6 +1293,10 @@ private fun BackupScreen() {
 
         }
         if (currentPage == 5) {
+        Text(
+            "Wiederherstellung",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1339,14 +1343,6 @@ private fun BackupScreen() {
         }
         }
 
-        if (currentPage == 5) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Wiederherstellung", style = MaterialTheme.typography.titleLarge)
-                    Text("Die Wiederherstellung von SMS und MMS ist noch nicht implementiert. Die zugehörigen Funktionen werden in einer späteren Version ergänzt.", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
         if (currentPage == 6) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

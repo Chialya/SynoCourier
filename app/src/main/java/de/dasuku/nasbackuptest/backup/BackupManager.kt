@@ -40,8 +40,17 @@ object BackupManager {
 
         try {
             config.validate()
-            checkPermission(appContext, Manifest.permission.READ_SMS, "SMS")
-            checkPermission(appContext, Manifest.permission.READ_CALL_LOG, "Anrufliste")
+            val modulePreferences = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+            val smsEnabled = modulePreferences.getBoolean("sms_enabled", false)
+            val callLogEnabled = modulePreferences.getBoolean("call_log_enabled", false)
+            val signalEnabled = modulePreferences.getBoolean("signal_enabled", false)
+
+            if (!smsEnabled && !callLogEnabled && !signalEnabled) {
+                return Outcome(false, false, true, "Kein Backup-Modul aktiviert. Es wurde nichts gesichert.")
+            }
+
+            if (smsEnabled) checkPermission(appContext, Manifest.permission.READ_SMS, "SMS")
+            if (callLogEnabled) checkPermission(appContext, Manifest.permission.READ_CALL_LOG, "Anrufliste")
 
             deleteContents(exportDirectory)
             if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
@@ -61,22 +70,29 @@ object BackupManager {
             val summaries = ArrayList<String>()
 
             for (year in years) {
-                val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
-                val smsCount = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
-                exports += ExportFile(smsFile, "$basePath/SMS")
+                val smsCount = if (smsEnabled) {
+                    val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
+                    val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                    exports += ExportFile(smsFile, "$basePath/SMS")
+                    count
+                } else 0
 
-                val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
-                val callsCount = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
-                exports += ExportFile(callsFile, "$basePath/Calls")
+                val callsCount = if (callLogEnabled) {
+                    val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
+                    val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                    exports += ExportFile(callsFile, "$basePath/Calls")
+                    count
+                } else 0
 
-                summaries += "$year: $smsCount SMS, $callsCount Anrufe"
+                if (smsEnabled || callLogEnabled) {
+                    summaries += "$year: $smsCount SMS, $callsCount Anrufe"
+                }
             }
 
             client = SynologyFileStationClient(appContext, config)
             client.login()
 
             var allSizesVerified = true
-            val signalEnabled = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE).getBoolean("signal_enabled", false)
             for (export in exports) {
                 client.upload(export.file, export.remoteDirectory)
                 if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {

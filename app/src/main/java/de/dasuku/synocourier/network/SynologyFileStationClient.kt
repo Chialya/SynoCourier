@@ -47,6 +47,10 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var uploadVersion = 2
     private var listPath = "entry.cgi"
     private var listVersion = 2
+    private var createPath = "entry.cgi"
+    private var createVersion = 2
+    private var deleteApiPath = "entry.cgi"
+    private var deleteVersion = 2
     private var sessionCookie: String? = null
     private var apiInformationText: String = ""
 
@@ -91,7 +95,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         CredentialVault.saveSessionCookie(context, config.nasUrl, config.username, cookie)
     }
 
-    fun upload(file: File, remoteDirectory: String) {
+    fun upload(file: File, remoteDirectory: String, overwrite: Boolean = true) {
         requireSession()
         if (!file.isFile) throw NasException("Lokale Exportdatei fehlt: ${file.name}", false)
 
@@ -99,7 +103,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val head = (
             textPart(boundary, "path", remoteDirectory) +
             textPart(boundary, "create_parents", "true") +
-            textPart(boundary, "overwrite", "true") +
+            textPart(boundary, "overwrite", overwrite.toString()) +
             "--$boundary\r\n" +
             "Content-Disposition: form-data; name=\"file\"; filename=\"${file.name}\"\r\n" +
             "Content-Type: application/json; charset=utf-8\r\n\r\n"
@@ -149,6 +153,77 @@ class SynologyFileStationClient(private val context: Context, private val config
         }
     }
 
+
+    data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long)
+
+    fun listDirectory(folder: String): List<RemoteEntry> {
+        requireSession()
+        if (listVersion < 2) throw NasException("DSM unterstützt keine Dateigrößen beim Auflisten.", false)
+        val output = mutableListOf<RemoteEntry>()
+        var offset = 0
+        var total = Int.MAX_VALUE
+        while (offset < total) {
+            val response = post(listPath, form(
+                "api" to "SYNO.FileStation.List", "version" to listVersion.toString(),
+                "method" to "list", "folder_path" to folder, "offset" to offset.toString(),
+                "limit" to "200", "filetype" to "all",
+                "additional" to JSONArray().put("size").toString()
+            ))
+            ensureSuccess(response, "Ordner auflisten")
+            val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
+            val files = data.optJSONArray("files") ?: throw NasException("NAS-Dateiliste fehlt.", false)
+            total = data.optInt("total", -1)
+            if (total < 0 || (files.length() == 0 && offset < total)) throw NasException("NAS-Dateiliste unvollständig.", false)
+            for (i in 0 until files.length()) {
+                val item = files.getJSONObject(i)
+                val name = item.optString("name")
+                val path = item.optString("path")
+                if (name.isBlank() || path.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
+                    throw NasException("Ungültiger Eintrag in der NAS-Dateiliste.", false)
+                }
+                val dir = item.optBoolean("isdir", false)
+                val size = if (dir) 0L else item.optJSONObject("additional")?.takeIf { it.has("size") }?.optLong("size", -1L) ?: -1L
+                if (size < 0) throw NasException("Dateigröße fehlt: " + path, false)
+                output += RemoteEntry(name, path, dir, size)
+            }
+            offset += files.length()
+        }
+        if (output.size != total) throw NasException("NAS-Dateiliste unvollständig.", false)
+        return output
+    }
+
+    fun createFolder(parent: String, name: String) {
+        requireSession()
+        val response = post(createPath, form(
+            "api" to "SYNO.FileStation.CreateFolder", "version" to createVersion.toString(),
+            "method" to "create", "folder_path" to JSONArray().put(parent).toString(),
+            "name" to JSONArray().put(name).toString(), "force_parent" to "true"
+        ))
+        ensureSuccess(response, "NAS-Ordner erstellen")
+    }
+
+    fun deletePath(path: String, recursive: Boolean) {
+        requireSession()
+        val start = post(deleteApiPath, form(
+            "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
+            "method" to "start", "path" to JSONArray().put(path).toString(),
+            "recursive" to recursive.toString()
+        ))
+        ensureSuccess(start, "NAS-Löschung starten")
+        val task = start.optJSONObject("data")?.optString("taskid").orEmpty()
+        if (task.isBlank()) throw NasException("NAS lieferte keine Löschauftrags-ID.", false)
+        repeat(240) {
+            Thread.sleep(500)
+            val status = post(deleteApiPath, form(
+                "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
+                "method" to "status", "taskid" to task
+            ))
+            ensureSuccess(status, "NAS-Löschstatus")
+            if (status.optJSONObject("data")?.optBoolean("finished", false) == true) return
+        }
+        throw NasException("Zeitüberschreitung beim Löschen von " + path, true)
+    }
+
     fun verifySize(remoteDirectory: String, fileName: String, expectedSize: Long): Boolean {
         if (listVersion < 1) return false
         requireSession()
@@ -192,7 +267,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -204,6 +279,8 @@ class SynologyFileStationClient(private val context: Context, private val config
         val upload = data.optJSONObject("SYNO.FileStation.Upload")
             ?: throw NasException("FileStation Upload API ist nicht verfügbar.", false)
         val list = data.optJSONObject("SYNO.FileStation.List")
+        val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
+        val delete = data.optJSONObject("SYNO.FileStation.Delete")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -219,6 +296,11 @@ class SynologyFileStationClient(private val context: Context, private val config
         } else {
             listVersion = 0
         }
+        if (create == null || delete == null) throw NasException("DSM bietet die benötigten Ordnerfunktionen nicht an.", false)
+        createPath = normalizeApiPath(create.optString("path", createPath))
+        createVersion = create.optInt("maxVersion", createVersion).coerceAtMost(2).coerceAtLeast(1)
+        deleteApiPath = normalizeApiPath(delete.optString("path", deleteApiPath))
+        deleteVersion = delete.optInt("maxVersion", deleteVersion).coerceAtMost(2).coerceAtLeast(1)
     }
 
     private fun get(pathAndQuery: String): JSONObject {

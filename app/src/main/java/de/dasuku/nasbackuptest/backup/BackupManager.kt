@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.network.SynologyFileStationClient
+import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -75,6 +76,7 @@ object BackupManager {
             client.login()
 
             var allSizesVerified = true
+            val signalEnabled = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE).getBoolean("signal_enabled", false)
             for (export in exports) {
                 client.upload(export.file, export.remoteDirectory)
                 if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
@@ -82,12 +84,13 @@ object BackupManager {
                 }
             }
 
+            val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, client, basePath) else ""
             val verification = if (allSizesVerified) {
                 "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
             } else {
                 "Die Uploads wurden bestätigt; eine Größenprüfung war für mindestens eine Datei nicht verfügbar."
             }
-            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification")
+            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification" + if (signalSummary.isNotBlank()) " $signalSummary" else "")
         } catch (e: SecurityException) {
             return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
         } catch (e: NasException) {

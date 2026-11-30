@@ -284,22 +284,6 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-            refreshPermissionStatus()
-            connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
-            connectionTestAt = CredentialVault.connectionTestAt(context)
-            dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
-            lastRunAt = BackupRuntimeSettings.lastRunAt(context)
-            lastRunOk = BackupRuntimeSettings.lastRunOk(context)
-            status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
-        }
-        }
-        lifecycleOwner?.lifecycle?.addObserver(observer)
-        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
-    }
-
     val appVersion = remember {
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -324,6 +308,22 @@ private fun BackupScreen() {
     var lastRunAt by remember { mutableStateOf(BackupRuntimeSettings.lastRunAt(context)) }
     var lastRunOk by remember { mutableStateOf(BackupRuntimeSettings.lastRunOk(context)) }
 
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+            refreshPermissionStatus()
+            connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
+            connectionTestAt = CredentialVault.connectionTestAt(context)
+            dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+            lastRunAt = BackupRuntimeSettings.lastRunAt(context)
+            lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+        }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->

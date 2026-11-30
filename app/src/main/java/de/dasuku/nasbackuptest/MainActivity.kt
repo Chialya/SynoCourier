@@ -1075,7 +1075,7 @@ private fun BackupScreen() {
         }
         if (currentPage == 2) {
         Text(
-            "Android-Berechtigungen",
+            "App-Berechtigungen",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
         )
         Card(
@@ -1123,7 +1123,7 @@ private fun BackupScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Erteile anschließend die Berechtigung für die folgenden Punkte:",
+                    "Erteile anschließend die Berechtigung für:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

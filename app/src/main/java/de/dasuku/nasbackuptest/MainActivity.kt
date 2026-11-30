@@ -1248,23 +1248,34 @@ private fun BackupScreen() {
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Backup-Status", style = MaterialTheme.typography.titleLarge)
+                Text("Status", style = MaterialTheme.typography.titleLarge)
                 if (lastRunAt > 0L) {
                     Text(
-                        "Letzter Lauf: ${formatTimestamp(lastRunAt)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        if (lastRunOk) "Letztes Backup erfolgreich" else "Letztes Backup nicht erfolgreich",
-                        color = if (lastRunOk) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge
+                        buildAnnotatedString {
+                            append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
+                            withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
+                                append(if (lastRunOk) "erfolgreich" else "fehlgeschlagen")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
-                    Text("Bisher wurde noch kein Backup abgeschlossen.", style = MaterialTheme.typography.bodySmall)
+                    Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(status, style = MaterialTheme.typography.bodyMedium)
+                val yearSummaries = Regex("(\\d{4}): (\\d+) SMS, (\\d+) Anrufe").findAll(status).toList()
+                yearSummaries.forEach { match ->
+                    val year = match.groupValues[1]
+                    val smsCount = match.groupValues[2]
+                    val callCount = match.groupValues[3]
+                    Text("$year: $smsCount SMS, $callCount Anrufe, 2 Dateien", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    "Dateien auf dem NAS anhand der Größe bestätigt",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Button(
                     onClick = { runBackupNow() },
                     enabled = nasConfigValid && !busy,

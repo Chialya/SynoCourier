@@ -174,7 +174,7 @@ internal fun BackgroundSettingsSection() {
                 onClick = { openAppSettings() },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("App-Einstellungen öffnen")
+                Text("App-Info öffnen")
             }
 
     }

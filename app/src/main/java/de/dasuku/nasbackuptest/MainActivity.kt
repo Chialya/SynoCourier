@@ -640,29 +640,35 @@ private fun BackupScreen() {
                             else -> Color(0xFFB26A00)
                         }
                         Text(
-                            permissionStatusText,
+                            when {
+                                !necessaryPermissionsGranted -> "Berechtigungen fehlen"
+                                allPermissionsGranted -> "Alle Berechtigungen vorhanden"
+                                else -> "Notwendige Berechtigungen vorhanden"
+                            },
                             color = permissionStatusColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
 
                         Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
-                        val connectionTestTime = if (connectionTestAt > 0L) {
-                            formatTimestamp(connectionTestAt)
-                        } else {
-                            "unbekannt"
-                        }
-                        val nasDashboardText = "Verbindungstest ($connectionTestTime) " +
-                            if (connectionTestSuccessful) "erfolgreich" else "fehlgeschlagen"
                         Text(
-                            nasDashboardText,
-                            color = if (connectionTestSuccessful) Color(0xFF2E7D32) else dashboardError,
+                            buildAnnotatedString {
+                                append("Verbindungstest: ")
+                                withStyle(SpanStyle(color = if (connectionTestSuccessful) Color(0xFF2E7D32) else dashboardError)) {
+                                    append(if (connectionTestSuccessful) "erfolgreich" else "fehlgeschlagen")
+                                }
+                            },
                             style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            if (connectionTestAt > 0L) formatTimestamp(connectionTestAt) else "Datum/Uhrzeit unbekannt",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(Modifier.height(8.dp))
                         Text("Backup", style = MaterialTheme.typography.titleMedium)
-                        listOf("Anrufliste", "SMS", "Signal").forEach { item ->
+                        listOf("Anrufliste", "SMS").forEach { item ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -672,26 +678,36 @@ private fun BackupScreen() {
                                 Text(item, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("🚫", style = MaterialTheme.typography.titleMedium)
+                            Text("Signal", style = MaterialTheme.typography.bodyMedium)
+                        }
 
                         Spacer(Modifier.height(8.dp))
                         Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (dailyEnabled) "Aktiv (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
+                            if (dailyEnabled) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
                             else "Deaktiviert",
                             color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Text(
-                            if (lastRunAt > 0L) "Zuletzt: ${formatTimestamp(lastRunAt)} – " +
-                                if (lastRunOk) "erfolgreich" else "fehlgeschlagen"
-                            else "Zuletzt: Noch kein Backup durchgeführt",
-                            color = when {
-                                lastRunAt == 0L -> MaterialTheme.colorScheme.onSurfaceVariant
-                                lastRunOk -> Color(0xFF2E7D32)
-                                else -> dashboardError
-                            },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (lastRunAt > 0L) "Zuletzt: ${formatTimestamp(lastRunAt)} – " else "Zuletzt: Noch kein Backup durchgeführt",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (lastRunAt > 0L) {
+                                Text(
+                                    if (lastRunOk) "erfolgreich" else "fehlgeschlagen",
+                                    color = if (lastRunOk) Color(0xFF2E7D32) else dashboardError,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
                     }
                 }
             }

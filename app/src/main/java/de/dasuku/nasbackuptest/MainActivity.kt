@@ -917,7 +917,7 @@ private fun BackupScreen() {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Backup", style = MaterialTheme.typography.titleLarge)
                 Text(

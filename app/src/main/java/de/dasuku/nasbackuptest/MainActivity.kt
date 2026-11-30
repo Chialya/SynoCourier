@@ -261,8 +261,10 @@ private fun BackupScreen() {
                 ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
         )
     }
-    val dashboardPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
-        notificationPermissionGranted && localNetworkGranted
+    var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
+    val necessaryPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
+        localNetworkGranted && backgroundRequirementsGranted != false
+    val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
     val lifecycleOwner = context as? LifecycleOwner
 
     fun refreshPermissionStatus() {
@@ -627,10 +629,19 @@ private fun BackupScreen() {
                     ) {
                         val dashboardError = Color(0xFFB3261E)
                         Text("Übersicht", style = MaterialTheme.typography.titleLarge)
+                        val permissionStatusText = when {
+                            !necessaryPermissionsGranted -> "Notwendige Berechtigungen fehlen"
+                            allPermissionsGranted -> "Alle Berechtigungen vorhanden"
+                            else -> "Notwendige Berechtigungen vorhanden"
+                        }
+                        val permissionStatusColor = when {
+                            !necessaryPermissionsGranted -> dashboardError
+                            allPermissionsGranted -> Color(0xFF2E7D32)
+                            else -> Color(0xFFB26A00)
+                        }
                         Text(
-                            if (dashboardPermissionsGranted) "Alle erforderlichen Berechtigungen vorhanden"
-                            else "Nicht alle erforderlichen Berechtigungen vorhanden",
-                            color = if (dashboardPermissionsGranted) Color(0xFF2E7D32) else dashboardError,
+                            permissionStatusText,
+                            color = permissionStatusColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
 
@@ -1111,7 +1122,9 @@ private fun BackupScreen() {
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
-                BackgroundSettingsSection()
+                BackgroundSettingsSection(
+                    onRequirementsChanged = { backgroundRequirementsGranted = it }
+                )
             }
         }
 

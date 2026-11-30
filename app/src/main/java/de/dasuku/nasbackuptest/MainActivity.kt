@@ -727,6 +727,13 @@ private fun BackupScreen() {
                             color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        if (dailyEnabled && requireCharging) {
+                            Text(
+                                "Wird nur während des Ladens ausgeführt!",
+                                color = dashboardError,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                         if (lastRunAt > 0L) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Zuletzt: ", style = MaterialTheme.typography.bodyMedium)
@@ -988,7 +995,7 @@ private fun BackupScreen() {
             ) {
                 Text("Einstellungen", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Tägliche Vollsicherung des laufenden Kalenderjahres. In den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
+                    "Tägliche Vollsicherung des laufenden Kalenderjahres.\nIn den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

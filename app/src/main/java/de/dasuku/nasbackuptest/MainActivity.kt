@@ -291,8 +291,11 @@ private fun BackupScreen() {
     }
 
     val appVersion = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unbekannt" }
-            .getOrDefault("unbekannt")
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName ?: "unbekannt"
+        }.getOrDefault("unbekannt") + " (Build " +
+            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode + ")"
     }
 
     LaunchedEffect(saving) {
@@ -546,32 +549,51 @@ private fun BackupScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }.verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Surface(color = Color(0xFFB1E9FC), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("SynoCourier", style = MaterialTheme.typography.titleLarge, color = Color(0xFF173344))
-                    Text("v$appVersion", style = MaterialTheme.typography.labelSmall, color = Color(0xFF31566A))
+                Box(
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        "SynoCourier",
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 30.sp),
+                        color = Color(0xFF173344),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        listOf("Startseite", "Berechtigungen", "Synology NAS", "Backup", "Wiederherstellung", "Über SynoCourier").forEachIndexed { index, label ->
+                        listOf("Startseite", "Berechtigungen", "Verbindung", "Backup", "Wiederherstellung", "Über").forEachIndexed { index, label ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = index + 1; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             if (currentPage == 1) {
                 Text("Ihre Backup-App für Android", style = MaterialTheme.typography.headlineMedium)
                 Text("Sichere deine SMS, Anrufliste und MMS automatisch auf deiner Synology NAS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DashboardStatusCard("Berechtigungen", if (permissionsGranted && notificationPermissionGranted && localNetworkGranted) "Alle erforderlichen Berechtigungen vorhanden" else "Berechtigungen prüfen", permissionsGranted && notificationPermissionGranted && localNetworkGranted) { currentPage = 2 }
-                DashboardStatusCard("NAS-Verbindung", if (connectionTestSuccessful) "Verbindung erfolgreich" else "Noch nicht verbunden", connectionTestSuccessful) { currentPage = 3 }
-                DashboardStatusCard("Backup-Zeitplan", if (dailyEnabled) "Aktiv – täglich um ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr" else "Nicht aktiviert", dailyEnabled) { currentPage = 4 }
-                DashboardStatusCard("Letztes Backup", if (lastRunAt > 0L) "${SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(lastRunAt))} – ${if (lastRunOk) "Erfolgreich" else "Nicht erfolgreich"}" else "Noch kein Backup ausgeführt", lastRunAt > 0L && lastRunOk) { currentPage = 4 }
+                DashboardStatusCard("Synology NAS", if (connectionTestSuccessful) "Verbindung erfolgreich" else "Noch nicht verbunden", connectionTestSuccessful) { currentPage = 3 }
+                DashboardStatusCard(
+                    "Backup",
+                    (if (dailyEnabled) "Aktiv – täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr" else "Nicht aktiviert") +
+                        "\n" +
+                        (if (lastRunAt > 0L) SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(lastRunAt)) + " " + (if (lastRunOk) "erfolgreich" else "nicht erfolgreich") else "Noch kein Backup ausgeführt"),
+                    dailyEnabled && (lastRunAt == 0L || lastRunOk)
+                ) { currentPage = 4 }
             }
 
         if (currentPage == 3) {
@@ -584,7 +606,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("1. Synology NAS", style = MaterialTheme.typography.titleLarge)
+                Text("Verbindung", style = MaterialTheme.typography.titleLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -833,7 +855,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("2. Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
+                Text("Backup", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Tägliche Vollsicherung des laufenden Kalenderjahres. In den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
                     style = MaterialTheme.typography.bodySmall,
@@ -947,6 +969,10 @@ OutlinedTextField(
 
         }
         if (currentPage == 2) {
+        Text(
+            "Android-Berechtigungen",
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -956,7 +982,7 @@ OutlinedTextField(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("3. Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
+                Text("Automatisch", style = MaterialTheme.typography.titleMedium)
 
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted)
@@ -966,16 +992,25 @@ OutlinedTextField(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Berechtigungen anfordern") }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                BackgroundSettingsSection()
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Manuell", style = MaterialTheme.typography.titleMedium)
                 PermissionStatusRow("SMS", smsPermissionGranted)
                 Text(
                     "Die SMS-Berechtigung muss manuell freigegeben werden: Öffne oben rechts das Menü ⋮ und wähle „Eingeschränkte Einstellungen zulassen“. Gehe anschließend zu „Berechtigungen“ → „SMS“ und erteile den Zugriff.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                BackgroundSettingsSection()
-
             }
         }
 
@@ -1076,7 +1111,8 @@ OutlinedTextField(
         if (currentPage == 6) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Über SynoCourier", style = MaterialTheme.typography.titleLarge)
+                    Text("Über", style = MaterialTheme.typography.titleLarge)
+                    Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
                     Text("Zweck", style = MaterialTheme.typography.titleMedium)
                     Text("SynoCourier dient dazu, SMS und Anruflisten eines Android-Geräts auf einer eigenen Synology-NAS zu sichern.")
                     Text("Entwicklung", style = MaterialTheme.typography.titleMedium)

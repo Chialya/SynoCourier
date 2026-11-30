@@ -591,15 +591,19 @@ private fun BackupScreen() {
     }
 
     fun runBackupNow() {
+        if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled) {
+            status = "Kein Backup-Modul aktiviert. Es wurde nichts gesichert."
+            return
+        }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
             status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
             return
         }
-        if (!callLogPermissionGranted) {
+        if (callLogModuleEnabled && !callLogPermissionGranted) {
             status = "Die Anruflistenberechtigung fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
             return
         }
-        if (!smsPermissionGranted) {
+        if (smsModuleEnabled && !smsPermissionGranted) {
             status = "Die SMS-Berechtigung muss manuell in den Android-App-Einstellungen freigegeben werden."
             return
         }

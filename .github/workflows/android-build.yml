@@ -33,8 +33,9 @@ jobs:
           from PIL import Image
           import xml.etree.ElementTree as ET
 
-          source = Image.open("app/src/main/assets/synocourier-logo.png").convert("RGB")
-          assert source.size == (512, 512), f"Unexpected logo dimensions: {source.size}"
+          # Use exactly the same artwork as the in-app header logo.
+          source = Image.open("app/src/main/res/drawable-nodpi/ic_synocourier_logo.png").convert("RGBA")
+          source = source.resize((512, 512), Image.Resampling.LANCZOS)
 
           res = Path("app/src/main/res")
           # Legacy launcher icons for older launchers.
@@ -77,7 +78,7 @@ jobs:
           (values / "ic_launcher_background.xml").write_text(
               """<?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="ic_launcher_background">#FDFDFD</color>
+              <color name="ic_launcher_background">#B1E9FC</color>
           </resources>
           """,
               encoding="utf-8"

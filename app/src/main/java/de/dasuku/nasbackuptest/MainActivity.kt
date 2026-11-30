@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.pm.PackageManager
+import android.provider.DocumentsContract
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -213,6 +214,30 @@ private fun BackupScreen() {
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var showResetNasDialog by remember { mutableStateOf(false) }
+    val modulePreferences = remember { context.getSharedPreferences("module_settings", android.content.Context.MODE_PRIVATE) }
+    var callLogModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("call_log_enabled", false)) }
+    var smsModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("sms_enabled", false)) }
+    var signalModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("signal_enabled", false)) }
+    var signalFolderDisplay by remember {
+        mutableStateOf(modulePreferences.getString("signal_folder_display", null) ?: "Nicht ausgewählt")
+    }
+    val signalFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val relativePath = documentId.substringAfter(':', documentId).trim('/')
+                signalFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
+                modulePreferences.edit()
+                    .putString("signal_folder_uri", uri.toString())
+                    .putString("signal_folder_display", signalFolderDisplay)
+                    .apply()
+            }
+        }
+    }
     var targetPath by remember {
         mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     }
@@ -1073,6 +1098,70 @@ private fun BackupScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Module", style = MaterialTheme.typography.titleLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Anrufliste", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = callLogModuleEnabled, onCheckedChange = {
+                            callLogModuleEnabled = it
+                            modulePreferences.edit().putBoolean("call_log_enabled", it).apply()
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("SMS", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = smsModuleEnabled, onCheckedChange = {
+                            smsModuleEnabled = it
+                            modulePreferences.edit().putBoolean("sms_enabled", it).apply()
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Signal", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = signalModuleEnabled, onCheckedChange = {
+                            signalModuleEnabled = it
+                            modulePreferences.edit().putBoolean("signal_enabled", it).apply()
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Ordner: $signalFolderDisplay",
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        TextButton(
+                            onClick = { signalFolderPicker.launch(null) },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text("✎ Ändern") }
+                    }
+                }
             }
         }
 

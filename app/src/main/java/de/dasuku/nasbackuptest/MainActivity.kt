@@ -640,7 +640,7 @@ private fun BackupScreen() {
                 )
                 Text(
                     "Anrufliste und Messengers automatisch auf ein Synology NAS sichern.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(

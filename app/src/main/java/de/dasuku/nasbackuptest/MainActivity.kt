@@ -464,7 +464,7 @@ private fun BackupScreen() {
             return
         }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            nasFeedback = "Berechtigung für lokale Netzwerkgeräte fehlt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
+            nasFeedback = "Berechtigung für lokale Netzwerkgeräte fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
             return
         }
         val config = try {
@@ -504,11 +504,11 @@ private fun BackupScreen() {
 
     fun runBackupNow() {
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
+            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
             return
         }
         if (!callLogPermissionGranted) {
-            status = "Die Anruflistenberechtigung fehlt. Bitte in Block 3 „Berechtigungen anfordern“ drücken."
+            status = "Die Anruflistenberechtigung fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
             return
         }
         if (!smsPermissionGranted) {

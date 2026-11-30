@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,6 +78,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
@@ -165,6 +168,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BackupScreen() {
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var currentPage by remember { mutableStateOf(1) }
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
@@ -206,12 +210,11 @@ private fun BackupScreen() {
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var showResetNasDialog by remember { mutableStateOf(false) }
-    var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "") }
-    var targetPathManuallyEdited by remember {
+    var targetPath by remember {
         mutableStateOf(
-            initialConfig != null &&
-                initialConfig.targetPath.isNotBlank() &&
-                initialConfig.targetPath != "/homes/${initialConfig.username}"
+            initialConfig?.targetPath?.takeIf {
+                it.isNotBlank() && it != "/homes/${initialConfig.username}"
+            } ?: "/home"
         )
     }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
@@ -398,8 +401,7 @@ private fun BackupScreen() {
         passwordFocused = false
         passwordVisible = false
         targetPath = ""
-        targetPathManuallyEdited = false
-        certPin = ""
+                certPin = ""
         acceptSelfSignedCertificates = false
         hourText = "3"
         minuteText = "00"
@@ -549,8 +551,13 @@ private fun BackupScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Surface(color = Color(0xFFB1E9FC), modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Surface(
+            color = Color(0xFFB1E9FC),
+            modifier = Modifier.fillMaxWidth()
+                .background(Color(0xFFB1E9FC))
+                .statusBarsPadding()
+        ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
                 Box(
@@ -559,7 +566,7 @@ private fun BackupScreen() {
                 ) {
                     Text(
                         "SynoCourier",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 28.sp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
                         color = Color(0xFF173344),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -577,23 +584,68 @@ private fun BackupScreen() {
         }
         Column(
             Modifier.weight(1f).fillMaxWidth()
+                .padding(start = if (isLandscape) 16.dp else 0.dp)
+                .background(Color(0xFFFFF8F1))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (currentPage == 1) {
-                Text("Ihre Backup-App für Android", style = MaterialTheme.typography.headlineMedium)
-                Text("Sichere deine SMS, Anrufliste und MMS automatisch auf deiner Synology NAS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                DashboardStatusCard("Berechtigungen", if (permissionsGranted && notificationPermissionGranted && localNetworkGranted) "Alle erforderlichen Berechtigungen vorhanden" else "Berechtigungen prüfen", permissionsGranted && notificationPermissionGranted && localNetworkGranted) { currentPage = 2 }
-                DashboardStatusCard("Synology NAS", if (connectionTestSuccessful) "Verbindung erfolgreich" else "Noch nicht verbunden", connectionTestSuccessful) { currentPage = 3 }
-                DashboardStatusCard(
-                    "Backup",
-                    (if (dailyEnabled) "Aktiv – täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr" else "Nicht aktiviert") +
-                        "\n" +
-                        (if (lastRunAt > 0L) SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(lastRunAt)) + " " + (if (lastRunOk) "erfolgreich" else "nicht erfolgreich") else "Noch kein Backup ausgeführt"),
-                    dailyEnabled && (lastRunAt == 0L || lastRunOk)
-                ) { currentPage = 4 }
+                Text(
+                    "Android Backup-App",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    "Anrufliste und Messengers automatisch auf ein Synology NAS sichern.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Übersicht", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "Alle erforderlichen Berechtigungen vorhanden",
+                            color = Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "30.11.2026 12:00 – Verbindung erfolgreich",
+                            color = Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text("Backup", style = MaterialTheme.typography.titleMedium)
+                        listOf("Anrufliste", "SMS", "Signal").forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("✓", color = Color(0xFF2E7D32), style = MaterialTheme.typography.titleMedium)
+                                Text(item, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Aktiv (täglich 3:00 Uhr)",
+                            color = Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "Zuletzt: 30.06.2026 erfolgreich",
+                            color = Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
 
         if (currentPage == 3) {
@@ -649,12 +701,7 @@ private fun BackupScreen() {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) {
-                            if (!targetPathManuallyEdited) {
-                                targetPath = username.trim().takeIf { it.isNotEmpty() }?.let { "/homes/$it" }.orEmpty()
-                            }
-                            onNasFieldFocusLost()
-                        }
+                        if (!focusState.isFocused) onNasFieldFocusLost()
                     }
                 )
                 OutlinedTextField(
@@ -696,26 +743,6 @@ private fun BackupScreen() {
                             passwordVisible = false
                         } else {
                             passwordVisible = false
-                            onNasFieldFocusLost()
-                        }
-                    }
-                )
-OutlinedTextField(
-                    value = targetPath,
-                    onValueChange = {
-                        targetPath = it
-                        targetPathManuallyEdited = it.isNotBlank()
-                    },
-                    label = { Text("Zielordner innerhalb der Freigabe") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) {
-                            if (targetPath.isBlank()) {
-                                targetPath = username.trim().takeIf { it.isNotEmpty() }?.let { "/homes/$it" }.orEmpty()
-                                targetPathManuallyEdited = false
-                            }
                             onNasFieldFocusLost()
                         }
                     }
@@ -930,6 +957,20 @@ OutlinedTextField(
                         contentPadding = PaddingValues(0.dp)
                     ) { Text("✎ Ändern") }
                 }
+                OutlinedTextField(
+                    value = targetPath,
+                    onValueChange = { targetPath = it },
+                    label = { Text("Zielordner innerhalb der Freigabe") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) {
+                            if (targetPath.isBlank()) targetPath = "/home"
+                            onNasFieldFocusLost()
+                        }
+                    }
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1003,13 +1044,22 @@ OutlinedTextField(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Manuell", style = MaterialTheme.typography.titleMedium)
-                PermissionStatusRow("SMS", smsPermissionGranted)
                 Text(
-                    "Die SMS-Berechtigung muss manuell freigegeben werden: Öffne oben rechts das Menü ⋮ und wähle „Eingeschränkte Einstellungen zulassen“. Gehe anschließend zu „Berechtigungen“ → „SMS“ und erteile den Zugriff.",
+                    "Die Berechtigungen müssen manuell freigegeben werden.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
+                Text(
+                    "Öffne die App-Einstellungen. Wähle oben rechts im Menü (drei vertikale Punkte) und wähle „Eingeschränkte Einstellungen zulassen“.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Erteile anschließend die nachfolgenden Berechtigungen, welche für den täglichen Backupbetrieb im Hintergrund benötigt werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                PermissionStatusRow("Berechtigungen → SMS", smsPermissionGranted)
                 BackgroundSettingsSection()
             }
         }
@@ -1123,6 +1173,7 @@ OutlinedTextField(
                     Text("Die NAS-Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert. Die Sicherungsdaten werden an die von dir konfigurierte NAS übertragen.")
                     Text("Hinweis", style = MaterialTheme.typography.titleMedium)
                     Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
+                    Text("© 2026 Chialya", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

@@ -1151,8 +1151,7 @@ private fun BackupScreen() {
                         else -> "Zeitplan: aktiviert"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (dailyEnabled && requireCharging && !deviceIsCharging) dashboardError
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             }

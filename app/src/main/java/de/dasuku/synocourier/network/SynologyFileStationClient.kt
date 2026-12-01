@@ -386,31 +386,6 @@ class SynologyFileStationClient(private val context: Context, private val config
             .toInt()
     }
 
-    private fun readJson(connection: HttpsURLConnection): JSONObject {
-        captureSessionCookie(connection)
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val text = stream?.use { input ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(4096)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                output.write(buffer, 0, count)
-                if (output.size() > MAX_RESPONSE_BYTES) {
-                    throw IOException("Die Antwort der NAS ist unerwartet groß.")
-                }
-            }
-            output.toString(StandardCharsets.UTF_8.name())
-        }.orEmpty()
-
-        if (status !in 200..299) throw NasException("HTTP-Status $status von der NAS.", status >= 500)
-        return try {
-            JSONObject(text)
-        } catch (e: Exception) {
-            throw NasException("Die NAS lieferte keine gültige JSON-Antwort.", false, e)
-        }
-    }
 
     private fun ensureSuccess(response: JSONObject, operation: String) {
         if (response.optBoolean("success", false)) return

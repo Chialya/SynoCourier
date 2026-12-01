@@ -1,6 +1,7 @@
 package de.dasuku.synocourier.network
 
 import android.content.Context
+import android.util.Log
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.security.CredentialVault
 import org.json.JSONArray
@@ -72,6 +73,7 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var deleteApiPath = "entry.cgi"
     private var deleteVersion = 2
     private var sessionCookie: String? = null
+    @Volatile private var loggedHttpProtocol: String? = null
     private var apiInformationText: String = ""
 
     fun apiInformation(): String = apiInformationText
@@ -333,7 +335,14 @@ class SynologyFileStationClient(private val context: Context, private val config
         val call = httpClient.newCall(request)
         remainingTimeoutMs()?.let { call.timeout().timeout(it.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) }
         try {
-            call.execute().use { response -> return readJson(response) }
+            call.execute().use { response ->
+                val protocol = response.protocol.toString()
+                if (loggedHttpProtocol != protocol) {
+                    Log.i("SynologyFileStation", "Ausgehandeltes HTTP-Protokoll: $protocol")
+                    loggedHttpProtocol = protocol
+                }
+                return readJson(response)
+            }
         } catch (e: NasException) {
             throw e
         } catch (e: SSLException) {

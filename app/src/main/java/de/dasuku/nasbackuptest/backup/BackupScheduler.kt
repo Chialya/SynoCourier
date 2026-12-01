@@ -28,8 +28,8 @@ object BackupScheduler {
             ?: throw IllegalStateException("NAS-Zugangsdaten sind nicht gespeichert. Bitte zuerst Speichern drücken.")
         config.validate()
         val manager = WorkManager.getInstance(app)
-        dailyNames.forEach { manager.cancelUniqueWork(it) }
-        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
+        dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
+        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
         BackupRuntimeSettings.setAutoEnabled(app, true)
         scheduleNext(app, fromWorker = false)
         val scheduled = dailyNames.any { name ->
@@ -124,7 +124,7 @@ object BackupScheduler {
             dailyNames[nextIndex],
             ExistingWorkPolicy.REPLACE,
             request
-        )
+        ).result.get()
         BackupRuntimeSettings.setScheduleToggle(app, nextIndex)
     }
 }

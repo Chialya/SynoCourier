@@ -792,13 +792,6 @@ private fun BackupScreen() {
                                 )
                             }
                             Text(formatTimestamp(lastRunAt), style = MaterialTheme.typography.bodyMedium)
-                            if (!lastRunOk && status.isNotBlank()) {
-                                Text(
-                                    "Fehlerdetails: $status",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFB3261E)
-                                )
-                            }
                         } else {
                             Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                         }

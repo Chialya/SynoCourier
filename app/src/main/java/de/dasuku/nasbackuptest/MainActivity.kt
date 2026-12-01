@@ -1446,7 +1446,7 @@ private fun BackupScreen() {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
                     Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
-                    Text("© Chialya 2026", style = MaterialTheme.typography.bodySmall)
+                    Text("© Chialya 2026", style = MaterialTheme.typography.bodyMedium)
                     Text("Zweck", style = MaterialTheme.typography.titleMedium)
                     Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
                     Text("Entwicklung", style = MaterialTheme.typography.titleMedium)

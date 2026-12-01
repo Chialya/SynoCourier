@@ -657,7 +657,7 @@ private fun BackupScreen() {
                 ) {
                     Text(
                         "SynoCourier",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
                         color = Color(0xFF173344),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

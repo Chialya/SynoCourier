@@ -37,6 +37,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateRightPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
@@ -93,6 +96,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
@@ -177,7 +181,12 @@ class MainActivity : ComponentActivity() {
 private fun BackupScreen() {
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val horizontalPagePadding = if (isLandscape) 32.dp else 18.dp
+    val landscapeNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(LayoutDirection.Ltr)
+    val pageHorizontalPadding = if (isLandscape) {
+        PaddingValues(start = landscapeNavigationInset, end = 0.dp)
+    } else {
+        PaddingValues(horizontal = 18.dp)
+    }
     var currentPage by remember { mutableStateOf(1) }
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
@@ -649,7 +658,7 @@ private fun BackupScreen() {
                 .background(Color(0xFFB1E9FC))
                 .statusBarsPadding()
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPagePadding, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(pageHorizontalPadding).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
                 Box(
                     modifier = Modifier.weight(1f).height(48.dp),
@@ -678,7 +687,7 @@ private fun BackupScreen() {
                 .background(Color(0xFFFFF8F1))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = horizontalPagePadding, vertical = 14.dp),
+                .padding(pageHorizontalPadding).padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (currentPage == 1) {

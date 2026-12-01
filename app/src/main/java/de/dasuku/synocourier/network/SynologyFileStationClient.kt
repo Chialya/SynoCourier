@@ -74,9 +74,13 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var deleteVersion = 2
     private var sessionCookie: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
+    @Volatile private var directoryListCalls: Long = 0
+    @Volatile private var directoryListElapsedMs: Long = 0
     private var apiInformationText: String = ""
 
     fun apiInformation(): String = apiInformationText
+
+    fun listMetrics(): String = "NAS-Listen: $directoryListCalls Aufrufe/${directoryListElapsedMs}ms"
 
     fun login() {
         discoverApis()
@@ -156,6 +160,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long)
 
     fun listDirectory(folder: String): List<RemoteEntry> {
+        val listStarted = System.nanoTime()
+        try {
         requireSession()
         if (listVersion < 2) throw NasException("DSM unterstützt keine Dateigrößen beim Auflisten.", false)
         val output = mutableListOf<RemoteEntry>()
@@ -189,6 +195,10 @@ class SynologyFileStationClient(private val context: Context, private val config
         }
         if (output.size != total) throw NasException("NAS-Dateiliste unvollständig.", false)
         return output
+        } finally {
+            directoryListCalls++
+            directoryListElapsedMs += (System.nanoTime() - listStarted) / 1_000_000L
+        }
     }
 
     fun createFolder(parent: String, name: String) {

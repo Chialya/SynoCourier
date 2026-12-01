@@ -78,9 +78,15 @@ object SignalBackupSynchronizer {
         }
         val newest = newest(local.backups + remote.backups)
 
-        // Vor Änderungen alle vorhandenen lokalen Dateien auf Größenabweichungen prüfen.
-        diagnosticStep("Vorhandene Signal-Dateien vergleichen") {
-            verifyFiles(local, remote)
+        // Nur bereits vorhandene Dateien vergleichen; fehlende Dateien werden anschließend hochgeladen.
+        local.files.forEach { (path, file) ->
+            val remoteSize = remote.files[path]
+            if (remoteSize != null && remoteSize != file.size) {
+                throw IOException("NAS-Datei '$path' hat eine andere Größe und wird nicht überschrieben.")
+            }
+            if (path in remote.dirs) {
+                throw NasException("Signal-Datei '$path' existiert auf dem NAS bereits als Ordner.", false)
+            }
         }
 
         val staleFiles = if (newest == null) emptyList() else

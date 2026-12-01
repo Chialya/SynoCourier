@@ -7,7 +7,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -125,11 +124,11 @@ class SynologyFileStationClient(private val context: Context, private val config
             textPart(boundary, "path", remoteDirectory) +
             textPart(boundary, "create_parents", "true") +
             textPart(boundary, "overwrite", overwrite.toString()) +
-            "--$boundary\\r\\n" +
-            "Content-Disposition: form-data; name=\\"file\\"; filename=\\"$remoteFileName\\"\\r\\n" +
-            "Content-Type: application/json; charset=utf-8\\r\\n\\r\\n"
+            "--$boundary\r\n" +
+            "Content-Disposition: form-data; name=\\"file\\"; filename=\\"$remoteFileName\\"\r\n" +
+            "Content-Type: application/json; charset=utf-8\r\n\r\n"
         ).toByteArray(StandardCharsets.UTF_8)
-        val tail = "\\r\\n--$boundary--\\r\\n".toByteArray(StandardCharsets.UTF_8)
+        val tail = "\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8)
         val contentLength = head.size.toLong() + file.length() + tail.size
         val body = object : RequestBody() {
             override fun contentType(): MediaType = "multipart/form-data; boundary=$boundary".toMediaType()

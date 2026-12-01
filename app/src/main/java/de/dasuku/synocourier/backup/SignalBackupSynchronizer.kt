@@ -54,14 +54,9 @@ object SignalBackupSynchronizer {
         val root = DocumentFile.fromTreeUri(app, uri) ?: throw IOException("Signal-Ordner kann nicht geöffnet werden.")
         if (root.name != ROOT) throw IOException("Der ausgewählte Ordner heißt nicht SignalBackups.")
 
+        // Ein vollständiger Scan je Seite reicht für den normalen Abgleich.
         val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' einlesen") {
             scanLocal(app, uri)
-        }
-        val localAgain = diagnosticStep("Lokalen Signal-Ordner erneut einlesen") {
-            scanLocal(app, uri)
-        }
-        if (!same(local, localAgain)) {
-            throw IOException("Signal-Ordner wurde während des Einlesens verändert. Keine Löschungen durchgeführt.")
         }
 
         val remoteRoot = "$base/$ROOT"
@@ -83,7 +78,16 @@ object SignalBackupSynchronizer {
         }
         val newest = newest(local.backups + remote.backups)
 
-        // Die vollständige NAS-Bestandsaufnahme wird als Grundlage für die Ordneranlage verwendet.
+        // Vor Änderungen alle vorhandenen lokalen Dateien auf Größenabweichungen prüfen.
+        diagnosticStep("Vorhandene Signal-Dateien vergleichen") {
+            verifyFiles(local, remote)
+        }
+
+        val staleFiles = if (newest == null) emptyList() else
+            remote.files.keys.filter { it !in local.files && !protected(it, newest) }
+        val staleDirs = if (newest == null) emptyList() else
+            remote.dirs.filter { it !in local.dirs && !protected(it, newest) }
+
         val knownDirs = remote.dirs.toMutableSet()
         val knownFiles = remote.files.keys.toMutableSet()
         local.dirs.sortedBy { it.count { ch -> ch == '/' } }.forEach { rel ->
@@ -137,34 +141,44 @@ object SignalBackupSynchronizer {
             } finally { temp.delete() }
         }
 
-        val afterUpload = diagnosticStep("NAS-Bestand nach dem Upload erneut einlesen") {
-            scanRemote(client, remoteRoot)
-        }
-        diagnosticStep("Lokale und entfernte Signal-Dateien vergleichen") {
-            verifyFiles(local, afterUpload)
+        // Ohne Bereinigungsbedarf sind die Anfangsscans und Einzelprüfungen ausreichend.
+        if (staleFiles.isEmpty() && staleDirs.isEmpty()) {
+            return if (newest == null) {
+                "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
+            } else {
+                "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+            }
         }
 
-        // Ohne sicher identifizierten Zeitstempel wird grundsätzlich nichts gelöscht.
-        if (newest != null) {
-            val localBeforeDelete = diagnosticStep("Lokalen Signal-Ordner vor dem Löschen erneut einlesen") {
-                scanLocal(app, uri)
-            }
-            if (!same(local, localBeforeDelete)) {
-                throw IOException("Signal-Ordner hat sich vor dem Löschen verändert. Keine Löschungen durchgeführt.")
-            }
-            afterUpload.files.keys.filter { it !in local.files && !protected(it, newest) }.forEach {
-                diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
-                    client.deletePath("$remoteRoot/$it", false)
-                }
-            }
-            afterUpload.dirs.filter { it !in local.dirs && !protected(it, newest) }
-                .sortedByDescending { it.count { ch -> ch == '/' } }
-                .forEach {
-                    diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
-                        client.deletePath("$remoteRoot/$it", true)
-                    }
-                }
+        // Löschen nur nach erneut vollständig bestätigtem lokalen und entfernten Bestand.
+        if (newest == null) {
+            throw IOException("Geschützter Nachrichtenordner konnte nicht sicher bestimmt werden. Keine Löschungen durchgeführt.")
         }
+        val localBeforeDelete = diagnosticStep("Lokalen Signal-Ordner vor dem Löschen erneut einlesen") {
+            scanLocal(app, uri)
+        }
+        if (!same(local, localBeforeDelete)) {
+            throw IOException("Signal-Ordner hat sich vor dem Löschen verändert. Keine Löschungen durchgeführt.")
+        }
+        val remoteBeforeDelete = diagnosticStep("NAS-Bestand vor dem Löschen erneut vollständig einlesen") {
+            scanRemote(client, remoteRoot)
+        }
+        diagnosticStep("Lokale und entfernte Signal-Dateien vor dem Löschen vergleichen") {
+            verifyFiles(local, remoteBeforeDelete)
+        }
+
+        remoteBeforeDelete.files.keys.filter { it !in local.files && !protected(it, newest) }.forEach {
+            diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
+                client.deletePath("$remoteRoot/$it", false)
+            }
+        }
+        remoteBeforeDelete.dirs.filter { it !in local.dirs && !protected(it, newest) }
+            .sortedByDescending { it.count { ch -> ch == '/' } }
+            .forEach {
+                diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
+                    client.deletePath("$remoteRoot/$it", true)
+                }
+            }
 
         val finalRemote = diagnosticStep("Abschließenden NAS-Bestand einlesen") {
             scanRemote(client, remoteRoot)
@@ -172,15 +186,11 @@ object SignalBackupSynchronizer {
         diagnosticStep("Abschließende Größen- und Bestandsprüfung") {
             verifyFiles(local, finalRemote)
         }
-        if (newest != null && (finalRemote.files.keys.any { it !in local.files && !protected(it, newest) } ||
-                finalRemote.dirs.any { it !in local.dirs && !protected(it, newest) })) {
+        if (finalRemote.files.keys.any { it !in local.files && !protected(it, newest) } ||
+            finalRemote.dirs.any { it !in local.dirs && !protected(it, newest) }) {
             throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
         }
-        return if (newest == null) {
-            "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
-        } else {
-            "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
-        }
+        return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
     }
 
     private fun scanLocal(context: Context, tree: Uri): LocalTree {

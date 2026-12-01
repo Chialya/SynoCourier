@@ -31,14 +31,10 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import xml.etree.ElementTree as ET
 
-          # Use exactly the same artwork as the in-app header logo.
           source = Image.open("app/src/main/res/drawable-nodpi/ic_synocourier_logo.png").convert("RGBA")
           source = source.resize((512, 512), Image.Resampling.LANCZOS)
-
           res = Path("app/src/main/res")
-          # Legacy launcher icons for older launchers.
           densities = {
               "mipmap-mdpi": 48,
               "mipmap-hdpi": 72,
@@ -52,16 +48,12 @@ jobs:
               icon = source.resize((size, size), Image.Resampling.LANCZOS)
               icon.save(target / "ic_launcher.png", optimize=True)
               icon.save(target / "ic_launcher_round.png", optimize=True)
-
-          # Adaptive icon: artwork is inset so Android's launcher mask does not
-          # clip the phone, message bubbles, NAS or backup arrow.
           foreground = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
           art = source.resize((324, 324), Image.Resampling.LANCZOS).convert("RGBA")
           foreground.alpha_composite(art, (54, 54))
           drawable = res / "drawable-nodpi"
           drawable.mkdir(parents=True, exist_ok=True)
           foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
-
           anydpi = res / "mipmap-anydpi-v26"
           anydpi.mkdir(parents=True, exist_ok=True)
           adaptive = """<?xml version="1.0" encoding="utf-8"?>
@@ -72,7 +64,6 @@ jobs:
           """
           (anydpi / "ic_launcher.xml").write_text(adaptive, encoding="utf-8")
           (anydpi / "ic_launcher_round.xml").write_text(adaptive, encoding="utf-8")
-
           values = res / "values"
           values.mkdir(parents=True, exist_ok=True)
           (values / "ic_launcher_background.xml").write_text(
@@ -84,7 +75,6 @@ jobs:
               encoding="utf-8"
           )
           PY
-
           if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -159,3 +149,13 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK in GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: SynoCourier Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: false

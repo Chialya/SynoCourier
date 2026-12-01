@@ -1362,6 +1362,13 @@ private fun BackupScreen() {
                 } else {
                     Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                 }
+                if (lastRunAt > 0L && !lastRunOk && status.isNotBlank()) {
+                    Text(
+                        "Fehlerdetails: $status",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFB3261E)
+                    )
+                }
                 val yearSummaries = Regex("(\\d{4}): (\\d+) SMS, (\\d+) Anrufe").findAll(status).toList()
                 yearSummaries.forEach { match ->
                     val year = match.groupValues[1]

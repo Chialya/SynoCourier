@@ -11,7 +11,8 @@ data class BackupConfig(
     val backupHour: Int,
     val backupMinute: Int,
     val requireCharging: Boolean,
-    val certPin: String = ""
+    val certPin: String = "",
+    val acceptSelfSignedCertificates: Boolean = false
 ) {
     fun validate() {
         val uri = runCatching { URI(nasUrl.trim()) }.getOrNull()
@@ -26,8 +27,10 @@ data class BackupConfig(
             "Bitte nur die NAS-Adresse mit Port eintragen, ohne zusätzlichen Pfad."
         }
         require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
-        require(password.isNotEmpty()) { "Das DSM-Passwort fehlt." }
         require(targetPath.startsWith("/")) { "Der NAS-Zielpfad muss mit / beginnen." }
+        require(targetPath.drop(1).any { !it.isWhitespace() && it != '/' }) {
+            "Der NAS-Zielpfad muss mindestens einen Ordnernamen enthalten."
+        }
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
@@ -37,6 +40,9 @@ data class BackupConfig(
         val pin = certPin.replace(":", "").replace(" ", "").trim()
         require(pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })) {
             "Der NAS-Zertifikat-Fingerprint muss aus 64 SHA-256-Hex-Zeichen bestehen."
+        }
+        require(!acceptSelfSignedCertificates || pin.isNotEmpty()) {
+            "Für selbstsignierte Zertifikate muss ein SHA-256-Fingerabdruck hinterlegt sein."
         }
     }
 
@@ -49,17 +55,19 @@ data class BackupConfig(
         .put("backupMinute", backupMinute)
         .put("requireCharging", requireCharging)
         .put("certPin", certPin)
+        .put("acceptSelfSignedCertificates", acceptSelfSignedCertificates)
 
     companion object {
         fun fromJson(json: JSONObject): BackupConfig = BackupConfig(
             nasUrl = json.getString("nasUrl"),
             username = json.getString("username"),
             password = json.getString("password"),
-            targetPath = json.optString("targetPath", "/Software/SynoCourier"),
+            targetPath = json.optString("targetPath", ""),
             backupHour = json.optInt("backupHour", 3),
             backupMinute = json.optInt("backupMinute", 0),
             requireCharging = json.optBoolean("requireCharging", false),
-            certPin = json.optString("certPin", "")
+            certPin = json.optString("certPin", ""),
+            acceptSelfSignedCertificates = json.optBoolean("acceptSelfSignedCertificates", false)
         )
     }
 }

@@ -3,18 +3,23 @@ package de.dasuku.synocourier.backup
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.network.SynologyFileStationClient
+import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.locks.ReentrantLock
 
 object BackupManager {
+    data class ConnectionResult(val message: String, val apiInfo: String)
+
     data class Outcome(
         val ok: Boolean,
         val retryable: Boolean,
@@ -32,13 +37,23 @@ object BackupManager {
         }
 
         val appContext = context.applicationContext
+        val backupStarted = System.nanoTime()
         val exportDirectory = File(appContext.cacheDir, "synocourier-export")
         var client: SynologyFileStationClient? = null
 
         try {
             config.validate()
-            checkPermission(appContext, Manifest.permission.READ_SMS, "SMS")
-            checkPermission(appContext, Manifest.permission.READ_CALL_LOG, "Anrufliste")
+            val modulePreferences = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+            val smsEnabled = modulePreferences.getBoolean("sms_enabled", false)
+            val callLogEnabled = modulePreferences.getBoolean("call_log_enabled", false)
+            val signalEnabled = modulePreferences.getBoolean("signal_enabled", false)
+
+            if (!smsEnabled && !callLogEnabled && !signalEnabled) {
+                return Outcome(false, false, true, "Kein Backup-Modul aktiviert. Es wurde nichts gesichert.")
+            }
+
+            if (smsEnabled) checkPermission(appContext, Manifest.permission.READ_SMS, "SMS")
+            if (callLogEnabled) checkPermission(appContext, Manifest.permission.READ_CALL_LOG, "Anrufliste")
 
             deleteContents(exportDirectory)
             if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
@@ -58,34 +73,63 @@ object BackupManager {
             val summaries = ArrayList<String>()
 
             for (year in years) {
-                val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
-                val smsCount = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
-                exports += ExportFile(smsFile, "$basePath/SMS")
+                val smsCount = if (smsEnabled) {
+                    val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
+                    val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                    exports += ExportFile(smsFile, "$basePath/SMS")
+                    count
+                } else 0
 
-                val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
-                val callsCount = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
-                exports += ExportFile(callsFile, "$basePath/Calls")
+                val callsCount = if (callLogEnabled) {
+                    val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
+                    val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                    exports += ExportFile(callsFile, "$basePath/Calls")
+                    count
+                } else 0
 
-                summaries += "$year: $smsCount SMS, $callsCount Anrufe"
-            }
-
-            client = SynologyFileStationClient(config)
-            client.login()
-
-            var allSizesVerified = true
-            for (export in exports) {
-                client.upload(export.file, export.remoteDirectory)
-                if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
-                    allSizesVerified = false
+                if (smsEnabled || callLogEnabled) {
+                    summaries += "$year: $smsCount SMS, $callsCount Anrufe"
                 }
             }
 
+            val exportElapsed = elapsedMs(backupStarted)
+            val snapshotPreferences = appContext.getSharedPreferences("snapshot_fingerprints", Context.MODE_PRIVATE)
+            client = SynologyFileStationClient(appContext, config)
+            val loginStarted = System.nanoTime()
+            client.login()
+            val loginElapsed = elapsedMs(loginStarted)
+
+            var allSizesVerified = true
+            var uploadsSkipped = 0
+            var uploadsPerformed = 0
+            val transferStarted = System.nanoTime()
+            for (export in exports) {
+                val fingerprint = stableFingerprint(export.file)
+                val fingerprintKey = "${export.remoteDirectory}/${export.file.name}"
+                if (snapshotPreferences.getString(fingerprintKey, null) == fingerprint) {
+                    uploadsSkipped++
+                    continue
+                }
+                client.upload(export.file, export.remoteDirectory)
+                uploadsPerformed++
+                if (client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
+                    snapshotPreferences.edit().putString(fingerprintKey, fingerprint).apply()
+                } else {
+                    allSizesVerified = false
+                }
+            }
+            val transferElapsed = elapsedMs(transferStarted)
+
+            val signalStarted = System.nanoTime()
+            val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, client, basePath) else ""
+            val signalElapsed = elapsedMs(signalStarted)
+            Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + client.listMetrics())
             val verification = if (allSizesVerified) {
                 "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
             } else {
                 "Die Uploads wurden bestätigt; eine Größenprüfung war für mindestens eine Datei nicht verfügbar."
             }
-            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification")
+            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification" + if (signalSummary.isNotBlank()) " $signalSummary" else "")
         } catch (e: SecurityException) {
             return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
         } catch (e: NasException) {
@@ -101,12 +145,15 @@ object BackupManager {
         }
     }
 
-    fun testConnection(config: BackupConfig): String {
+    fun testConnection(context: Context, config: BackupConfig): ConnectionResult {
         config.validate()
-        val client = SynologyFileStationClient(config)
+        val client = SynologyFileStationClient(context.applicationContext, config, timeoutMs = 15_000)
         try {
             client.login()
-            return "Verbindung und DSM-Anmeldung erfolgreich."
+            return ConnectionResult(
+                "Verbindung und DSM-Anmeldung erfolgreich.",
+                client.apiInformation()
+            )
         } finally {
             client.logoutQuietly()
         }
@@ -120,6 +167,16 @@ object BackupManager {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
         return absolute
+    }
+
+    private fun elapsedMs(startNanos: Long): Long =
+        (System.nanoTime() - startNanos) / 1_000_000L
+
+    private fun stableFingerprint(file: File): String {
+        val normalized = file.readText(Charsets.UTF_8)
+            .replace(Regex("(\"createdAt\"\\s*:\\s*)\\d+"), "$1" + "0")
+        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun checkPermission(context: Context, permission: String, label: String) {

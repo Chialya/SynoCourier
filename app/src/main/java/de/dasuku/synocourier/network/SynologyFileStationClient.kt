@@ -1,22 +1,34 @@
 package de.dasuku.synocourier.network
 
+import android.content.Context
+import android.util.Log
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.security.CredentialVault
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
+import okhttp3.ConnectionPool
+import okhttp3.MediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import okio.source
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.UUID
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocketFactory
@@ -27,14 +39,28 @@ import javax.net.ssl.X509TrustManager
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
  * dateibasierter Streaming-Upload und anschließende serverseitige Größenkontrolle.
  */
-class SynologyFileStationClient(private val config: BackupConfig) {
+class SynologyFileStationClient(private val context: Context, private val config: BackupConfig, timeoutMs: Int? = null) {
+    private val deadlineNanos = timeoutMs?.let { System.nanoTime() + it.toLong() * 1_000_000L }
     private val endpoint = URI(config.nasUrl.trim())
     private val host = endpoint.host
     private val port = endpoint.port.takeIf { it > 0 } ?: 443
     private val basePath = endpoint.path.orEmpty().trimEnd('/')
     private val baseApiPath = "$basePath/webapi"
     private val pin = normalizePin(config.certPin)
-    private val socketFactory: SSLSocketFactory? = createPinnedSocketFactory(pin)
+    private val acceptSelfSignedCertificates = config.acceptSelfSignedCertificates
+    private val pinnedTls = createPinnedTls(pin, acceptSelfSignedCertificates)
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(5, 5, java.util.concurrent.TimeUnit.MINUTES))
+        .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+        .apply {
+            pinnedTls?.let { sslSocketFactory(it.socketFactory, it.trustManager) }
+            if (acceptSelfSignedCertificates) {
+                hostnameVerifier(javax.net.ssl.HostnameVerifier { _, _ -> true })
+            }
+        }
+        .build()
 
     private var authPath = "entry.cgi"
     private var authVersion = 6
@@ -42,10 +68,43 @@ class SynologyFileStationClient(private val config: BackupConfig) {
     private var uploadVersion = 2
     private var listPath = "entry.cgi"
     private var listVersion = 2
-    private var sessionId: String? = null
+    private var createPath = "entry.cgi"
+    private var createVersion = 2
+    private var deleteApiPath = "entry.cgi"
+    private var deleteVersion = 2
+    private var sessionCookie: String? = null
+    @Volatile private var loggedHttpProtocol: String? = null
+    @Volatile private var directoryListCalls: Long = 0
+    @Volatile private var directoryListElapsedMs: Long = 0
+    private var apiInformationText: String = ""
+
+    fun apiInformation(): String = apiInformationText
+
+    fun listMetrics(): String = "NAS-Listen: $directoryListCalls Aufrufe/${directoryListElapsedMs}ms"
 
     fun login() {
         discoverApis()
+
+        val savedCookie = CredentialVault.loadSessionCookie(context, config.nasUrl, config.username)
+        if (savedCookie != null && listVersion > 0) {
+            sessionCookie = savedCookie
+            try {
+                val probe = get(
+                    "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}"
+                )
+                ensureSuccess(probe, "Wiederverwendung der DSM-Sitzung")
+                return
+            } catch (e: NasException) {
+                val code = e.message?.substringAfterLast("(")?.substringBefore(")")?.toIntOrNull()
+                if (code != 106 && code != 107) throw e
+                sessionCookie = null
+                CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+            }
+        } else if (savedCookie != null) {
+            CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+        }
+
+        sessionCookie = null
         val body = form(
             "api" to "SYNO.API.Auth",
             "version" to authVersion.toString(),
@@ -53,75 +112,132 @@ class SynologyFileStationClient(private val config: BackupConfig) {
             "account" to config.username,
             "passwd" to config.password,
             "session" to "FileStation",
-            "format" to "sid"
+            "format" to "cookie"
         )
         val response = post(authPath, body)
         ensureSuccess(response, "DSM-Anmeldung")
-        sessionId = response.optJSONObject("data")?.optString("sid")
-            ?.takeIf { it.isNotBlank() }
-            ?: throw NasException("DSM hat keine Session-ID zurückgegeben.", false)
+        val cookie = sessionCookie
+            ?: throw NasException("DSM hat kein Session-Cookie (id) zurückgegeben.", false)
+        CredentialVault.saveSessionCookie(context, config.nasUrl, config.username, cookie)
     }
 
-    fun upload(file: File, remoteDirectory: String) {
-        val sid = requireSession()
+    fun upload(file: File, remoteDirectory: String, overwrite: Boolean = true, remoteFileName: String = file.name) {
+        requireSession()
         if (!file.isFile) throw NasException("Lokale Exportdatei fehlt: ${file.name}", false)
 
         val boundary = "----SynoCourier-${UUID.randomUUID().toString().replace("-", "")}"
         val head = (
             textPart(boundary, "path", remoteDirectory) +
             textPart(boundary, "create_parents", "true") +
-            textPart(boundary, "overwrite", "true") +
+            textPart(boundary, "overwrite", overwrite.toString()) +
             "--$boundary\r\n" +
-            "Content-Disposition: form-data; name=\"file\"; filename=\"${file.name}\"\r\n" +
+            "Content-Disposition: form-data; name=\"file\"; filename=\"$remoteFileName\"\r\n" +
             "Content-Type: application/json; charset=utf-8\r\n\r\n"
         ).toByteArray(StandardCharsets.UTF_8)
         val tail = "\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8)
         val contentLength = head.size.toLong() + file.length() + tail.size
+        val body = object : RequestBody() {
+            override fun contentType(): MediaType = "multipart/form-data; boundary=$boundary".toMediaType()
+            override fun contentLength(): Long = contentLength
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(head)
+                file.source().use { source -> sink.writeAll(source) }
+                sink.write(tail)
+            }
+        }
         val query = form(
             "api" to "SYNO.FileStation.Upload",
             "version" to uploadVersion.toString(),
-            "method" to "upload",
-            "_sid" to sid
+            "method" to "upload"
         )
-
-        val connection = open("$uploadPath?$query")
-        try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            connection.setFixedLengthStreamingMode(contentLength)
-            connection.outputStream.use { output ->
-                output.write(head)
-                FileInputStream(file).use { input ->
-                    val buffer = ByteArray(32 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (count > 0) output.write(buffer, 0, count)
-                    }
-                }
-                output.write(tail)
-            }
-
-            val response = readJson(connection)
-            ensureSuccess(response, "Upload von ${file.name}")
-            if (response.optJSONObject("data")?.optBoolean("blSkip", false) == true) {
-                throw NasException("Die NAS hat den Upload von ${file.name} übersprungen.", false)
-            }
-        } catch (e: NasException) {
-            throw e
-        } catch (e: SSLException) {
-            throw NasException("TLS-Fehler beim Upload: ${e.message}", false, e)
-        } catch (e: IOException) {
-            throw NasException("Netzwerkfehler beim Upload: ${e.message}", true, e)
-        } finally {
-            connection.disconnect()
+        val response = executeJson(requestBuilder("$uploadPath?$query").post(body).build(), "Netzwerkfehler beim Upload")
+        ensureSuccess(response, "Upload von ${file.name}")
+        if (response.optJSONObject("data")?.optBoolean("blSkip", false) == true) {
+            throw NasException("Die NAS hat den Upload von ${file.name} übersprungen.", false)
         }
+    }
+
+    data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long)
+
+    fun listDirectory(folder: String): List<RemoteEntry> {
+        val listStarted = System.nanoTime()
+        try {
+        requireSession()
+        if (listVersion < 2) throw NasException("DSM unterstützt keine Dateigrößen beim Auflisten.", false)
+        val output = mutableListOf<RemoteEntry>()
+        var offset = 0
+        var total = Int.MAX_VALUE
+        while (offset < total) {
+            val response = post(listPath, form(
+                "api" to "SYNO.FileStation.List", "version" to listVersion.toString(),
+                "method" to "list", "folder_path" to folder, "offset" to offset.toString(),
+                "limit" to "200", "filetype" to "all",
+                "additional" to JSONArray().put("size").toString()
+            ))
+            ensureSuccess(response, "Ordner auflisten")
+            val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
+            val files = data.optJSONArray("files") ?: throw NasException("NAS-Dateiliste fehlt.", false)
+            total = data.optInt("total", -1)
+            if (total < 0 || (files.length() == 0 && offset < total)) throw NasException("NAS-Dateiliste unvollständig.", false)
+            for (i in 0 until files.length()) {
+                val item = files.getJSONObject(i)
+                val name = item.optString("name")
+                val path = item.optString("path")
+                if (name.isBlank() || path.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
+                    throw NasException("Ungültiger Eintrag in der NAS-Dateiliste.", false)
+                }
+                val dir = item.optBoolean("isdir", false)
+                val size = if (dir) 0L else item.optJSONObject("additional")?.takeIf { it.has("size") }?.optLong("size", -1L) ?: -1L
+                if (size < 0) throw NasException("Dateigröße fehlt: " + path, false)
+                output += RemoteEntry(name, path, dir, size)
+            }
+            offset += files.length()
+        }
+        if (output.size != total) throw NasException("NAS-Dateiliste unvollständig.", false)
+        return output
+        } finally {
+            directoryListCalls++
+            directoryListElapsedMs += (System.nanoTime() - listStarted) / 1_000_000L
+        }
+    }
+
+    fun createFolder(parent: String, name: String) {
+        requireSession()
+        if (createVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Erstellen von Ordnern.", false)
+        val response = post(createPath, form(
+            "api" to "SYNO.FileStation.CreateFolder", "version" to createVersion.toString(),
+            "method" to "create", "folder_path" to JSONArray().put(parent).toString(),
+            "name" to JSONArray().put(name).toString(), "force_parent" to "true"
+        ))
+        ensureSuccess(response, "NAS-Ordner erstellen")
+    }
+
+    fun deletePath(path: String, recursive: Boolean) {
+        requireSession()
+        if (deleteVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Löschen.", false)
+        val start = post(deleteApiPath, form(
+            "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
+            "method" to "start", "path" to JSONArray().put(path).toString(),
+            "recursive" to recursive.toString()
+        ))
+        ensureSuccess(start, "NAS-Löschung starten")
+        val task = start.optJSONObject("data")?.optString("taskid").orEmpty()
+        if (task.isBlank()) throw NasException("NAS lieferte keine Löschauftrags-ID.", false)
+        repeat(240) {
+            Thread.sleep(500)
+            val status = post(deleteApiPath, form(
+                "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
+                "method" to "status", "taskid" to task
+            ))
+            ensureSuccess(status, "NAS-Löschstatus")
+            if (status.optJSONObject("data")?.optBoolean("finished", false) == true) return
+        }
+        throw NasException("Zeitüberschreitung beim Löschen von " + path, true)
     }
 
     fun verifySize(remoteDirectory: String, fileName: String, expectedSize: Long): Boolean {
         if (listVersion < 1) return false
-        val sid = requireSession()
+        requireSession()
         val path = "$remoteDirectory/$fileName"
         val body = form(
             "api" to "SYNO.FileStation.List",
@@ -132,7 +248,7 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         )
 
         val response = try {
-            post("$listPath?${form("_sid" to sid)}", body)
+            post(listPath, body)
         } catch (e: NasException) {
             if (e.retryable) throw e
             return false
@@ -153,19 +269,8 @@ class SynologyFileStationClient(private val config: BackupConfig) {
     }
 
     fun logoutQuietly() {
-        val sid = sessionId ?: return
-        sessionId = null
-        runCatching {
-            post(
-                "$authPath?${form("_sid" to sid)}",
-                form(
-                    "api" to "SYNO.API.Auth",
-                    "version" to authVersion.toString(),
-                    "method" to "logout",
-                    "session" to "FileStation"
-                )
-            )
-        }
+        // Die NAS-Sitzung bleibt bestehen; das verschlüsselte Cookie wird bei Bedarf wiederverwendet.
+        sessionCookie = null
     }
 
     private fun discoverApis() {
@@ -173,17 +278,20 @@ class SynologyFileStationClient(private val config: BackupConfig) {
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
         val data = response.optJSONObject("data")
             ?: throw NasException("DSM lieferte keine API-Informationen.", false)
+        apiInformationText = data.toString(2)
         val auth = data.optJSONObject("SYNO.API.Auth")
             ?: throw NasException("DSM stellt SYNO.API.Auth nicht bereit.", false)
         val upload = data.optJSONObject("SYNO.FileStation.Upload")
             ?: throw NasException("FileStation Upload API ist nicht verfügbar.", false)
         val list = data.optJSONObject("SYNO.FileStation.List")
+        val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
+        val delete = data.optJSONObject("SYNO.FileStation.Delete")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -199,65 +307,72 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         } else {
             listVersion = 0
         }
+        if (create != null) {
+            createPath = normalizeApiPath(create.optString("path", createPath))
+            createVersion = create.optInt("maxVersion", createVersion).coerceAtMost(2).coerceAtLeast(1)
+        } else createVersion = 0
+        if (delete != null) {
+            deleteApiPath = normalizeApiPath(delete.optString("path", deleteApiPath))
+            deleteVersion = delete.optInt("maxVersion", deleteVersion).coerceAtMost(2).coerceAtLeast(1)
+        } else deleteVersion = 0
     }
 
-    private fun get(pathAndQuery: String): JSONObject {
-        val connection = open(pathAndQuery)
-        try {
-            connection.requestMethod = "GET"
-            return readJson(connection)
-        } catch (e: NasException) {
-            throw e
-        } catch (e: SSLException) {
-            throw NasException("TLS-Fehler: ${e.message}", false, e)
-        } catch (e: IOException) {
-            throw NasException("NAS nicht erreichbar: ${e.message}", true, e)
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun get(pathAndQuery: String): JSONObject =
+        executeJson(requestBuilder(pathAndQuery).get().build())
 
-    private fun post(pathAndQuery: String, body: String): JSONObject {
-        val connection = open(pathAndQuery)
-        try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            val bytes = body.toByteArray(StandardCharsets.UTF_8)
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            connection.setFixedLengthStreamingMode(bytes.size)
-            connection.outputStream.use { it.write(bytes) }
-            return readJson(connection)
-        } catch (e: NasException) {
-            throw e
-        } catch (e: SSLException) {
-            throw NasException("TLS-Fehler: ${e.message}", false, e)
-        } catch (e: IOException) {
-            throw NasException("NAS nicht erreichbar: ${e.message}", true, e)
-        } finally {
-            connection.disconnect()
-        }
-    }
+    private fun post(pathAndQuery: String, body: String): JSONObject =
+        executeJson(
+            requestBuilder(pathAndQuery)
+                .post(body.toRequestBody(FORM_MEDIA_TYPE))
+                .build()
+        )
 
-    private fun open(pathAndQuery: String): HttpsURLConnection {
+    private fun requestBuilder(pathAndQuery: String): Request.Builder {
         val normalized = pathAndQuery.trimStart('/')
         val full = if (normalized.startsWith("webapi/")) normalized else "webapi/$normalized"
         val url = URL("https", host, port, "$basePath/$full")
-        val connection = url.openConnection() as HttpsURLConnection
-        connection.connectTimeout = 20_000
-        connection.readTimeout = 120_000
-        connection.instanceFollowRedirects = false
-        socketFactory?.let { connection.sslSocketFactory = it }
-        if (pin != null) {
-            // The trust manager accepts only the exact pinned certificate.
-            connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+        return Request.Builder().url(url).apply {
+            sessionCookie?.let { header("Cookie", it) }
         }
-        return connection
     }
 
-    private fun readJson(connection: HttpsURLConnection): JSONObject {
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val text = stream?.use { input ->
+    /**
+     * Ein gemeinsamer OkHttpClient hält HTTPS-Verbindungen im Pool.
+     * Vollständig gelesene Antworten können dadurch dieselbe TLS-Verbindung
+     * für die nächste FileStation-Anfrage wiederverwenden.
+     */
+    private fun executeJson(request: Request, networkErrorPrefix: String = "NAS nicht erreichbar"): JSONObject {
+        val call = httpClient.newCall(request)
+        remainingTimeoutMs()?.let { call.timeout().timeout(it.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) }
+        try {
+            call.execute().use { response ->
+                val protocol = response.protocol.toString()
+                if (loggedHttpProtocol != protocol) {
+                    Log.i("SynologyFileStation", "Ausgehandeltes HTTP-Protokoll: $protocol")
+                    loggedHttpProtocol = protocol
+                }
+                return readJson(response)
+            }
+        } catch (e: NasException) {
+            throw e
+        } catch (e: SSLException) {
+            throw NasException("TLS-Fehler: ${e.message}", false, e)
+        } catch (e: SocketTimeoutException) {
+            val message = if (networkErrorPrefix == "Netzwerkfehler beim Upload") {
+                "Zeitüberschreitung beim Upload: Die NAS hat nicht rechtzeitig geantwortet."
+            } else {
+                "Zeitüberschreitung: Die NAS hat nicht rechtzeitig geantwortet."
+            }
+            throw NasException(message, true, e)
+        } catch (e: IOException) {
+            throw NasException("$networkErrorPrefix: ${e.message}", true, e)
+        }
+    }
+
+    private fun readJson(response: Response): JSONObject {
+        captureSessionCookie(response)
+        val status = response.code
+        val text = response.body?.byteStream()?.use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(4096)
             while (true) {
@@ -279,14 +394,37 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         }
     }
 
+    private fun remainingTimeoutMs(): Int? {
+        val deadline = deadlineNanos ?: return null
+        val remainingNanos = deadline - System.nanoTime()
+        if (remainingNanos <= 0L) {
+            throw SocketTimeoutException("Zeitüberschreitung beim Verbindungstest.")
+        }
+        return ((remainingNanos + 999_999L) / 1_000_000L)
+            .coerceIn(1L, Int.MAX_VALUE.toLong())
+            .toInt()
+    }
+
+
     private fun ensureSuccess(response: JSONObject, operation: String) {
         if (response.optBoolean("success", false)) return
         val code = response.optJSONObject("error")?.optInt("code", -1) ?: -1
         throw NasException("$operation fehlgeschlagen: ${describeError(code)}", code == 106 || code == 107)
     }
 
-    private fun requireSession(): String =
-        sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false)
+    private fun requireSession() {
+        if (sessionCookie.isNullOrBlank()) throw NasException("Es besteht keine DSM-Sitzung.", false)
+    }
+
+    private fun captureSessionCookie(response: Response) {
+        for (header in response.headers("Set-Cookie")) {
+            val pair = header.substringBefore(';').trim()
+            if (pair.startsWith("id=") && pair.length > 3) {
+                sessionCookie = pair
+                return
+            }
+        }
+    }
 
     private fun normalizeApiPath(path: String): String =
         path.trim().trimStart('/').removePrefix("webapi/").ifBlank { "entry.cgi" }
@@ -312,7 +450,10 @@ class SynologyFileStationClient(private val config: BackupConfig) {
         else -> "DSM-Fehlercode $code"
     }
 
+    private data class PinnedTls(val socketFactory: SSLSocketFactory, val trustManager: X509TrustManager)
+
     companion object {
+        private val FORM_MEDIA_TYPE = "application/x-www-form-urlencoded; charset=UTF-8".toMediaType()
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
         fun normalizePin(input: String): String? {
@@ -321,30 +462,48 @@ class SynologyFileStationClient(private val config: BackupConfig) {
             return normalized.takeIf { it.length == 64 && it.all { char -> char.digitToIntOrNull(16) != null } }
         }
 
-        private fun createPinnedSocketFactory(pin: String?): SSLSocketFactory? {
+        private fun createPinnedTls(pin: String?, allowSelfSigned: Boolean): PinnedTls? {
             if (pin == null) return null
             return try {
                 val expected = ByteArray(pin.length / 2) { index ->
                     pin.substring(index * 2, index * 2 + 2).toInt(16).toByte()
                 }
-                SSLContext.getInstance("TLS").apply {
-                    init(null, arrayOf<TrustManager>(PinnedTrustManager(expected)), null)
-                }.socketFactory
+                val systemTrustManager = if (allowSelfSigned) null else defaultTrustManager()
+                val pinnedTrustManager = PinnedTrustManager(expected, systemTrustManager)
+                val context = SSLContext.getInstance("TLS")
+                context.init(null, arrayOf<TrustManager>(pinnedTrustManager), null)
+                PinnedTls(context.socketFactory, pinnedTrustManager)
             } catch (e: GeneralSecurityException) {
                 throw IllegalArgumentException("NAS-Zertifikat-Pinning konnte nicht initialisiert werden.", e)
             }
         }
+
+        private fun defaultTrustManager(): X509TrustManager {
+            val factory = javax.net.ssl.TrustManagerFactory.getInstance(
+                javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()
+            )
+            factory.init(null as java.security.KeyStore?)
+            return factory.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                ?: throw GeneralSecurityException("Android-System-Zertifikatsprüfung ist nicht verfügbar.")
+        }
     }
 
-    private class PinnedTrustManager(private val expected: ByteArray) : X509TrustManager {
+    private class PinnedTrustManager(
+        private val expected: ByteArray,
+        private val systemTrustManager: X509TrustManager?
+    ) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
             throw CertificateException("Clientzertifikate werden nicht unterstützt.")
         }
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-            if (chain.isNullOrEmpty()) throw CertificateException("Die NAS hat kein Serverzertifikat geliefert.")
+            val certificates = chain?.takeIf { it.isNotEmpty() }
+                ?: throw CertificateException("Die NAS hat kein Serverzertifikat geliefert.")
+            if (systemTrustManager != null) {
+                systemTrustManager.checkServerTrusted(certificates, authType ?: throw CertificateException("TLS-Authentifizierungstyp fehlt."))
+            }
             try {
-                val actual = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
+                val actual = MessageDigest.getInstance("SHA-256").digest(certificates[0].encoded)
                 if (!MessageDigest.isEqual(expected, actual)) {
                     throw CertificateException("Der NAS-Zertifikat-Fingerprint stimmt nicht überein.")
                 }

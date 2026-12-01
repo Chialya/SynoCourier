@@ -4,12 +4,29 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.pm.PackageManager
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.provider.DocumentsContract
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,46 +34,88 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.security.CredentialVault
+import android.app.TimePickerDialog
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,17 +123,54 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.rgb(177, 233, 252)
+        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 241)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         BackupScheduler.ensureScheduled(this)
         setContent {
-            val dark = isSystemInDarkTheme()
-            val scheme = when {
-                Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(this)
-                Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(this)
-                dark -> darkColorScheme()
-                else -> lightColorScheme()
-            }
-            MaterialTheme(colorScheme = scheme) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            val ink = Color(0xFF2B2418)
+            val sand = Color(0xFFECE1CE)
+            val page = Color(0xFFFFF8F1)
+            val scheme = lightColorScheme(
+                primary = ink,
+                onPrimary = Color(0xFFFFE6A3),
+                secondary = ink,
+                onSecondary = Color.White,
+                background = page,
+                onBackground = ink,
+                surface = Color.White,
+                onSurface = ink,
+                surfaceVariant = sand,
+                onSurfaceVariant = ink,
+                outline = ink
+            )
+            val baseTypography = Typography()
+            val appTypography = baseTypography.copy(
+                displayLarge = baseTypography.displayLarge.copy(fontSize = 22.sp),
+                displayMedium = baseTypography.displayMedium.copy(fontSize = 22.sp),
+                displaySmall = baseTypography.displaySmall.copy(fontSize = 22.sp),
+                headlineLarge = baseTypography.headlineLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Normal),
+                headlineMedium = baseTypography.headlineMedium.copy(fontSize = 22.sp),
+                headlineSmall = baseTypography.headlineSmall.copy(fontSize = 22.sp),
+                titleLarge = baseTypography.titleLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                titleMedium = baseTypography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                titleSmall = baseTypography.titleSmall.copy(fontSize = 15.sp),
+                bodyLarge = baseTypography.bodyLarge.copy(fontSize = 15.sp),
+                bodyMedium = baseTypography.bodyMedium.copy(fontSize = 15.sp),
+                bodySmall = baseTypography.bodySmall.copy(fontSize = 12.sp),
+                labelLarge = baseTypography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                labelMedium = baseTypography.labelMedium.copy(fontSize = 15.sp),
+                labelSmall = baseTypography.labelSmall.copy(fontSize = 12.sp)
+            )
+            MaterialTheme(colorScheme = scheme, typography = appTypography) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
                     BackupScreen()
                 }
             }
@@ -85,60 +181,208 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BackupScreen() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val roleManager = remember { context.getSystemService(RoleManager::class.java) }
-    val backupPermissions = remember {
-        arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CALL_LOG)
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val landscapeNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateEndPadding(LayoutDirection.Ltr)
+    val pageHorizontalPadding = if (isLandscape) {
+        PaddingValues(start = landscapeNavigationInset, end = 0.dp)
+    } else {
+        PaddingValues(horizontal = 18.dp)
     }
+    var currentPage by remember { mutableStateOf(1) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    BackHandler(enabled = currentPage != 1) { currentPage = 1 }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val switchColors = SwitchDefaults.colors(
+        uncheckedThumbColor = Color(0xFF2B2418),
+        uncheckedTrackColor = Color(0xFFE2D4B5),
+        uncheckedBorderColor = Color(0xFF2B2418),
+        disabledUncheckedThumbColor = Color(0xFF2B2418),
+        disabledUncheckedTrackColor = Color(0xFFE2D4B5),
+        disabledUncheckedBorderColor = Color(0xFF2B2418),
+        disabledCheckedTrackColor = Color(0xFFE2D4B5),
+        disabledCheckedBorderColor = Color(0xFF2B2418)
+    )
+    val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val runtimePermissions = remember {
-        arrayOf(
-            Manifest.permission.READ_SMS,
-            Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.POST_NOTIFICATIONS
-        )
+        buildList {
+            add(Manifest.permission.READ_CALL_LOG)
+            add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
+        }.toTypedArray()
     }
 
     val initialConfig = remember {
         runCatching { CredentialVault.load(context) }.getOrNull()
     }
+    var savedConfig by remember { mutableStateOf(initialConfig) }
 
-    var nasUrl by remember { mutableStateOf(initialConfig?.nasUrl ?: "") }
+    val initialUri = remember { runCatching { URI(initialConfig?.nasUrl.orEmpty()) }.getOrNull() }
+    var nasHost by remember { mutableStateOf(initialUri?.host ?: "") }
+    var nasPort by remember { mutableStateOf((initialUri?.port?.takeIf { it > 0 } ?: 5001).toString()) }
     var username by remember { mutableStateOf(initialConfig?.username ?: "") }
-    var password by remember { mutableStateOf(initialConfig?.password ?: "") }
-    var targetPath by remember { mutableStateOf(initialConfig?.targetPath ?: "/Software/SynoCourier") }
+    var storedPassword by remember { mutableStateOf(initialConfig?.password.orEmpty()) }
+    var passwordDraft by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var passwordFocused by remember { mutableStateOf(false) }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var showDeletePasswordDialog by remember { mutableStateOf(false) }
+    var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
+    var showResetNasDialog by remember { mutableStateOf(false) }
+    val modulePreferences = remember { context.getSharedPreferences("module_settings", android.content.Context.MODE_PRIVATE) }
+    var callLogModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("call_log_enabled", false)) }
+    var smsModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("sms_enabled", false)) }
+    var signalModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("signal_enabled", false)) }
+    var signalFolderDisplay by remember {
+        mutableStateOf(modulePreferences.getString("signal_folder_display", null) ?: "Nicht ausgewählt")
+    }
+    var showSignalPathError by remember { mutableStateOf(false) }
+    val signalFolderValid = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
+    val signalFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val relativePath = documentId.substringAfter(':', documentId).trim('/')
+                val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
+                signalFolderDisplay = selectedFolderDisplay
+                val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
+                if (selectedFolderValid) {
+                    showSignalPathError = false
+                } else if (signalModuleEnabled) {
+                    signalModuleEnabled = false
+                    modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                }
+                modulePreferences.edit()
+                    .putString("signal_folder_uri", uri.toString())
+                    .putString("signal_folder_display", selectedFolderDisplay)
+                    .apply()
+            }
+        }
+    }
+    var targetPath by remember {
+        mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
+    }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
+    var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
     var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
     var minuteText by remember {
         mutableStateOf((initialConfig?.backupMinute ?: 0).toString().padStart(2, '0'))
     }
     var requireCharging by remember { mutableStateOf(initialConfig?.requireCharging ?: false) }
+    var deviceIsCharging by remember {
+        mutableStateOf(
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                ?.let { it == BatteryManager.BATTERY_STATUS_CHARGING || it == BatteryManager.BATTERY_STATUS_FULL }
+                ?: false
+        )
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_POWER_CONNECTED -> deviceIsCharging = true
+                    Intent.ACTION_POWER_DISCONNECTED -> deviceIsCharging = false
+                    Intent.ACTION_BATTERY_CHANGED -> {
+                        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                        deviceIsCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                            status == BatteryManager.BATTERY_STATUS_FULL
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
     var securityText by remember {
         mutableStateOf(
             runCatching { CredentialVault.securityLevel() }
                 .getOrDefault("Noch kein Android-Keystore-Schlüssel angelegt")
         )
     }
-    var permissionsGranted by remember {
-        mutableStateOf(
-            backupPermissions.all {
-                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-            }
-        )
+    var smsPermissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
+    }
+    var callLogPermissionGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
     }
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 33 ||
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         )
     }
+    val permissionsGranted = smsPermissionGranted && callLogPermissionGranted
     var isDefaultSmsApp by remember {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var nasFeedback by remember { mutableStateOf("") }
+    var connectionTestSuccessful by remember {
+        mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
+    }
+    var connectionTestAt by remember { mutableStateOf(CredentialVault.connectionTestAt(context)) }
+    var nasValidationMessage by remember { mutableStateOf("") }
+    var scheduleBusy by remember { mutableStateOf(false) }
+    var localNetworkGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 37 ||
+                ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
+    val necessaryPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
+        localNetworkGranted && backgroundRequirementsGranted != false
+    val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
+    val lifecycleOwner = context as? LifecycleOwner
+
+    fun refreshPermissionStatus() {
+        smsPermissionGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        callLogPermissionGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALL_LOG
+        ) == PackageManager.PERMISSION_GRANTED
+        notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(
+                context, "android.permission.ACCESS_LOCAL_NETWORK"
+            ) == PackageManager.PERMISSION_GRANTED
+        isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+    }
+
+    LaunchedEffect(Unit) {
+        refreshPermissionStatus()
+    }
+
+    val appVersion = remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName ?: "unbekannt"
+        }.getOrDefault("unbekannt") + " (Build " +
+            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode + ")"
+    }
+
+    LaunchedEffect(saving) {
+        if (saving) {
+            kotlinx.coroutines.delay(1400)
+            saving = false
+        }
+    }
     var status by remember {
         mutableStateOf(
             BackupRuntimeSettings.lastRunMessage(context).ifBlank {
@@ -149,24 +393,31 @@ private fun BackupScreen() {
     var lastRunAt by remember { mutableStateOf(BackupRuntimeSettings.lastRunAt(context)) }
     var lastRunOk by remember { mutableStateOf(BackupRuntimeSettings.lastRunOk(context)) }
 
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+            refreshPermissionStatus()
+            connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
+            connectionTestAt = CredentialVault.connectionTestAt(context)
+            dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+            lastRunAt = BackupRuntimeSettings.lastRunAt(context)
+            lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+        }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        permissionsGranted = backupPermissions.all {
-            grants[it] == true ||
-                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-        notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-            grants[Manifest.permission.POST_NOTIFICATIONS] == true ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-
+    ) { _ ->
+        refreshPermissionStatus()
         status = when {
-            !permissionsGranted -> "Für das Backup fehlen die SMS- oder Anruflistenberechtigungen."
-            !notificationPermissionGranted -> "Datenzugriff freigegeben. Android-Benachrichtigungen sind noch nicht erlaubt."
-            else -> "Berechtigungen wurden erteilt."
+            !callLogPermissionGranted -> "Die Anruflistenberechtigung wurde nicht erteilt."
+            !localNetworkGranted -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
+            !notificationPermissionGranted -> "Benachrichtigungen sind noch nicht erlaubt."
+            else -> "Alle anforderbaren Berechtigungen wurden erteilt."
         }
     }
 
@@ -182,19 +433,119 @@ private fun BackupScreen() {
     }
 
     fun currentConfig(): BackupConfig = BackupConfig(
-        nasUrl = nasUrl.trim(),
+        nasUrl = "https://" + nasHost.trim().removePrefix("https://").removeSuffix("/") + ":" + (nasPort.toIntOrNull() ?: 5001),
         username = username.trim(),
-        password = password,
+        password = passwordDraft.ifEmpty { storedPassword },
         targetPath = targetPath.trim(),
         backupHour = hourText.toIntOrNull() ?: -1,
         backupMinute = minuteText.toIntOrNull() ?: -1,
         requireCharging = requireCharging,
-        certPin = certPin.trim()
+        certPin = certPin.trim(),
+        acceptSelfSignedCertificates = acceptSelfSignedCertificates
     )
 
-    fun saveConfig(): BackupConfig {
+    fun validatedConfig(): BackupConfig {
+        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        val port = nasPort.toIntOrNull()
+        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
+        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
         val config = currentConfig()
+        require(config.password.isNotBlank()) { "Das NAS-Passwort fehlt." }
+        return config.also { it.validate() }
+    }
+
+    fun nasValidationError(): String? = runCatching {
+        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        val port = nasPort.toIntOrNull()
+        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
+        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
+        require((passwordDraft.isNotBlank() || storedPassword.isNotBlank())) { "Das NAS-Passwort fehlt." }
+        currentConfig().copy(backupHour = 3, backupMinute = 0).validate()
+    }.exceptionOrNull()?.message
+
+    fun hasRequiredNasFields(): Boolean = nasValidationError() == null
+
+    fun updateNasValidationMessage() {
+        nasValidationMessage = nasValidationError().orEmpty()
+    }
+
+    fun clearTransientNasFeedback() {
+        if (nasFeedback.contains("gespeichert", ignoreCase = true) ||
+            nasFeedback.contains("gelöscht", ignoreCase = true) ||
+            nasFeedback.contains("zurückgesetzt", ignoreCase = true) ||
+            nasFeedback.contains("entfernt", ignoreCase = true)) nasFeedback = ""
+    }
+
+    fun onNasFieldFocusLost() {
+        clearTransientNasFeedback()
+        updateNasValidationMessage()
+    }
+
+    fun resetNasConfig() {
+        CredentialVault.clearAll(context)
+        BackupScheduler.cancel(context)
+        nasHost = ""
+        nasPort = "5001"
+        username = ""
+        storedPassword = ""
+        passwordDraft = ""
+        passwordInput = ""
+        passwordFocused = false
+        passwordVisible = false
+        targetPath = ""
+                certPin = ""
+        acceptSelfSignedCertificates = false
+        hourText = "3"
+        minuteText = "00"
+        requireCharging = false
+        dailyEnabled = false
+        savedConfig = null
+        securityText = "Noch nicht initialisiert"
+        connectionTestSuccessful = false
+        connectionTestAt = 0L
+        focusManager.clearFocus()
+        nasFeedback = "Alle gespeicherten Einstellungen und Session-Cookies wurden gelöscht."
+        nasValidationMessage = "Die NAS-Domain fehlt."
+        showResetNasDialog = false
+        showDeletePasswordDialog = false
+        showDeleteFingerprintDialog = false
+    }
+
+    val nasInputValid = hasRequiredNasFields()
+    val nasConfigValid = connectionTestSuccessful
+
+    fun nasConnectionPart(config: BackupConfig): BackupConfig =
+        config.copy(backupHour = 3, backupMinute = 0, requireCharging = false)
+
+    fun hasUnsavedNasChanges(): Boolean =
+        savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
+
+    fun saveConfig(): BackupConfig {
+        val config = validatedConfig()
+        CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+        securityText = CredentialVault.save(context, config, invalidateConnectionTest = true)
+        storedPassword = config.password
+        passwordDraft = ""
+        passwordInput = ""
+        passwordVisible = false
+        passwordFocused = false
+        savedConfig = config
+        connectionTestSuccessful = false
+        connectionTestAt = 0L
+        nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
+        return config
+    }
+
+    fun saveScheduleConfig(): BackupConfig {
+        val base = savedConfig ?: validatedConfig()
+        val config = base.copy(
+            backupHour = hourText.toIntOrNull() ?: -1,
+            backupMinute = minuteText.toIntOrNull() ?: -1,
+            requireCharging = requireCharging
+        )
+        config.validate()
         securityText = CredentialVault.save(context, config)
+        savedConfig = config
         return config
     }
 
@@ -203,22 +554,47 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
+        focusManager.clearFocus()
+        if (hasUnsavedNasChanges()) {
+            nasFeedback = "Bitte zuerst die geänderten NAS-Einstellungen speichern."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+            nasFeedback = "Berechtigung für lokale Netzwerkgeräte fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            return
+        }
         val config = try {
-            currentConfig().also { it.validate() }
+            currentConfig().copy(backupHour = 3, backupMinute = 0).also { it.validate() }
         } catch (e: Exception) {
-            status = e.message ?: "Bitte prüfe die NAS-Einstellungen."
+            connectionTestSuccessful = false
+            CredentialVault.setSuccessfulConnectionTest(context, false)
+            connectionTestAt = 0L
+            nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
             return
         }
 
         scope.launch {
             busy = true
-            status = "Verbindung zur NAS wird geprüft ..."
+            nasFeedback = "Verbindungstest läuft ..."
             try {
-                status = withContext(Dispatchers.IO) {
-                    BackupManager.testConnection(config)
+                val result = kotlinx.coroutines.withTimeout(15_000) {
+                    withContext(Dispatchers.IO) {
+                        BackupManager.testConnection(context, config)
+                    }
                 }
+                connectionTestSuccessful = true
+                CredentialVault.recordConnectionTest(context, true)
+                connectionTestAt = CredentialVault.connectionTestAt(context)
+                nasFeedback = result.message
             } catch (e: Exception) {
-                status = e.message ?: "Verbindungstest fehlgeschlagen."
+                connectionTestSuccessful = false
+                CredentialVault.recordConnectionTest(context, false)
+                connectionTestAt = CredentialVault.connectionTestAt(context)
+                nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                    "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
+                } else {
+                    "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
+                }
             } finally {
                 busy = false
             }
@@ -226,14 +602,25 @@ private fun BackupScreen() {
     }
 
     fun runBackupNow() {
-        if (!permissionsGranted) {
-            status = "Bitte zuerst den Zugriff auf SMS und Anrufliste freigeben."
-            requestRuntimePermissions()
+        if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled) {
+            status = "Kein Backup-Modul aktiviert. Es wurde nichts gesichert."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            return
+        }
+        if (callLogModuleEnabled && !callLogPermissionGranted) {
+            status = "Die Anruflistenberechtigung fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            return
+        }
+        if (smsModuleEnabled && !smsPermissionGranted) {
+            status = "Die SMS-Berechtigung muss manuell in den Android-App-Einstellungen freigegeben werden."
             return
         }
 
         val config = try {
-            saveConfig()
+            saveScheduleConfig()
         } catch (e: Exception) {
             status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
             return
@@ -265,137 +652,495 @@ private fun BackupScreen() {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("SynoCourier", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "SMS und Anrufliste sicher auf deiner Synology speichern.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    Column(Modifier.fillMaxSize().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Surface(
+            color = Color(0xFFB1E9FC),
+            modifier = Modifier.fillMaxWidth()
+                .background(Color(0xFFB1E9FC))
+                .statusBarsPadding()
+        ) {
+            Row(Modifier.fillMaxWidth().padding(pageHorizontalPadding).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
+                Box(
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        "SynoCourier",
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
+                        color = Color(0xFF173344),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        listOf("Startseite", "Berechtigungen", "Verbindung", "Backup", "Wiederherstellung", "Über").forEachIndexed { index, label ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = index + 1; menuExpanded = false; focusManager.clearFocus() })
+                        }
+                    }
+                }
+            }
         }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .background(Color(0xFFFFF8F1))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
+                .verticalScroll(rememberScrollState())
+                .padding(pageHorizontalPadding).padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (currentPage == 1) {
+                Text(
+                    "Android Backup-App",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    "Anrufliste und Messages automatisch auf ein Synology NAS sichern.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Übersicht",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val dashboardError = Color(0xFFB3261E)
+                        Text(
+                            "Berechtigungen",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                        val permissionStatusText = when {
+                            !necessaryPermissionsGranted -> "Notwendige Berechtigungen fehlen"
+                            allPermissionsGranted -> "Alle Berechtigungen vorhanden"
+                            else -> "Notwendige Berechtigungen vorhanden"
+                        }
+                        val permissionStatusColor = when {
+                            !necessaryPermissionsGranted -> dashboardError
+                            allPermissionsGranted -> Color(0xFF2E7D32)
+                            else -> Color(0xFFB26A00)
+                        }
+                        Text(
+                            when {
+                                !necessaryPermissionsGranted -> "Berechtigungen fehlen"
+                                allPermissionsGranted -> "Alle Berechtigungen vorhanden"
+                                else -> "Notwendige Berechtigungen vorhanden"
+                            },
+                            color = permissionStatusColor,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
 
+                        Spacer(Modifier.height(8.dp))
+                        Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            buildAnnotatedString {
+                                append("Verbindungstest: ")
+                                withStyle(SpanStyle(color = if (connectionTestSuccessful) Color(0xFF2E7D32) else dashboardError)) {
+                                    append(if (connectionTestSuccessful) "erfolgreich" else "fehlgeschlagen")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            if (connectionTestAt > 0L) formatTimestamp(connectionTestAt) else "Datum/Uhrzeit unbekannt",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+                        Text("Backup", style = MaterialTheme.typography.titleMedium)
+                        listOf(
+                            "Anrufliste" to callLogModuleEnabled,
+                            "SMS" to smsModuleEnabled,
+                            "Signal" to signalModuleEnabled
+                        ).forEach { (label, enabled) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    if (enabled) "✓" else "✕",
+                                    color = if (enabled) Color(0xFF2E7D32) else dashboardError,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(label, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+                        Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (dailyEnabled) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
+                            else "Deaktiviert",
+                            color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if (dailyEnabled && requireCharging) {
+                            Text(
+                                "Wird nur während des Ladens ausgeführt!",
+                                color = dashboardError,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        if (lastRunAt > 0L) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Zuletzt: ", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    if (lastRunOk) "erfolgreich" else "fehlgeschlagen",
+                                    color = if (lastRunOk) Color(0xFF2E7D32) else dashboardError,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            Text(formatTimestamp(lastRunAt), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+
+        if (currentPage == 3) {
+        Text(
+            "Verbindungen",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Synology NAS", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = nasUrl,
-                    onValueChange = { nasUrl = it },
-                    label = { Text("NAS-Adresse (HTTPS)") },
-                    placeholder = { Text("https://nas.example.de:5001") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Text("Synology DS file", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("https://", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    OutlinedTextField(
+                        value = nasHost,
+                        onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
+                        label = { Text("NAS-Adresse") },
+                        placeholder = { Text("nas.example.de") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        modifier = Modifier.weight(1f).onFocusChanged { focusState ->
+                        if (!focusState.isFocused) onNasFieldFocusLost()
+                    }
+                    )
+                    Text(":", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    OutlinedTextField(
+                        value = nasPort,
+                        onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Port") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        modifier = Modifier.width(84.dp).onFocusChanged { focusState ->
+                            if (!focusState.isFocused) {
+                                if (nasPort.isBlank()) nasPort = "5001"
+                                onNasFieldFocusLost()
+                            }
+                        }
+                    )
+                }
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) onNasFieldFocusLost()
+                    }
                 )
                 OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("DSM-Passwort") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    value = if (passwordFocused) passwordInput else if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) "·····" else "",
+                    onValueChange = {
+                        passwordInput = it
+                        passwordDraft = it
+                        passwordVisible = false
+                    },
+                    label = { Text("Passwort") },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    visualTransformation = if (passwordFocused && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                        autoCorrect = false
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = passwordFocused && passwordInput.isNotEmpty()) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen"
+                                )
+                            }
+                            if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) {
+                                IconButton(onClick = { showDeletePasswordDialog = true }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Gespeichertes Passwort löschen")
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        passwordFocused = focusState.isFocused
+                        if (focusState.isFocused) {
+                            passwordInput = ""
+                            passwordVisible = false
+                        } else {
+                            passwordVisible = false
+                            onNasFieldFocusLost()
+                        }
+                    }
                 )
-                OutlinedTextField(
-                    value = targetPath,
-                    onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der Freigabe") },
-                    placeholder = { Text("/Software/SynoCourier") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = certPin,
-                    onValueChange = { certPin = it },
-                    label = { Text("NAS-Zertifikat SHA-256 (optional)") },
-                    placeholder = { Text("64 Hex-Zeichen; leer = Android-Systemprüfung") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = acceptSelfSignedCertificates,
+                            onCheckedChange = {
+                                acceptSelfSignedCertificates = it
+                                clearTransientNasFeedback()
+                                updateNasValidationMessage()
+                            },
+                            colors = switchColors
+                        )
+                    }
+                    OutlinedTextField(
+                        value = certPin,
+                        onValueChange = { certPin = it },
+                        label = {
+                            Text(if (acceptSelfSignedCertificates) {
+                                "Zertifikat-Fingerprint (erforderlich)"
+                            } else {
+                                "Zertifikat-Fingerprint (optional)"
+                            })
+                        },
+                        placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        trailingIcon = {
+                            if (certPin.isNotBlank()) {
+                                IconButton(onClick = { showDeleteFingerprintDialog = true }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Fingerprint löschen")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) onNasFieldFocusLost()
+                    }
+                    )
+                }
                 Text(
-                    "Bei einem selbstsignierten NAS-Zertifikat kann hier dessen SHA-256-Fingerabdruck hinterlegt werden.",
+                    if (acceptSelfSignedCertificates) {
+                        "Selbstsignierte Zertifikate werden nur mit passendem SHA-256-Fingerprint akzeptiert."
+                    } else {
+                        "Reguläre Zertifikate werden durch Android geprüft; der Fingerprint kann zusätzlich verwendet werden."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Zugangsdaten: AES-256-GCM, Android Keystore: $securityText",
-                    style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
+                            focusManager.clearFocus()
                             try {
                                 saveConfig()
-                                status = "Einstellungen verschlüsselt gespeichert."
+                                nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
+                                saving = true
                             } catch (e: Exception) {
-                                status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
+                                nasFeedback = "Fehler: " + (e.message ?: e.javaClass.simpleName)
                             }
                         },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Speichern") }
+                        enabled = !busy && !saving && nasInputValid && hasUnsavedNasChanges(),
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
+                        )
+                    ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },
-                        enabled = !busy,
+                        enabled = !busy && nasInputValid && !hasUnsavedNasChanges(),
                         modifier = Modifier.weight(1f)
-                    ) { Text("Verbindung testen") }
+                    ) {
+                        if (busy) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
+                                Text("Prüfe ...")
+                            }
+                        } else Text("Testen")
+                    }
                 }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Backup-Zeitplan", style = MaterialTheme.typography.titleLarge)
+                Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Tägliche Vollsicherung des laufenden Kalenderjahres. In den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
+                    style = MaterialTheme.typography.bodySmall
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    OutlinedTextField(
-                        value = hourText,
-                        onValueChange = { hourText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Stunde") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = minuteText,
-                        onValueChange = { minuteText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Minute") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                    TextButton(
+                        onClick = { showResetNasDialog = true }
+                    ) {
+                        Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (nasValidationMessage.isNotBlank()) {
+                    Text(
+                        nasValidationMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (nasFeedback.isNotBlank() || connectionTestSuccessful) {
+                    val feedback = nasFeedback.ifBlank { "NAS-Verbindung zuletzt erfolgreich getestet." }
+                    Text(
+                        feedback,
+                        color = when {
+                            feedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
+                            connectionTestSuccessful && feedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                            }
+        }
+
+
+        }
+        if (currentPage == 4) {
+        Text(
+            "Backup",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Einstellungen", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Tägliche Vollsicherung des laufenden Kalenderjahres.\nIn den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = targetPath,
+                    onValueChange = { targetPath = it },
+                    label = { Text("Zielordner innerhalb der NAS-Freigabe") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                        if (!focusState.isFocused) {
+                            if (targetPath.isBlank()) targetPath = "/home"
+                            onNasFieldFocusLost()
+                        }
+                    }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = dailyEnabled,
+                        enabled = nasConfigValid && !busy && !scheduleBusy,
+                        colors = switchColors,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                scheduleBusy = true
+                                try {
+                                    if (enabled) {
+                                        saveScheduleConfig()
+                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                        dailyEnabled = true
+                                    } else {
+                                        withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
+                                        dailyEnabled = false
+                                    }
+                                } catch (e: Exception) {
+                                    dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+                                } finally {
+                                    scheduleBusy = false
+                                }
+                            }
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
+                        style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        enabled = nasConfigValid,
+                        onClick = {
+                            val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
+                            val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                            TimePickerDialog(
+                                context,
+                                { _, selectedHour, selectedMinute ->
+                                    hourText = selectedHour.toString()
+                                    minuteText = selectedMinute.toString().padStart(2, '0')
+                                    if (dailyEnabled) {
+                                        scope.launch {
+                                            scheduleBusy = true
+                                            try {
+                                                saveScheduleConfig()
+                                                withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                            } catch (e: Exception) {
+                                            } finally {
+                                                scheduleBusy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                hour,
+                                minute,
+                                true
+                            ).show()
+                        },
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text("✎ Ändern") }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -404,74 +1149,282 @@ private fun BackupScreen() {
                     Text("Nur während des Ladens")
                     Switch(
                         checked = requireCharging,
-                        onCheckedChange = { requireCharging = it }
+                        enabled = nasConfigValid,
+                        colors = switchColors,
+                        onCheckedChange = {
+                            requireCharging = it
+                            if (dailyEnabled) {
+                                scope.launch {
+                                    scheduleBusy = true
+                                    try {
+                                        saveScheduleConfig()
+                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                    } catch (e: Exception) {
+                                    } finally {
+                                        scheduleBusy = false
+                                    }
+                                }
+                            }
+                        }
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            try {
-                                saveConfig()
-                                BackupScheduler.scheduleDaily(context)
-                                dailyEnabled = true
-                                status = "Tägliches Backup wurde eingeplant. Android kann den genauen Startzeitpunkt verschieben."
-                            } catch (e: Exception) {
-                                status = e.message ?: "Zeitplan konnte nicht aktiviert werden."
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Aktivieren") }
-                    TextButton(
-                        onClick = {
-                            BackupScheduler.cancel(context)
-                            dailyEnabled = false
-                            status = "Täglicher Backup-Zeitplan wurde deaktiviert."
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Deaktivieren") }
-                }
                 Text(
-                    if (dailyEnabled) "Zeitplan: aktiviert" else "Zeitplan: deaktiviert",
+                    when {
+                        !dailyEnabled -> "Zeitplan: deaktiviert"
+                        requireCharging && !deviceIsCharging -> "Zeitplan: aktiviert - es wird nicht geladen"
+                        else -> "Zeitplan: aktiviert"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            }
         }
-
         Card(
             modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Module", style = MaterialTheme.typography.titleLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Anrufliste", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = callLogModuleEnabled, onCheckedChange = {
+                            callLogModuleEnabled = it
+                            modulePreferences.edit().putBoolean("call_log_enabled", it).apply()
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("SMS", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = smsModuleEnabled, onCheckedChange = {
+                            smsModuleEnabled = it
+                            modulePreferences.edit().putBoolean("sms_enabled", it).apply()
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Signal", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = signalModuleEnabled, onCheckedChange = { enabled ->
+                            if (enabled && !signalFolderValid) {
+                                signalModuleEnabled = false
+                                showSignalPathError = true
+                                modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                            } else {
+                                signalModuleEnabled = enabled
+                                if (enabled) showSignalPathError = false
+                                modulePreferences.edit().putBoolean("signal_enabled", enabled).apply()
+                            }
+                        }, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Ordner: $signalFolderDisplay",
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        TextButton(
+                            onClick = { signalFolderPicker.launch(null) },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text("✎ Ändern") }
+                    }
+                    Text(
+                        "Gib den Pfad für den Ordner SignalBackups an.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (showSignalPathError) {
+                        Text(
+                            "Falscher Pfad ausgewählt. Bitte den Ordner SignalBackups auswählen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFB3261E)
+                        )
+                    }
+                }
+            }
+        }
+
+
+        }
+        if (currentPage == 2) {
+        Text(
+            "App-Berechtigungen",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Android-Berechtigungen", style = MaterialTheme.typography.titleLarge)
+                Text("Automatisch", style = MaterialTheme.typography.titleMedium)
+
+                PermissionStatusRow("Anrufliste", callLogPermissionGranted)
+                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
+                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
+                Button(
+                    onClick = { requestRuntimePermissions() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Berechtigungen anfordern") }
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Manuell", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (permissionsGranted) "SMS und Anrufliste: freigegeben"
-                    else "SMS und/oder Anrufliste: noch nicht freigegeben",
-                    style = MaterialTheme.typography.bodyMedium
+                    buildAnnotatedString {
+                        append("Diese Berechtigungen müssen aufgrund der Android-Sicherheitsbeschränkung ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("manuell") }
+                        append(" in den App-Einstellungen freigegeben werden.")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    if (notificationPermissionGranted) "Benachrichtigungen: erlaubt"
-                    else "Benachrichtigungen: noch nicht erlaubt",
+                    "Öffne die App-Info für SynoCourier. Tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Erteile anschließend die Berechtigung für:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("Berechtigungen → SMS", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (smsPermissionGranted) "Erteilt" else "Nicht erteilt",
+                        color = if (smsPermissionGranted) Color(0xFF2E7D32) else Color(0xFFB3261E),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                BackgroundSettingsSection(
+                    onRequirementsChanged = { backgroundRequirementsGranted = it }
+                )
+            }
+        }
+
+
+        }
+        if (currentPage == 4) {
+        Card(
+            modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Status", style = MaterialTheme.typography.titleLarge)
+                if (lastRunAt > 0L) {
+                    Text(
+                        buildAnnotatedString {
+                            append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
+                            withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
+                                append(if (lastRunOk) "erfolgreich" else "fehlgeschlagen")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (lastRunAt > 0L && !lastRunOk && status.isNotBlank()) {
+                    Text(
+                        "Fehlerdetails: $status",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFB3261E)
+                    )
+                }
+                val yearSummaries = Regex("(\\d{4}): (\\d+) SMS, (\\d+) Anrufe").findAll(status).toList()
+                yearSummaries.forEach { match ->
+                    val year = match.groupValues[1]
+                    val smsCount = match.groupValues[2]
+                    val callCount = match.groupValues[3]
+                    Text("$year: $smsCount SMS, $callCount Anrufe, 2 Dateien", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    "Dateien auf dem NAS anhand der Größe bestätigt",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
-                    onClick = { requestRuntimePermissions() },
+                    onClick = { runBackupNow() },
+                    enabled = nasConfigValid && !busy,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Berechtigungen prüfen / anfordern") }
-                Spacer(modifier = Modifier.height(2.dp))
+                ) {
+                    Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
+                }
+            }
+        }
+
+
+        }
+        if (currentPage == 5) {
+        Text(
+            "Wiederherstellung",
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Standard-SMS-App", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Standard-SMS-App:", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (isDefaultSmsApp) "Ausgewählt" else "Nicht ausgewählt",
+                        color = if (isDefaultSmsApp) Color(0xFF2E7D32) else Color(0xFF8A5A00),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
                 Text(
-                    if (isDefaultSmsApp) "Standard-SMS-App: SynoCourier ist ausgewählt"
-                    else "Standard-SMS-App: SynoCourier ist nicht ausgewählt",
-                    style = MaterialTheme.typography.bodyMedium
+                    "Für die spätere SMS-/MMS-Wiederherstellung muss SynoCourier als Standard-SMS-App festgelegt werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = {
@@ -490,41 +1443,137 @@ private fun BackupScreen() {
                 )
             }
         }
+        }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Backup-Status", style = MaterialTheme.typography.titleLarge)
-                if (lastRunAt > 0L) {
-                    Text(
-                        "Letzter Lauf: ${formatTimestamp(lastRunAt)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        if (lastRunOk) "Letztes Backup erfolgreich" else "Letztes Backup nicht erfolgreich",
-                        color = if (lastRunOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                } else {
-                    Text("Bisher wurde noch kein Backup abgeschlossen.", style = MaterialTheme.typography.bodySmall)
-                }
-                Text(status, style = MaterialTheme.typography.bodyMedium)
-                Button(
-                    onClick = { runBackupNow() },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
+        if (currentPage == 6) {
+            Text(
+                "Über",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+            )
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
+                    Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
+                    Text("© Chialya 2026", style = MaterialTheme.typography.bodyMedium)
+                    Text("Zweck", style = MaterialTheme.typography.titleMedium)
+                    Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
+                    Text("Entwicklung", style = MaterialTheme.typography.titleMedium)
+                    Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt.")
+                    Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
+                    Text("Die Zugangsdaten werden verschlüsselt auf dem Android-Gerät gespeichert. Die Sicherungsdaten werden an das konfigurierte NAS per HTTPS übertragen.")
+                    Text("Hinweis", style = MaterialTheme.typography.titleMedium)
+                    Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
                 }
             }
         }
+    }
+    }
+
+    if (showResetNasDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetNasDialog = false },
+            title = { Text("NAS-Verbindung zurücksetzen?") },
+            text = { Text("Alle gespeicherten NAS-Zugangsdaten, Zertifikat-Einstellungen, Session-Cookies und Backup-Zeitplaneinstellungen werden gelöscht.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        resetNasConfig()
+                    } catch (e: Exception) {
+                        showResetNasDialog = false
+                        nasFeedback = "Fehler: " + (e.message ?: "NAS-Einstellungen konnten nicht zurückgesetzt werden.")
+                    }
+                }) { Text("Zurücksetzen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetNasDialog = false }) { Text("Abbrechen") }
+            }
+        )
+    }
+
+    if (showDeleteFingerprintDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteFingerprintDialog = false },
+            title = { Text("Fingerprint löschen?") },
+            text = { Text("Der eingetragene Zertifikat-Fingerprint wird aus dem Feld entfernt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    certPin = ""
+                    showDeleteFingerprintDialog = false
+                    updateNasValidationMessage()
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteFingerprintDialog = false }) { Text("Abbrechen") }
+            }
+        )
+    }
+
+    if (showDeletePasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeletePasswordDialog = false },
+            title = { Text("Passwort löschen?") },
+            text = { Text("Das gespeicherte NAS-Passwort wird dauerhaft aus den App-Einstellungen entfernt.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val configWithoutPassword = currentConfig().copy(password = "")
+                        securityText = CredentialVault.saveAfterPasswordDeletion(context, configWithoutPassword)
+                        connectionTestSuccessful = false
+                        storedPassword = ""
+                        passwordDraft = ""
+                        passwordInput = ""
+                        passwordVisible = false
+                        savedConfig = configWithoutPassword
+                        focusManager.clearFocus()
+                        showDeletePasswordDialog = false
+                        nasFeedback = "Gespeichertes Passwort gelöscht. Bitte NAS-Verbindung erneut einrichten und testen."
+                        updateNasValidationMessage()
+                    } catch (e: Exception) {
+                        showDeletePasswordDialog = false
+                        nasFeedback = "Fehler: " + (e.message ?: "Passwort konnte nicht gelöscht werden.")
+                    }
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeletePasswordDialog = false }) { Text("Abbrechen") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = if (ok) Color(0xFF2E7D32) else Color(0xFF8A5A00))
+            }
+            Text("›", style = MaterialTheme.typography.headlineMedium)
+        }
+    }
+}
+
+@Composable
+private fun PermissionStatusRow(
+    label: String,
+    granted: Boolean,
+    missingColor: Color = Color(0xFFB3261E)
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (granted) "Erteilt" else "Nicht erteilt",
+            color = if (granted) Color(0xFF2E7D32) else missingColor,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
+

@@ -24,11 +24,25 @@ object BackupScheduler {
 
     fun scheduleDaily(context: Context) {
         val app = context.applicationContext
-        BackupRuntimeSettings.setAutoEnabled(app, true)
+        val config = CredentialVault.load(app)
+            ?: throw IllegalStateException("NAS-Zugangsdaten sind nicht gespeichert. Bitte zuerst Speichern drücken.")
+        config.validate()
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
+        BackupRuntimeSettings.setAutoEnabled(app, true)
         scheduleNext(app, fromWorker = false)
+        val scheduled = dailyNames.any { name ->
+            runCatching {
+                manager.getWorkInfosForUniqueWork(name).get().any {
+                    it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING
+                }
+            }.getOrDefault(false)
+        }
+        if (!scheduled) {
+            BackupRuntimeSettings.setAutoEnabled(app, false)
+            throw IllegalStateException("WorkManager hat keinen täglichen Backup-Auftrag angelegt.")
+        }
     }
 
     fun cancel(context: Context) {
@@ -82,8 +96,9 @@ object BackupScheduler {
     fun scheduleNext(context: Context, fromWorker: Boolean) {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return
-        val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return
-        if (runCatching { config.validate() }.isFailure) return
+        val config = CredentialVault.load(app)
+            ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
+        config.validate()
 
         val currentToggle = BackupRuntimeSettings.scheduleToggle(app)
         val nextIndex = if (fromWorker) 1 - currentToggle else currentToggle

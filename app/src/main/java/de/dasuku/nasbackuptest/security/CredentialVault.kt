@@ -9,25 +9,126 @@ import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import de.dasuku.synocourier.model.BackupConfig
 import org.json.JSONObject
-import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 object CredentialVault {
     private const val PREFS_NAME = "nasbackup_secure_store"
     private const val PREF_CONFIG_LEGACY = "encrypted_config"
     private const val PREF_CONFIG_V2 = "encrypted_config_v2"
+    private const val PREF_CONNECTION_TEST_SUCCESSFUL = "connection_test_successful"
+    private const val PREF_CONNECTION_TEST_AT = "connection_test_at"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
     private val AAD = "de.dasuku.synocourier:encrypted-config:v2".toByteArray(Charsets.UTF_8)
 
-    fun save(context: Context, config: BackupConfig): String {
+    fun save(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
         config.validate()
+        return storeEncryptedConfig(context, config, invalidateConnectionTest)
+    }
+
+    fun saveAfterPasswordDeletion(context: Context, config: BackupConfig): String {
+        clearSessionCookie(context, config.nasUrl, config.username)
+        return saveWithoutValidation(context, config.copy(password = ""), invalidateConnectionTest = true)
+    }
+
+    fun saveWithoutValidation(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
+        return storeEncryptedConfig(context, config, invalidateConnectionTest)
+    }
+
+    fun hasSuccessfulConnectionTest(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
+
+    fun setSuccessfulConnectionTest(context: Context, successful: Boolean) {
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
+        if (!successful) editor.remove(PREF_CONNECTION_TEST_AT)
+        check(editor.commit()) { "Verbindungsstatus konnte nicht gespeichert werden." }
+    }
+
+    fun recordConnectionTest(context: Context, successful: Boolean) {
+        check(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
+                .putLong(PREF_CONNECTION_TEST_AT, System.currentTimeMillis())
+                .commit()
+        ) { "Verbindungstestergebnis konnte nicht gespeichert werden." }
+    }
+
+    fun connectionTestAt(context: Context): Long =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(PREF_CONNECTION_TEST_AT, 0L)
+
+    fun saveSessionCookie(context: Context, nasUrl: String, username: String, cookie: String) {
+        require(cookie.startsWith("id=") && cookie.length > 3) { "DSM-Session-Cookie ist ungültig." }
+        val scope = sessionCookieScope(nasUrl, username)
+        val aad = "de.dasuku.synocourier:session-cookie:v1:$scope".toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(aad)
+        val encrypted = cipher.doFinal(cookie.toByteArray(Charsets.UTF_8))
+        val stored = cipher.iv + encrypted
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("session_cookie_$scope", Base64.encodeToString(stored, Base64.NO_WRAP))
+            .commit()) { "DSM-Session-Cookie konnte nicht gespeichert werden." }
+    }
+
+    fun loadSessionCookie(context: Context, nasUrl: String, username: String): String? {
+        val scope = sessionCookieScope(nasUrl, username)
+        val encoded = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("session_cookie_$scope", null) ?: return null
+        return runCatching {
+            val stored = Base64.decode(encoded, Base64.NO_WRAP)
+            require(stored.size > 28)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, stored.copyOfRange(0, 12)))
+            cipher.updateAAD("de.dasuku.synocourier:session-cookie:v1:$scope".toByteArray(Charsets.UTF_8))
+            cipher.doFinal(stored.copyOfRange(12, stored.size)).toString(Charsets.UTF_8)
+                .takeIf { it.startsWith("id=") && it.length > 3 }
+        }.getOrNull()
+    }
+
+    fun clearSessionCookie(context: Context, nasUrl: String, username: String) {
+        val scope = sessionCookieScope(nasUrl, username)
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .remove("session_cookie_$scope").commit()) { "DSM-Session-Cookie konnte nicht gelöscht werden." }
+    }
+
+    fun clearAll(context: Context) {
+        val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        check(preferences.edit().clear().commit()) { "Gespeicherte Zugangsdaten und Sessions konnten nicht gelöscht werden." }
+
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+    }
+
+    private fun sessionCookieScope(nasUrl: String, username: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest("$nasUrl|$username".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun storeEncryptedConfig(
+        context: Context,
+        config: BackupConfig,
+        invalidateConnectionTest: Boolean = false
+    ): String {
         val key = getOrCreateKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -40,11 +141,15 @@ object CredentialVault {
         System.arraycopy(iv, 0, stored, 0, iv.size)
         System.arraycopy(encrypted, 0, stored, iv.size, encrypted.size)
 
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(PREF_CONFIG_V2, Base64.encodeToString(stored, Base64.NO_WRAP))
             .remove(PREF_CONFIG_LEGACY)
-            .apply()
+        if (invalidateConnectionTest) {
+            editor.putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
+            editor.remove(PREF_CONNECTION_TEST_AT)
+        }
+        check(editor.commit()) { "NAS-Konfiguration konnte nicht gespeichert werden." }
 
         return securityLevel()
     }
@@ -81,19 +186,28 @@ object CredentialVault {
 
     fun securityLevel(): String {
         val key = getOrCreateKey()
-        val keyInfo = KeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
-            .getKeySpec(key, KeyInfo::class.java)
-
-        return if (Build.VERSION.SDK_INT >= 31) {
-            when (keyInfo.securityLevel) {
-                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (hardwaregestützt)"
-                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (hardwaregestützt)"
-                else -> "Software-Keystore (kein Hardware-Schutz verfügbar)"
+        return runCatching {
+            val keyInfo = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+                .getKeySpec(key, KeyInfo::class.java)
+            if (Build.VERSION.SDK_INT >= 31) {
+                // Reflection avoids compile-time dependence on KeyInfo API additions.
+                when (keyInfo.javaClass.getMethod("getSecurityLevel").invoke(keyInfo) as Int) {
+                    2 -> "StrongBox (hardwaregestützt)"
+                    1 -> "TEE (hardwaregestützt)"
+                    else -> "Software-Keystore"
+                }
+            } else {
+                val hardwareBacked = keyInfo.javaClass
+                    .getMethod("isInsideSecureHardware")
+                    .invoke(keyInfo) as Boolean
+                if (hardwareBacked) {
+                    "Hardwaregestützter Android-Keystore"
+                } else {
+                    "Software-Keystore"
+                }
             }
-        } else if (keyInfo.isInsideSecureHardware) {
-            "Hardwaregestützter Android-Keystore"
-        } else {
-            "Software-Keystore"
+        }.getOrElse {
+            "Android Keystore aktiv (Hardwarestatus nicht ermittelbar: ${it.javaClass.simpleName})"
         }
     }
 

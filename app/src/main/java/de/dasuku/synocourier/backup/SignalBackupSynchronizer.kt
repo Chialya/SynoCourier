@@ -1,0 +1,300 @@
+package de.dasuku.synocourier.backup
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import androidx.documentfile.provider.DocumentFile
+import android.util.Log
+import de.dasuku.synocourier.network.NasException
+import de.dasuku.synocourier.network.SynologyFileStationClient
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
+
+/** Sicherer Spiegelabgleich für den ausgewählten SignalBackups-Ordner. */
+object SignalBackupSynchronizer {
+    private const val ROOT = "SignalBackups"
+    private const val TAG = "SignalBackup"
+
+    private inline fun <T> diagnosticStep(label: String, action: () -> T): T {
+        try {
+            return action()
+        } catch (e: Exception) {
+            val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            Log.e(TAG, "$label: $detail", e)
+            throw NasException(
+                "Signal-Synchronisierung – $label fehlgeschlagen: $detail",
+                (e as? NasException)?.retryable ?: false,
+                e
+            )
+        }
+    }
+    private const val PREFIX = "signal-backup-"
+    private val formatters = listOf(
+        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss", Locale.ROOT),
+        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm", Locale.ROOT)
+    )
+    private data class LocalFile(val uri: Uri, val size: Long)
+    private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
+    private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
+
+    fun sync(context: Context, client: SynologyFileStationClient, base: String): String {
+        val app = context.applicationContext
+        val uri = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+            .getString("signal_folder_uri", null)?.let(Uri::parse)
+            ?: throw IOException("Signal-Ordner ist nicht ausgewählt.")
+        if (app.contentResolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) {
+            throw IOException("Zugriffsrecht auf den Signal-Ordner fehlt.")
+        }
+        val root = DocumentFile.fromTreeUri(app, uri) ?: throw IOException("Signal-Ordner kann nicht geöffnet werden.")
+        if (root.name != ROOT) throw IOException("Der ausgewählte Ordner heißt nicht SignalBackups.")
+
+        // Ein vollständiger Scan je Seite reicht für den normalen Abgleich.
+        val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' einlesen") {
+            scanLocal(app, uri)
+        }
+
+        val remoteRoot = "$base/$ROOT"
+        val baseEntries = diagnosticStep("NAS-Zielpfad '$base' auflisten") {
+            client.listDirectory(base)
+        }
+        val rootEntry = baseEntries.firstOrNull { it.name == ROOT }
+        if (rootEntry != null && !rootEntry.isDirectory) {
+            throw NasException("Signal-Ziel '$remoteRoot' existiert auf dem NAS als Datei statt als Ordner.", false)
+        }
+        if (rootEntry == null) {
+            diagnosticStep("NAS-Ordner '$remoteRoot' anlegen") {
+                client.createFolder(base, ROOT)
+            }
+        }
+
+        val remote = diagnosticStep("NAS-Ordner '$remoteRoot' rekursiv einlesen") {
+            scanRemote(client, remoteRoot)
+        }
+        val newest = newest(local.backups + remote.backups)
+
+        // Nur bereits vorhandene Dateien vergleichen; fehlende Dateien werden anschließend hochgeladen.
+        local.files.forEach { (path, file) ->
+            val remoteSize = remote.files[path]
+            if (remoteSize != null && remoteSize != file.size) {
+                throw IOException("NAS-Datei '$path' hat eine andere Größe und wird nicht überschrieben.")
+            }
+            if (path in remote.dirs) {
+                throw NasException("Signal-Datei '$path' existiert auf dem NAS bereits als Ordner.", false)
+            }
+        }
+
+        val staleFiles = if (newest == null) emptyList() else
+            remote.files.keys.filter { it !in local.files && !protected(it, newest) }
+        val staleDirs = if (newest == null) emptyList() else
+            remote.dirs.filter { it !in local.dirs && !protected(it, newest) }
+
+        val knownDirs = remote.dirs.toMutableSet()
+        val knownFiles = remote.files.keys.toMutableSet()
+        local.dirs.sortedBy { it.count { ch -> ch == '/' } }.forEach { rel ->
+            if (rel in knownFiles) {
+                throw NasException("Signal-Ordner '$rel' existiert auf dem NAS bereits als Datei.", false)
+            }
+            if (rel !in knownDirs) {
+                val parentRel = rel.substringBeforeLast('/', "")
+                if (parentRel.isNotBlank() && parentRel !in knownDirs) {
+                    throw NasException("NAS-Elternordner für Signal-Verzeichnis '$rel' fehlt.", false)
+                }
+                val parent = if (parentRel.isBlank()) remoteRoot else "$remoteRoot/$parentRel"
+                val name = rel.substringAfterLast('/')
+                diagnosticStep("NAS-Ordner '$remoteRoot/$rel' anlegen") {
+                    client.createFolder(parent, name)
+                }
+                knownDirs.add(rel)
+            }
+        }
+
+        var uploaded = 0
+        for ((rel, item) in local.files) {
+            if (rel in remote.dirs) {
+                throw NasException("Signal-Datei '$rel' existiert auf dem NAS bereits als Ordner.", false)
+            }
+            val oldSize = remote.files[rel]
+            if (oldSize != null) {
+                if (oldSize != item.size) throw IOException("NAS-Datei '$rel' hat eine andere Größe und wird nicht überschrieben.")
+                continue
+            }
+            val temp = File(app.cacheDir, "signal-" + System.nanoTime() + ".tmp")
+            try {
+                val copied = diagnosticStep("Lokale Signal-Datei '$rel' lesen") {
+                    app.contentResolver.openInputStream(item.uri)?.use { input ->
+                        FileOutputStream(temp).use { output -> input.copyTo(output) }
+                    } ?: throw IOException("Datei-Stream wurde nicht geöffnet.")
+                }
+                if (copied != item.size || temp.length() != item.size) {
+                    throw IOException("Signal-Datei '$rel' wurde unvollständig gelesen (erwartet ${item.size} Byte, gelesen $copied Byte).")
+                }
+                val parent = rel.substringBeforeLast('/', "")
+                val remoteDir = if (parent.isBlank()) remoteRoot else "$remoteRoot/$parent"
+                diagnosticStep("Signal-Datei '$rel' in '$remoteDir' hochladen") {
+                    client.upload(temp, remoteDir, overwrite = false, remoteFileName = rel.substringAfterLast('/'))
+                }
+                val sizeOk = diagnosticStep("Größe der NAS-Datei '$rel' prüfen") {
+                    client.verifySize(remoteDir, rel.substringAfterLast('/'), item.size)
+                }
+                if (!sizeOk) throw IOException("Größenprüfung für Signal-Datei '$rel' fehlgeschlagen (erwartet ${item.size} Byte).")
+                uploaded++
+            } finally { temp.delete() }
+        }
+
+        // Ohne Bereinigungsbedarf sind die Anfangsscans und Einzelprüfungen ausreichend.
+        if (staleFiles.isEmpty() && staleDirs.isEmpty()) {
+            return if (newest == null) {
+                "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
+            } else {
+                "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+            }
+        }
+
+        // Löschen nur nach erneut vollständig bestätigtem lokalen und entfernten Bestand.
+        if (newest == null) {
+            throw IOException("Geschützter Nachrichtenordner konnte nicht sicher bestimmt werden. Keine Löschungen durchgeführt.")
+        }
+        val localBeforeDelete = diagnosticStep("Lokalen Signal-Ordner vor dem Löschen erneut einlesen") {
+            scanLocal(app, uri)
+        }
+        if (!same(local, localBeforeDelete)) {
+            throw IOException("Signal-Ordner hat sich vor dem Löschen verändert. Keine Löschungen durchgeführt.")
+        }
+        val remoteBeforeDelete = diagnosticStep("NAS-Bestand vor dem Löschen erneut vollständig einlesen") {
+            scanRemote(client, remoteRoot)
+        }
+        diagnosticStep("Lokale und entfernte Signal-Dateien vor dem Löschen vergleichen") {
+            verifyFiles(local, remoteBeforeDelete)
+        }
+
+        remoteBeforeDelete.files.keys.filter { it !in local.files && !protected(it, newest) }.forEach {
+            diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
+                client.deletePath("$remoteRoot/$it", false)
+            }
+        }
+        remoteBeforeDelete.dirs.filter { it !in local.dirs && !protected(it, newest) }
+            .sortedByDescending { it.count { ch -> ch == '/' } }
+            .forEach {
+                diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
+                    client.deletePath("$remoteRoot/$it", true)
+                }
+            }
+
+        val finalRemote = diagnosticStep("Abschließenden NAS-Bestand einlesen") {
+            scanRemote(client, remoteRoot)
+        }
+        diagnosticStep("Abschließende Größen- und Bestandsprüfung") {
+            verifyFiles(local, finalRemote)
+        }
+        if (finalRemote.files.keys.any { it !in local.files && !protected(it, newest) } ||
+            finalRemote.dirs.any { it !in local.dirs && !protected(it, newest) }) {
+            throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
+        }
+        return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+    }
+
+    private fun scanLocal(context: Context, tree: Uri): LocalTree {
+        val dirs = linkedSetOf<String>()
+        val files = linkedMapOf<String, LocalFile>()
+        val backups = linkedSetOf<String>()
+        val visited = hashSetOf<String>()
+        fun walk(parentId: String, prefix: String) {
+            if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Verzeichnis.")
+            val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+            val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+                ?: throw IOException("Signal-Ordnerinhalt konnte nicht gelesen werden.")
+            cursor.use { c ->
+                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
+                while (c.moveToNext()) {
+                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID.")
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
+                        ?: throw IOException("Ungültiger Dateiname im Signal-Ordner.")
+                    val rel = if (prefix.isBlank()) name else "$prefix/$name"
+                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
+                        if (!dirs.add(rel)) throw IOException("Doppelter Ordner: $rel")
+                        if (prefix.isBlank() && name.startsWith(PREFIX)) {
+                            if (parse(name) == null) throw IOException("Ungültiges Zeitformat im Nachrichtenordner '$name'.")
+                            backups.add(name)
+                        }
+                        walk(id, rel)
+                    } else {
+                        val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
+                        if (size < 0) throw IOException("Dateigröße von '$rel' konnte nicht gelesen werden.")
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        if (files.put(rel, LocalFile(docUri, size)) != null) throw IOException("Doppelte Datei: $rel")
+                    }
+                }
+            }
+        }
+        walk(DocumentsContract.getTreeDocumentId(tree), "")
+        return LocalTree(dirs, files, backups)
+    }
+
+    private fun scanRemote(client: SynologyFileStationClient, root: String): RemoteTree {
+        val dirs = linkedSetOf<String>()
+        val files = linkedMapOf<String, Long>()
+        val backups = linkedSetOf<String>()
+        val visited = hashSetOf<String>()
+        fun walk(path: String, top: Boolean) {
+            if (!visited.add(path)) throw IOException("Zyklische NAS-Ordnerstruktur.")
+            val entries = try {
+                client.listDirectory(path)
+            } catch (e: Exception) {
+                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                throw NasException("NAS-Ordner '$path' konnte nicht aufgelistet werden: $detail", (e as? NasException)?.retryable ?: false, e)
+            }
+            entries.forEach { item ->
+                if (!item.path.startsWith("$root/")) throw IOException("NAS-Pfad liegt außerhalb des Signal-Zielordners.")
+                val rel = item.path.removePrefix("$root/")
+                if (rel.isBlank() || rel.split('/').any { it.isBlank() || it == "." || it == ".." }) throw IOException("Ungültiger NAS-Pfad.")
+                if (item.isDirectory) {
+                    dirs.add(rel)
+                    if (top && item.name.startsWith(PREFIX)) {
+                        if (parse(item.name) == null) throw IOException("Ungültiger NAS-Nachrichtenordner '" + item.name + "'.")
+                        backups.add(item.name)
+                    }
+                    walk(item.path, false)
+                } else files[rel] = item.size
+            }
+        }
+        walk(root, true)
+        return RemoteTree(dirs, files, backups)
+    }
+
+    private fun verifyFiles(local: LocalTree, remote: RemoteTree) {
+        local.files.forEach { (path, file) ->
+            val size = remote.files[path] ?: throw IOException("Signal-Datei '$path' fehlt auf der NAS.")
+            if (size != file.size) throw IOException("Größenabweichung bei Signal-Datei '$path'.")
+        }
+    }
+
+    private fun same(a: LocalTree, b: LocalTree) =
+        a.dirs == b.dirs && a.files.mapValues { it.value.size } == b.files.mapValues { it.value.size } && a.backups == b.backups
+
+    private fun parse(name: String): LocalDateTime? {
+        val value = name.removePrefix(PREFIX)
+        return formatters.firstNotNullOfOrNull { formatter ->
+            try {
+                LocalDateTime.parse(value, formatter)
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
+    }
+
+    private fun newest(names: Set<String>): String? =
+        names.mapNotNull { name -> parse(name)?.let { name to it } }.maxByOrNull { it.second }?.first
+
+    private fun protected(path: String, newest: String) =
+        path == newest || path.startsWith("$newest/") || newest.startsWith("$path/")
+}

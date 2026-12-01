@@ -35,7 +35,10 @@ object SignalBackupSynchronizer {
         }
     }
     private const val PREFIX = "signal-backup-"
-    private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm", Locale.ROOT)
+    private val formatters = listOf(
+        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss", Locale.ROOT),
+        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm", Locale.ROOT)
+    )
     private data class LocalFile(val uri: Uri, val size: Long)
     private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
@@ -262,9 +265,16 @@ object SignalBackupSynchronizer {
     private fun same(a: LocalTree, b: LocalTree) =
         a.dirs == b.dirs && a.files.mapValues { it.value.size } == b.files.mapValues { it.value.size } && a.backups == b.backups
 
-    private fun parse(name: String): LocalDateTime? = try {
-        LocalDateTime.parse(name.removePrefix(PREFIX), formatter)
-    } catch (_: DateTimeParseException) { null }
+    private fun parse(name: String): LocalDateTime? {
+        val value = name.removePrefix(PREFIX)
+        return formatters.firstNotNullOfOrNull { formatter ->
+            try {
+                LocalDateTime.parse(value, formatter)
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
+    }
 
     private fun newest(names: Set<String>): String? =
         names.mapNotNull { name -> parse(name)?.let { name to it } }.maxByOrNull { it.second }?.first

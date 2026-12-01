@@ -11,7 +11,6 @@ import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -72,49 +71,71 @@ object BackupManager {
             val exports = ArrayList<ExportFile>()
             val summaries = ArrayList<String>()
 
-            for (year in years) {
-                val smsCount = if (smsEnabled) {
-                    val smsFile = File(exportDirectory, "sms_${year}_$stamp.json")
-                    val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
-                    exports += ExportFile(smsFile, "$basePath/SMS")
-                    count
-                } else 0
-
-                val callsCount = if (callLogEnabled) {
-                    val callsFile = File(exportDirectory, "calls_${year}_$stamp.json")
-                    val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
-                    exports += ExportFile(callsFile, "$basePath/Calls")
-                    count
-                } else 0
-
-                if (smsEnabled || callLogEnabled) {
-                    summaries += "$year: $smsCount SMS, $callsCount Anrufe"
-                }
-            }
-
-            val exportElapsed = elapsedMs(backupStarted)
-            val snapshotPreferences = appContext.getSharedPreferences("snapshot_fingerprints", Context.MODE_PRIVATE)
             client = SynologyFileStationClient(appContext, config)
             val loginStarted = System.nanoTime()
             client.login()
             val loginElapsed = elapsedMs(loginStarted)
 
-            var allSizesVerified = true
+            // Die Tagesdateien sind unveränderlich und werden nur einmal täglich erzeugt.
+            // Deshalb genügt ein Abgleich ihrer Namen auf der NAS; lokale Inhalts-Hashes entfallen.
+            val remoteBaseEntries = client.listDirectory(basePath)
             var uploadsSkipped = 0
+            val exportStarted = System.nanoTime()
+            for (year in years) {
+                val smsName = "sms_${year}_${stamp}.json"
+                val callsName = "calls_${year}_${stamp}.json"
+
+                val smsCount = if (smsEnabled) {
+                    val remoteFolder = remoteBaseEntries.firstOrNull { it.name == "SMS" }
+                    if (remoteFolder != null && !remoteFolder.isDirectory) {
+                        throw IOException("NAS-Ziel '$basePath/SMS' existiert als Datei.")
+                    }
+                    val alreadyPresent = remoteFolder != null &&
+                        client.listDirectory("$basePath/SMS").any { !it.isDirectory && it.name == smsName }
+                    if (alreadyPresent) {
+                        uploadsSkipped++
+                        summaries += "$year: SMS-Tagesdatei bereits vorhanden"
+                        0
+                    } else {
+                        val smsFile = File(exportDirectory, smsName)
+                        val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                        exports += ExportFile(smsFile, "$basePath/SMS")
+                        count
+                    }
+                } else 0
+
+                val callsCount = if (callLogEnabled) {
+                    val remoteFolder = remoteBaseEntries.firstOrNull { it.name == "Calls" }
+                    if (remoteFolder != null && !remoteFolder.isDirectory) {
+                        throw IOException("NAS-Ziel '$basePath/Calls' existiert als Datei.")
+                    }
+                    val alreadyPresent = remoteFolder != null &&
+                        client.listDirectory("$basePath/Calls").any { !it.isDirectory && it.name == callsName }
+                    if (alreadyPresent) {
+                        uploadsSkipped++
+                        summaries += "$year: Anruf-Tagesdatei bereits vorhanden"
+                        0
+                    } else {
+                        val callsFile = File(exportDirectory, callsName)
+                        val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                        exports += ExportFile(callsFile, "$basePath/Calls")
+                        count
+                    }
+                } else 0
+
+                if ((smsEnabled || callLogEnabled) && smsCount + callsCount > 0) {
+                    summaries += "$year: $smsCount SMS, $callsCount Anrufe"
+                }
+            }
+            val exportElapsed = elapsedMs(exportStarted)
+
+            var allSizesVerified = true
             var uploadsPerformed = 0
             val transferStarted = System.nanoTime()
             for (export in exports) {
-                val fingerprint = stableFingerprint(export.file)
-                val fingerprintKey = "${export.remoteDirectory}/${export.file.name}"
-                if (snapshotPreferences.getString(fingerprintKey, null) == fingerprint) {
-                    uploadsSkipped++
-                    continue
-                }
-                client.upload(export.file, export.remoteDirectory)
+                client.upload(export.file, export.remoteDirectory, overwrite = false)
                 uploadsPerformed++
-                if (client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
-                    snapshotPreferences.edit().putString(fingerprintKey, fingerprint).apply()
-                } else {
+                if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
                     allSizesVerified = false
                 }
             }
@@ -171,13 +192,6 @@ object BackupManager {
 
     private fun elapsedMs(startNanos: Long): Long =
         (System.nanoTime() - startNanos) / 1_000_000L
-
-    private fun stableFingerprint(file: File): String {
-        val normalized = file.readText(Charsets.UTF_8)
-            .replace(Regex("(\"createdAt\"\\s*:\\s*)\\d+"), "$1" + "0")
-        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
-    }
 
     private fun checkPermission(context: Context, permission: String, label: String) {
         if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {

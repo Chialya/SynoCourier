@@ -67,6 +67,19 @@ object SignalBackupSynchronizer {
         if (rootEntry != null && !rootEntry.isDirectory) {
             throw NasException("Signal-Ziel '$remoteRoot' existiert auf dem NAS als Datei statt als Ordner.", false)
         }
+        val localNewest = diagnosticStep("Neueste lokale Signal-Sicherung ermitteln") {
+            latestLocalBackup(app, uri)
+        }
+        if (rootEntry != null && localNewest != null) {
+            val remoteNewest = diagnosticStep("Neueste Signal-Sicherung auf der NAS ermitteln") {
+                latestRemoteBackup(client, remoteRoot)
+            }
+            val state = app.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
+            val stateKey = "last_synced_backup:$base"
+            if (state.getString(stateKey, null) == localNewest && remoteNewest == localNewest) {
+                return "Signal: keine neue Sicherung vorhanden; Synchronisierung übersprungen."
+            }
+        }
         if (rootEntry == null) {
             diagnosticStep("NAS-Ordner '$remoteRoot' anlegen") {
                 client.createFolder(base, ROOT)
@@ -149,6 +162,7 @@ object SignalBackupSynchronizer {
 
         // Ohne Bereinigungsbedarf sind die Anfangsscans und Einzelprüfungen ausreichend.
         if (staleFiles.isEmpty() && staleDirs.isEmpty()) {
+            if (newest != null) rememberSyncedBackup(app, base, newest)
             return if (newest == null) {
                 "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
             } else {
@@ -196,7 +210,48 @@ object SignalBackupSynchronizer {
             finalRemote.dirs.any { it !in local.dirs && !protected(it, newest) }) {
             throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
         }
+        rememberSyncedBackup(app, base, newest)
         return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+    }
+
+    private fun latestLocalBackup(context: Context, tree: Uri): String? {
+        val parentId = DocumentsContract.getTreeDocumentId(tree)
+        val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val columns = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+            ?: throw IOException("Signal-Ordner konnte nicht aufgelistet werden.")
+        val names = mutableListOf<Pair<String, LocalDateTime>>()
+        cursor.use { c ->
+            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            while (c.moveToNext()) {
+                val name = c.getString(nameCol).orEmpty()
+                if (c.getString(mimeCol) == Document.MIME_TYPE_DIR && name.startsWith(PREFIX)) {
+                    val parsed = parse(name)
+                        ?: throw IOException("Ungültiges Zeitformat im Nachrichtenordner '$name'.")
+                    names += name to parsed
+                }
+            }
+        }
+        return names.maxByOrNull { it.second }?.first
+    }
+
+    private fun latestRemoteBackup(client: SynologyFileStationClient, root: String): String? {
+        return client.listDirectory(root).asSequence()
+            .filter { it.isDirectory && it.name.startsWith(PREFIX) }
+            .map { entry ->
+                val parsed = parse(entry.name)
+                    ?: throw IOException("Ungültiges NAS-Nachrichtenordnerformat '${entry.name}'.")
+                entry.name to parsed
+            }
+            .maxByOrNull { it.second }?.first
+    }
+
+    private fun rememberSyncedBackup(context: Context, base: String, newest: String) {
+        context.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
+            .edit()
+            .putString("last_synced_backup:$base", newest)
+            .apply()
     }
 
     private fun scanLocal(context: Context, tree: Uri): LocalTree {

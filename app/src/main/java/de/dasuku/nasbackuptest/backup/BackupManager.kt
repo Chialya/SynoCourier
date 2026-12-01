@@ -3,6 +3,7 @@ package de.dasuku.synocourier.backup
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.NasException
@@ -10,6 +11,7 @@ import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -35,6 +37,7 @@ object BackupManager {
         }
 
         val appContext = context.applicationContext
+        val backupStarted = System.nanoTime()
         val exportDirectory = File(appContext.cacheDir, "synocourier-export")
         var client: SynologyFileStationClient? = null
 
@@ -89,18 +92,38 @@ object BackupManager {
                 }
             }
 
+            val exportElapsed = elapsedMs(backupStarted)
+            val snapshotPreferences = appContext.getSharedPreferences("snapshot_fingerprints", Context.MODE_PRIVATE)
             client = SynologyFileStationClient(appContext, config)
+            val loginStarted = System.nanoTime()
             client.login()
+            val loginElapsed = elapsedMs(loginStarted)
 
             var allSizesVerified = true
+            var uploadsSkipped = 0
+            var uploadsPerformed = 0
+            val transferStarted = System.nanoTime()
             for (export in exports) {
+                val fingerprint = stableFingerprint(export.file)
+                val fingerprintKey = "${export.remoteDirectory}/${export.file.name}"
+                if (snapshotPreferences.getString(fingerprintKey, null) == fingerprint) {
+                    uploadsSkipped++
+                    continue
+                }
                 client.upload(export.file, export.remoteDirectory)
-                if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
+                uploadsPerformed++
+                if (client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
+                    snapshotPreferences.edit().putString(fingerprintKey, fingerprint).apply()
+                } else {
                     allSizesVerified = false
                 }
             }
+            val transferElapsed = elapsedMs(transferStarted)
 
+            val signalStarted = System.nanoTime()
             val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, client, basePath) else ""
+            val signalElapsed = elapsedMs(signalStarted)
+            Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + client.listMetrics())
             val verification = if (allSizesVerified) {
                 "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
             } else {
@@ -144,6 +167,16 @@ object BackupManager {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
         return absolute
+    }
+
+    private fun elapsedMs(startNanos: Long): Long =
+        (System.nanoTime() - startNanos) / 1_000_000L
+
+    private fun stableFingerprint(file: File): String {
+        val normalized = file.readText(Charsets.UTF_8)
+            .replace(Regex("(\"createdAt\"\\s*:\\s*)\\d+"), "$1" + "0")
+        val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun checkPermission(context: Context, permission: String, label: String) {

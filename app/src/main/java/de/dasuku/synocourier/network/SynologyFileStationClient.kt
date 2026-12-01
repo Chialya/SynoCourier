@@ -125,7 +125,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             textPart(boundary, "create_parents", "true") +
             textPart(boundary, "overwrite", overwrite.toString()) +
             "--$boundary\r\n" +
-            "Content-Disposition: form-data; name=\\"file\\"; filename=\\"$remoteFileName\\"\r\n" +
+            "Content-Disposition: form-data; name=\"file\"; filename=\"$remoteFileName\"\r\n" +
             "Content-Type: application/json; charset=utf-8\r\n\r\n"
         ).toByteArray(StandardCharsets.UTF_8)
         val tail = "\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8)

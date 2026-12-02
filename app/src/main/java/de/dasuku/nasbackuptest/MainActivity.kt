@@ -660,13 +660,13 @@ private fun BackupScreen() {
                 .statusBarsPadding()
         ) {
             Row(Modifier.fillMaxWidth().padding(pageHorizontalPadding).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (currentPage != 5) Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
+                Image(painter = painterResource(id = R.drawable.ic_synocourier_logo), contentDescription = "SynoCourier", modifier = Modifier.size(48.dp))
                 Box(
                     modifier = Modifier.weight(1f).height(48.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        if (currentPage == 5) "Wiederherstellung" else "SynoCourier",
+                        "SynoCourier",
                         style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
                         color = Color(0xFF173344),
                         maxLines = 1,
@@ -1382,6 +1382,10 @@ private fun BackupScreen() {
 
         }
         if (currentPage == 5) {
+            Text(
+                "Wiederherstellung",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+            )
             RestoreWizard(lastBackupAt = lastRunAt)
         }
 
@@ -1549,9 +1553,22 @@ private fun RestoreWizard(lastBackupAt: Long) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(7.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "Wiederherstellung",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+            )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(7.dp)
                 .background(Color(0xFFD8E5D8), MaterialTheme.shapes.small)
         ) {
             Box(
@@ -1768,11 +1785,14 @@ private fun RestoreWizard(lastBackupAt: Long) {
         if (step < 5) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Schritt " + (step + 1) + " von 6", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { if (step > 0) step -= 1 }) { Text("Zurück") }
+                if (step > 0) {
+                    TextButton(onClick = { step -= 1 }) { Text("Zurück") }
+                }
             }
         }
-        if (step == 5) {
-            Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (step == 5) {
+                Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

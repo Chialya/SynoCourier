@@ -1549,13 +1549,13 @@ private fun RestoreWizard(lastBackupAt: Long) {
     var countdownValue by remember { mutableStateOf(5) }
     var swipeProgress by remember { mutableStateOf(0f) }
     val anySelected = restoreSms || restoreCalls || restoreSignal
-    val progress = when (step) {
-        0 -> 0.12f
-        1 -> 0.28f
-        2 -> 0.43f
-        3 -> 0.60f
-        4 -> 0.78f
-        else -> 1f
+    val stepTitle = when (step) {
+        0 -> "Backup auswählen"
+        1 -> "Module auswählen"
+        2 -> "SMS vorbereiten"
+        3 -> "Wiederherstellung prüfen"
+        4 -> "Wiederherstellung starten"
+        else -> "Wiederherstellung erfolgreich"
     }
 
     LaunchedEffect(step) {
@@ -1579,253 +1579,249 @@ private fun RestoreWizard(lastBackupAt: Long) {
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Wiederherstellung",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-            )
-            Box(
-                modifier = Modifier.fillMaxWidth().height(7.dp)
-                .background(Color(0xFFD8E5D8), MaterialTheme.shapes.small)
-        ) {
-            Box(
-                modifier = Modifier.fillMaxWidth(progress).height(7.dp)
-                    .background(Color(0xFF35A853), MaterialTheme.shapes.small)
-            )
-        }
+            Text(stepTitle, style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                repeat(6) { index ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (index <= step) Color(0xFF35A853) else Color(0xFFD8E5D8))
+                    )
+                }
+            }
 
-        when (step) {
-            0 -> {
-                Text("Backup auswählen", style = MaterialTheme.typography.titleLarge)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Letztes Backup", style = MaterialTheme.typography.titleMedium)
-                            Text("✓ Erfolgreich", color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelMedium)
-                        }
-                        Text(
-                            if (lastBackupAt > 0L) formatTimestamp(lastBackupAt) else "Kein Backup-Zeitpunkt verfügbar",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text("NAS-Backup", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
-            }
-            1 -> {
-                Text("Module auswählen", style = MaterialTheme.typography.titleLarge)
-                Text("Wähle die Daten aus, die wiederhergestellt werden sollen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked = restoreSms, onCheckedChange = { restoreSms = it })
-                        }
-                        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked = restoreCalls, onCheckedChange = { restoreCalls = it })
-                        }
-                        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked = restoreSignal, onCheckedChange = { restoreSignal = it })
-                        }
-                    }
-                }
-                Button(
-                    onClick = { step = if (restoreSms) 2 else 3 },
-                    enabled = anySelected,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Weiter") }
-            }
-            2 -> {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("SMS vorbereiten", style = MaterialTheme.typography.titleLarge)
-                    Text("Systemeinstellung erforderlich", color = Color(0xFF8A5A00), style = MaterialTheme.typography.labelSmall)
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.Sms, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
-                            Text("Standard-SMS-App", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "In dieser Testversion wird die Systemrolle nicht geändert.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Button(onClick = { step = 3 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
-            }
-            3 -> {
-                Text("Wiederherstellung prüfen", style = MaterialTheme.typography.titleLarge)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Ausgewählte Module", style = MaterialTheme.typography.titleMedium)
-                        if (restoreSms) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("SMS vorbereiten", style = MaterialTheme.typography.bodySmall)
-                                Text("Systemeinstellung erforderlich", color = Color(0xFF8A5A00), style = MaterialTheme.typography.labelSmall)
+            when (step) {
+                0 -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Letztes Backup", style = MaterialTheme.typography.titleMedium)
+                                RestoreStatusChip("Erfolgreich", Color(0xFFE1F1E4), Color(0xFF236B35))
                             }
+                            Text(
+                                if (lastBackupAt > 0L) formatTimestamp(lastBackupAt) else "Kein Backup-Zeitpunkt verfügbar",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text("NAS-Backup", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (restoreCalls) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Anrufliste", style = MaterialTheme.typography.bodySmall)
-                                Text("Ausgewählt", color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
+                }
+                1 -> {
+                    Text("Wähle die Daten aus, die wiederhergestellt werden sollen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                                Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Switch(checked = restoreSms, onCheckedChange = { restoreSms = it })
                             }
-                        }
-                        if (restoreSignal) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Signal", style = MaterialTheme.typography.bodySmall)
-                                Text("Ausgewählt", color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelSmall)
+                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                                Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Switch(checked = restoreCalls, onCheckedChange = { restoreCalls = it })
+                            }
+                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                                Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Switch(checked = restoreSignal, onCheckedChange = { restoreSignal = it })
                             }
                         }
                     }
+                    Button(
+                        onClick = { step = if (restoreSms) 2 else 3 },
+                        enabled = anySelected,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Weiter") }
                 }
-                if (restoreSignal) {
-                    Text("Wiederherstellungsmodus", style = MaterialTheme.typography.titleMedium)
-                    RestoreModeCard(
-                        selected = signalMode == "merge",
-                        title = "Zusammenführung",
-                        description = "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten.",
-                        recommended = true,
-                        symbol = Icons.Filled.FolderOpen,
-                        onClick = { signalMode = "merge" }
-                    )
-                    RestoreModeCard(
-                        selected = signalMode == "replace",
-                        title = "Vollständiger Ersatz",
-                        description = "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen.",
-                        recommended = false,
-                        symbol = Icons.Filled.Folder,
-                        onClick = { signalMode = "replace" }
-                    )
-                }
-                Button(onClick = { countdownDone = false; countdownValue = 5; swipeProgress = 0f; step = 4 }, enabled = anySelected, modifier = Modifier.fillMaxWidth()) {
-                    Text("Zur Bestätigung")
-                }
-            }
-            4 -> {
-                Text("Wiederherstellung starten", style = MaterialTheme.typography.titleLarge)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                2 -> {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("SMS vorbereiten", style = MaterialTheme.typography.titleMedium)
+                        RestoreStatusChip("Systemeinstellung erforderlich", Color(0xFFFFE9BD), Color(0xFF805400))
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Color(0xFF8A5A00), modifier = Modifier.size(20.dp))
-                                Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
+                                Icon(Icons.Filled.Sms, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
+                                Text("Standard-SMS-App", style = MaterialTheme.typography.titleMedium)
                             }
-                            Text(if (countdownDone) "Abgeschlossen" else "$countdownValue Sekunden", color = if (countdownDone) Color(0xFF2E7D32) else Color(0xFF8A5A00), style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "In dieser Testversion wird die Systemrolle nicht geändert.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text(
-                            if (countdownDone) "Du kannst jetzt mit der Wischbewegung fortfahren." else "Bitte warte, bis der Countdown abgelaufen ist.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Button(onClick = { step = 3 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
+                }
+                3 -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Ausgewählte Module", style = MaterialTheme.typography.titleMedium)
+                            if (restoreSms) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("SMS vorbereiten", style = MaterialTheme.typography.bodySmall)
+                                    RestoreStatusChip("Erforderlich", Color(0xFFFFE9BD), Color(0xFF805400))
+                                }
+                            }
+                            if (restoreCalls) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Anrufliste", style = MaterialTheme.typography.bodySmall)
+                                    RestoreStatusChip("Ausgewählt", Color(0xFFE1F1E4), Color(0xFF236B35))
+                                }
+                            }
+                            if (restoreSignal) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Signal", style = MaterialTheme.typography.bodySmall)
+                                    RestoreStatusChip("Ausgewählt", Color(0xFFE1F1E4), Color(0xFF236B35))
+                                }
+                            }
+                        }
+                    }
+                    if (restoreSignal) {
+                        Text("Wiederherstellungsmodus", style = MaterialTheme.typography.titleMedium)
+                        RestoreModeCard(
+                            selected = signalMode == "merge",
+                            title = "Zusammenführung",
+                            description = "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten.",
+                            recommended = true,
+                            symbol = Icons.Filled.FolderOpen,
+                            onClick = { signalMode = "merge" }
+                        )
+                        RestoreModeCard(
+                            selected = signalMode == "replace",
+                            title = "Vollständiger Ersatz",
+                            description = "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen.",
+                            recommended = false,
+                            symbol = Icons.Filled.Folder,
+                            onClick = { signalMode = "replace" }
                         )
                     }
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Ziehe den Pfeil vollständig nach rechts, um fortzufahren.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        RestoreSwipeControl(
-                            enabled = countdownDone,
-                            progress = swipeProgress,
-                            onProgressChange = { swipeProgress = it },
-                            onComplete = { step = 5 }
-                        )
+                    Button(onClick = { countdownDone = false; countdownValue = 5; swipeProgress = 0f; step = 4 }, enabled = anySelected, modifier = Modifier.fillMaxWidth()) {
+                        Text("Zur Bestätigung")
                     }
                 }
-            }
-            5 -> {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = "Erfolgreich", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
-                    Text("  Wiederherstellung erfolgreich", style = MaterialTheme.typography.titleLarge)
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (restoreSms) RestoreResultRow("SMS", "Abgeschlossen")
-                        if (restoreCalls) RestoreResultRow("Anrufliste", "Abgeschlossen")
-                        if (restoreSignal) RestoreResultRow("Signal-Dateien", "Kopiert")
-                    }
-                }
-                if (restoreSms) {
-                    Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
-                    Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Button(
-                    onClick = {
-                        step = 0
-                        restoreSms = false
-                        restoreCalls = false
-                        restoreSignal = false
-                        signalMode = "merge"
-                        countdownDone = false
-                        countdownValue = 5
-                        swipeProgress = 0f
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (restoreSms) "Abschließen" else "Zurück zum Anfang") }
-            }
-        }
-        if (step < 5) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text((step + 1).toString(), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))
-                    Text("von 6", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(6) { index ->
-                        Box(
-                            Modifier
-                                .width(if (index == step) 22.dp else 7.dp)
-                                .height(7.dp)
-                                .background(
-                                    if (index <= step) Color(0xFF35A853) else Color(0xFFD8E5D8),
-                                    MaterialTheme.shapes.small
+                4 -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Color(0xFF8A5A00), modifier = Modifier.size(20.dp))
+                                    Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
+                                }
+                                RestoreStatusChip(
+                                    if (countdownDone) "Abgeschlossen" else "$countdownValue Sekunden",
+                                    if (countdownDone) Color(0xFFE1F1E4) else Color(0xFFFFE9BD),
+                                    if (countdownDone) Color(0xFF236B35) else Color(0xFF805400)
                                 )
-                        )
+                            }
+                            Text(
+                                if (countdownDone) "Du kannst jetzt mit der Wischbewegung fortfahren." else "Bitte warte, bis der Countdown abgelaufen ist.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Ziehe den Pfeil vollständig nach rechts, um fortzufahren.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            RestoreSwipeControl(
+                                enabled = countdownDone,
+                                progress = swipeProgress,
+                                onProgressChange = { swipeProgress = it },
+                                onComplete = { step = 5 }
+                            )
+                        }
                     }
                 }
-                if (step > 0) {
-                    TextButton(onClick = { step -= 1 }) { Text("Zurück") }
+                5 -> {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Erfolgreich", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
+                        Text("Wiederherstellung erfolgreich", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (restoreSms) RestoreResultRow("SMS", "Abgeschlossen")
+                            if (restoreCalls) RestoreResultRow("Anrufliste", "Abgeschlossen")
+                            if (restoreSignal) RestoreResultRow("Signal-Dateien", "Kopiert")
+                        }
+                    }
+                    if (restoreSms) {
+                        Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
+                        Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(
+                        onClick = {
+                            step = 0
+                            restoreSms = false
+                            restoreCalls = false
+                            restoreSignal = false
+                            signalMode = "merge"
+                            countdownDone = false
+                            countdownValue = 5
+                            swipeProgress = 0f
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (restoreSms) "Abschließen" else "Zurück zum Anfang") }
                 }
             }
-        }
+
+            Text(
+                "Zurück",
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .alpha(if (step >= 2) 1f else 0.38f)
+                    .then(if (step >= 2) Modifier.clickable { step -= 1 } else Modifier),
+                color = if (step >= 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge
+            )
             if (step == 5) {
                 Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1833,6 +1829,25 @@ private fun RestoreWizard(lastBackupAt: Long) {
     }
 }
 
+@Composable
+private fun RestoreStatusChip(
+    text: String,
+    backgroundColor: Color,
+    contentColor: Color
+) {
+    Surface(
+        color = backgroundColor,
+        contentColor = contentColor,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
 
 @Composable
 private fun RestoreSwipeControl(

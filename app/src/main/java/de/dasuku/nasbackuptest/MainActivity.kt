@@ -257,7 +257,8 @@ private fun BackupScreen() {
                     modulePreferences.edit().putBoolean("signal_enabled", false).apply()
                 }
                 modulePreferences.edit()
-                    .putString("signal_folder_uri", uri.toString())                    .putString("signal_folder_display", selectedFolderDisplay)
+                    .putString("signal_folder_uri", uri.toString())
+                    .putString("signal_folder_display", selectedFolderDisplay)
                     .apply()
             }
         }
@@ -516,7 +517,8 @@ private fun BackupScreen() {
     fun nasConnectionPart(config: BackupConfig): BackupConfig =
         config.copy(backupHour = 3, backupMinute = 0, requireCharging = false)
 
-    fun hasUnsavedNasChanges(): Boolean =        savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
+    fun hasUnsavedNasChanges(): Boolean =
+        savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
 
     fun saveConfig(): BackupConfig {
         val config = validatedConfig()
@@ -775,7 +777,8 @@ private fun BackupScreen() {
                             }
                         }
 
-                        Spacer(Modifier.height(8.dp))                        Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (dailyEnabled) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
                             else "Deaktiviert",
@@ -1034,7 +1037,8 @@ private fun BackupScreen() {
 
         }
         if (currentPage == 4) {
-        Text(            "Backup",
+        Text(
+            "Backup",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
         )
         Card(
@@ -1293,7 +1297,8 @@ private fun BackupScreen() {
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Manuell", style = MaterialTheme.typography.titleMedium)
                 Text(

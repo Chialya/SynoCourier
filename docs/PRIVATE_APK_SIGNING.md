@@ -44,7 +44,7 @@ Der Keystore wird für GitHub als Base64-Text benötigt. Auf dem NAS:
 
 Die komplette Ausgabe kopieren. Nicht in eine Datei im Repository schreiben und nicht in einen Chat einfügen.
 
-## 3. Vier Repository Secrets eintragen
+## 3. Drei Repository Secrets eintragen
 
 GitHub öffnen: Settings → Secrets and variables → Actions → New repository secret
 
@@ -52,10 +52,11 @@ Folgende Secrets exakt anlegen:
 
 | Name | Wert |
 |---|---|
-| ANDROID_KEYSTORE_BASE64 | vollständige Base64-Ausgabe |
+| DSK_SIGNING | vollständige Base64-Ausgabe des JKS-Keystores |
 | ANDROID_KEYSTORE_PASSWORD | JKS-Keystore-Passwort |
-| ANDROID_KEY_ALIAS | synocourier |
-| ANDROID_KEY_PASSWORD | Passwort des Schlüssels |
+| ANDROID_KEY_PASSWORD | Passwort des privaten Schlüssels |
+
+Der Alias `synocourier` ist im Workflow fest eingetragen und benötigt kein eigenes Secret.
 
 ## 4. Schlüssel sichern
 
@@ -72,16 +73,6 @@ Bei einer neuen App-Version wird dieser Wert bewusst angepasst, beispielsweise v
 Die Paketkennung lautet `de.dasuku.synocourier`. Die alte App mit `de.dasuku.nasbackuptest` bleibt parallel installiert.
 
 
-## 6. Aktuelle GitHub-Actions-Konfiguration
+## 6. Abgleich mit dem aktuellen Workflow
 
-Die tatsächlichen Secret-Namen im Workflow `.github/workflows/android-build.yml` sind:
-
-| Name | Verwendung |
-|---|---|
-| `DSK_SIGNING` | Base64-kodierter JKS-Keystore |
-| `ANDROID_KEYSTORE_PASSWORD` | Passwort des Keystores |
-| `ANDROID_KEY_PASSWORD` | Passwort des privaten Schlüssels |
-
-Der Alias `synocourier` ist derzeit fest im Workflow eingetragen und wird nicht als GitHub Secret benötigt.
-
-Diese Angaben ersetzen die älteren Secret-Namen aus Abschnitt 3. Der Workflow muss mit genau diesen drei Repository Secrets konfiguriert sein.
+Die drei in Abschnitt 3 genannten Secrets entsprechen dem aktuellen Workflow `.github/workflows/android-build.yml`. Der Alias `synocourier` ist dort fest eingetragen.

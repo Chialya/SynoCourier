@@ -69,6 +69,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1609,17 +1617,17 @@ private fun RestoreWizard(lastBackupAt: Long) {
                 ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▣", color = Color(0xFF2B2418), style = MaterialTheme.typography.titleLarge)
+                            Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
                             Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(checked = restoreSms, onCheckedChange = { restoreSms = it })
                         }
                         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("☎", color = Color(0xFF2B2418), style = MaterialTheme.typography.titleLarge)
+                            Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
                             Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(checked = restoreCalls, onCheckedChange = { restoreCalls = it })
                         }
                         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("▤", color = Color(0xFF2B2418), style = MaterialTheme.typography.titleLarge)
+                            Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
                             Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(checked = restoreSignal, onCheckedChange = { restoreSignal = it })
                         }
@@ -1642,7 +1650,10 @@ private fun RestoreWizard(lastBackupAt: Long) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("▣  Standard-SMS-App", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.Sms, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
+                            Text("Standard-SMS-App", style = MaterialTheme.typography.titleMedium)
+                        }
                         Text(
                             "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen.",
                             style = MaterialTheme.typography.bodySmall,
@@ -1693,7 +1704,7 @@ private fun RestoreWizard(lastBackupAt: Long) {
                         title = "Zusammenführung",
                         description = "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten.",
                         recommended = true,
-                        symbol = "▣",
+                        symbol = Icons.Filled.FolderOpen,
                         onClick = { signalMode = "merge" }
                     )
                     RestoreModeCard(
@@ -1701,7 +1712,7 @@ private fun RestoreWizard(lastBackupAt: Long) {
                         title = "Vollständiger Ersatz",
                         description = "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen.",
                         recommended = false,
-                        symbol = "▤",
+                        symbol = Icons.Filled.Folder,
                         onClick = { signalMode = "replace" }
                     )
                 }
@@ -1718,7 +1729,10 @@ private fun RestoreWizard(lastBackupAt: Long) {
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Color(0xFF8A5A00), modifier = Modifier.size(20.dp))
+                                Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
+                            }
                             Text(if (countdownDone) "Abgeschlossen" else "$countdownValue Sekunden", color = if (countdownDone) Color(0xFF2E7D32) else Color(0xFF8A5A00), style = MaterialTheme.typography.labelMedium)
                         }
                         Text(
@@ -1734,7 +1748,10 @@ private fun RestoreWizard(lastBackupAt: Long) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("➜  Zum Starten wischen", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
+                            Text("Zum Starten wischen", style = MaterialTheme.typography.titleMedium)
+                        }
                         Text("Vollständig von links nach rechts ziehen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         androidx.compose.material3.Slider(value = swipeProgress, onValueChange = { swipeProgress = it }, valueRange = 0f..1f, enabled = countdownDone)
                         Text((swipeProgress * 100).toInt().toString() + " %", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1748,7 +1765,7 @@ private fun RestoreWizard(lastBackupAt: Long) {
             }
             5 -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("✓", color = Color(0xFF2E7D32), style = MaterialTheme.typography.headlineMedium)
+                    Icon(Icons.Filled.CheckCircle, contentDescription = "Erfolgreich", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
                     Text("  Wiederherstellung erfolgreich", style = MaterialTheme.typography.titleLarge)
                 }
                 Card(
@@ -1803,7 +1820,7 @@ private fun RestoreModeCard(
     title: String,
     description: String,
     recommended: Boolean,
-    symbol: String,
+    symbol: ImageVector,
     onClick: () -> Unit
 ) {
     Card(
@@ -1817,12 +1834,12 @@ private fun RestoreModeCard(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(symbol, style = MaterialTheme.typography.titleLarge)
+                Icon(symbol, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
                 Text("  $title", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (recommended) {
                     Text("Empfohlen", color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelSmall)
                 }
-                if (selected) Text("  ✓", color = Color(0xFF2E7D32), style = MaterialTheme.typography.titleMedium)
+                if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(18.dp))
             }
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -1833,6 +1850,9 @@ private fun RestoreModeCard(
 private fun RestoreResultRow(label: String, result: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodySmall)
-        Text("✓ $result", color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelSmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(16.dp))
+            Text(result, color = Color(0xFF2E7D32), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

@@ -26,7 +26,7 @@ object BackupManager {
         val message: String
     )
 
-    private data class ExportFile(val file: File, val remoteDirectory: String)
+    private data class ExportFile(val file: File, val remoteDirectory: String, val overwrite: Boolean)
 
     private val lock = ReentrantLock()
 
@@ -76,55 +76,52 @@ object BackupManager {
             client.login()
             val loginElapsed = elapsedMs(loginStarted)
 
-            // Die Tagesdateien sind unveränderlich und werden nur einmal täglich erzeugt.
-            // Deshalb genügt ein Abgleich ihrer Namen auf der NAS; lokale Inhalts-Hashes entfallen.
             val remoteBaseEntries = client.listDirectory(basePath)
             var uploadsSkipped = 0
             val exportStarted = System.nanoTime()
+
+            fun moduleFiles(folderName: String): List<SynologyFileStationClient.RemoteEntry> {
+                val folder = remoteBaseEntries.firstOrNull { it.name == folderName } ?: return emptyList()
+                if (!folder.isDirectory) throw IOException("NAS-Ziel '$basePath/$folderName' existiert als Datei.")
+                return client.listDirectory("$basePath/$folderName")
+            }
+
+            val remoteSmsFiles = if (smsEnabled) moduleFiles("SMS") else emptyList()
+            val remoteCallFiles = if (callLogEnabled) moduleFiles("Calls") else emptyList()
+
             for (year in years) {
-                val smsName = "sms_${year}_${stamp}.json"
-                val callsName = "calls_${year}_${stamp}.json"
-
-                val smsCount = if (smsEnabled) {
-                    val remoteFolder = remoteBaseEntries.firstOrNull { it.name == "SMS" }
-                    if (remoteFolder != null && !remoteFolder.isDirectory) {
-                        throw IOException("NAS-Ziel '$basePath/SMS' existiert als Datei.")
-                    }
-                    val alreadyPresent = remoteFolder != null &&
-                        client.listDirectory("$basePath/SMS").any { !it.isDirectory && it.name == smsName }
-                    if (alreadyPresent) {
+                if (smsEnabled) {
+                    val smsName = "sms_" + year + "_" + stamp + ".json"
+                    val smsFile = File(exportDirectory, smsName)
+                    val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                    val localHash = md5(smsFile)
+                    val matching = remoteSmsFiles.firstOrNull { it.name == smsName }
+                    if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/SMS/$smsName' existiert als Ordner.")
+                    val remoteHash = matching?.let { client.md5(it.path) }
+                    if (remoteHash == localHash) {
                         uploadsSkipped++
-                        summaries += "$year: SMS-Tagesdatei bereits vorhanden"
-                        0
+                        summaries += "$year: SMS unverändert"
                     } else {
-                        val smsFile = File(exportDirectory, smsName)
-                        val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
-                        exports += ExportFile(smsFile, "$basePath/SMS")
-                        count
+                        exports += ExportFile(smsFile, "$basePath/SMS", overwrite = matching != null)
+                        summaries += "$year: $count SMS" + if (matching == null) " (neu)" else " (aktualisiert)"
                     }
-                } else 0
+                }
 
-                val callsCount = if (callLogEnabled) {
-                    val remoteFolder = remoteBaseEntries.firstOrNull { it.name == "Calls" }
-                    if (remoteFolder != null && !remoteFolder.isDirectory) {
-                        throw IOException("NAS-Ziel '$basePath/Calls' existiert als Datei.")
-                    }
-                    val alreadyPresent = remoteFolder != null &&
-                        client.listDirectory("$basePath/Calls").any { !it.isDirectory && it.name == callsName }
-                    if (alreadyPresent) {
+                if (callLogEnabled) {
+                    val callsName = "calls_" + year + "_" + stamp + ".json"
+                    val callsFile = File(exportDirectory, callsName)
+                    val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                    val localHash = md5(callsFile)
+                    val matching = remoteCallFiles.firstOrNull { it.name == callsName }
+                    if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/Calls/$callsName' existiert als Ordner.")
+                    val remoteHash = matching?.let { client.md5(it.path) }
+                    if (remoteHash == localHash) {
                         uploadsSkipped++
-                        summaries += "$year: Anruf-Tagesdatei bereits vorhanden"
-                        0
+                        summaries += "$year: Anrufliste unverändert"
                     } else {
-                        val callsFile = File(exportDirectory, callsName)
-                        val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
-                        exports += ExportFile(callsFile, "$basePath/Calls")
-                        count
+                        exports += ExportFile(callsFile, "$basePath/Calls", overwrite = matching != null)
+                        summaries += "$year: $count Anrufe" + if (matching == null) " (neu)" else " (aktualisiert)"
                     }
-                } else 0
-
-                if ((smsEnabled || callLogEnabled) && smsCount + callsCount > 0) {
-                    summaries += "$year: $smsCount SMS, $callsCount Anrufe"
                 }
             }
             val exportElapsed = elapsedMs(exportStarted)
@@ -133,13 +130,16 @@ object BackupManager {
             var uploadsPerformed = 0
             val transferStarted = System.nanoTime()
             for (export in exports) {
-                client.upload(export.file, export.remoteDirectory, overwrite = false)
+                client.upload(export.file, export.remoteDirectory, overwrite = export.overwrite)
                 uploadsPerformed++
                 if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
                     allSizesVerified = false
                 }
             }
             val transferElapsed = elapsedMs(transferStarted)
+
+            if (smsEnabled) cleanupDatedFiles(client, "$basePath/SMS", "sms_", today)
+            if (callLogEnabled) cleanupDatedFiles(client, "$basePath/Calls", "calls_", today)
 
             val signalStarted = System.nanoTime()
             val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, client, basePath) else ""
@@ -188,6 +188,35 @@ object BackupManager {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
         return absolute
+    }
+
+    private fun md5(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("MD5")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun cleanupDatedFiles(
+        client: SynologyFileStationClient,
+        folder: String,
+        prefix: String,
+        today: LocalDate
+    ) {
+        val cutoff = today.minusDays(1)
+        for (entry in client.listDirectory(folder)) {
+            if (entry.isDirectory || !entry.name.startsWith(prefix) || !entry.name.endsWith(".json")) continue
+            val dateText = entry.name.removeSuffix(".json").substringAfterLast('_')
+            val fileDate = runCatching { LocalDate.parse(dateText, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
+                ?: continue
+            if (fileDate.isBefore(cutoff)) client.deletePath(entry.path, recursive = false)
+        }
     }
 
     private fun elapsedMs(startNanos: Long): Long =

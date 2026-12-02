@@ -72,6 +72,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var createVersion = 2
     private var deleteApiPath = "entry.cgi"
     private var deleteVersion = 2
+    private var md5Path = "entry.cgi"
+    private var md5Version = 0
     private var sessionCookie: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
     @Volatile private var directoryListCalls: Long = 0
@@ -235,6 +237,44 @@ class SynologyFileStationClient(private val context: Context, private val config
         throw NasException("Zeitüberschreitung beim Löschen von " + path, true)
     }
 
+    fun md5(filePath: String): String {
+        requireSession()
+        if (md5Version < 1) throw NasException("DSM stellt die FileStation-MD5-API nicht bereit.", false)
+
+        val started = post(md5Path, form(
+            "api" to "SYNO.FileStation.MD5",
+            "version" to md5Version.toString(),
+            "method" to "start",
+            "file_path" to filePath
+        ))
+        ensureSuccess(started, "MD5-Berechnung auf der NAS starten")
+        val taskId = started.optJSONObject("data")?.let {
+            it.optString("taskid").ifBlank { it.optString("task_id") }
+        }.orEmpty()
+        if (taskId.isBlank()) throw NasException("Die NAS lieferte keine MD5-Auftrags-ID.", false)
+
+        repeat(120) {
+            val status = post(md5Path, form(
+                "api" to "SYNO.FileStation.MD5",
+                "version" to md5Version.toString(),
+                "method" to "status",
+                "taskid" to taskId
+            ))
+            ensureSuccess(status, "MD5-Status auf der NAS abfragen")
+            val data = status.optJSONObject("data")
+                ?: throw NasException("NAS lieferte keinen MD5-Status.", false)
+            if (data.optBoolean("finished", false)) {
+                val hash = data.optString("md5").lowercase()
+                if (!hash.matches(Regex("[0-9a-f]{32}"))) {
+                    throw NasException("NAS lieferte keine gültige MD5-Prüfsumme.", false)
+                }
+                return hash
+            }
+            Thread.sleep(250)
+        }
+        throw NasException("Zeitüberschreitung bei der MD5-Berechnung auf der NAS.", true)
+    }
+
     fun verifySize(remoteDirectory: String, fileName: String, expectedSize: Long): Boolean {
         if (listVersion < 1) return false
         requireSession()
@@ -278,7 +318,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -292,6 +332,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val list = data.optJSONObject("SYNO.FileStation.List")
         val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
         val delete = data.optJSONObject("SYNO.FileStation.Delete")
+        val md5 = data.optJSONObject("SYNO.FileStation.MD5")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -315,6 +356,11 @@ class SynologyFileStationClient(private val context: Context, private val config
             deleteApiPath = normalizeApiPath(delete.optString("path", deleteApiPath))
             deleteVersion = delete.optInt("maxVersion", deleteVersion).coerceAtMost(2).coerceAtLeast(1)
         } else deleteVersion = 0
+
+        if (md5 != null) {
+            md5Path = normalizeApiPath(md5.optString("path", md5Path))
+            md5Version = md5.optInt("maxVersion", 0).coerceAtMost(2)
+        } else md5Version = 0
     }
 
     private fun get(pathAndQuery: String): JSONObject =

@@ -28,6 +28,9 @@ object Notifier {
     }
 
     fun show(context: Context, ok: Boolean, message: String) {
+        // Erfolgreiche Routine-Backups werden nur in der App als letzter Status angezeigt.
+        if (ok) return
+
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return

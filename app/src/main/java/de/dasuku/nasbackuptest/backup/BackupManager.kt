@@ -71,19 +71,20 @@ object BackupManager {
             val exports = ArrayList<ExportFile>()
             val summaries = ArrayList<String>()
 
-            client = SynologyFileStationClient(appContext, config)
+            val nasClient = SynologyFileStationClient(appContext, config)
+            client = nasClient
             val loginStarted = System.nanoTime()
-            client.login()
+            nasClient.login()
             val loginElapsed = elapsedMs(loginStarted)
 
-            val remoteBaseEntries = client.listDirectory(basePath)
+            val remoteBaseEntries = nasClient.listDirectory(basePath)
             var uploadsSkipped = 0
             val exportStarted = System.nanoTime()
 
             fun moduleFiles(folderName: String): List<SynologyFileStationClient.RemoteEntry> {
                 val folder = remoteBaseEntries.firstOrNull { it.name == folderName } ?: return emptyList()
                 if (!folder.isDirectory) throw IOException("NAS-Ziel '$basePath/$folderName' existiert als Datei.")
-                return client.listDirectory("$basePath/$folderName")
+                return nasClient.listDirectory("$basePath/$folderName")
             }
 
             val remoteSmsFiles = if (smsEnabled) moduleFiles("SMS") else emptyList()
@@ -97,7 +98,7 @@ object BackupManager {
                     val localHash = md5(smsFile)
                     val matching = remoteSmsFiles.firstOrNull { it.name == smsName }
                     if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/SMS/$smsName' existiert als Ordner.")
-                    val remoteHash = matching?.let { client.md5(it.path) }
+                    val remoteHash = matching?.let { nasClient.md5(it.path) }
                     if (remoteHash == localHash) {
                         uploadsSkipped++
                         summaries += "$year: SMS unverändert"
@@ -114,7 +115,7 @@ object BackupManager {
                     val localHash = md5(callsFile)
                     val matching = remoteCallFiles.firstOrNull { it.name == callsName }
                     if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/Calls/$callsName' existiert als Ordner.")
-                    val remoteHash = matching?.let { client.md5(it.path) }
+                    val remoteHash = matching?.let { nasClient.md5(it.path) }
                     if (remoteHash == localHash) {
                         uploadsSkipped++
                         summaries += "$year: Anrufliste unverändert"
@@ -130,21 +131,21 @@ object BackupManager {
             var uploadsPerformed = 0
             val transferStarted = System.nanoTime()
             for (export in exports) {
-                client.upload(export.file, export.remoteDirectory, overwrite = export.overwrite)
+                nasClient.upload(export.file, export.remoteDirectory, overwrite = export.overwrite)
                 uploadsPerformed++
-                if (!client.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
+                if (!nasClient.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
                     allSizesVerified = false
                 }
             }
             val transferElapsed = elapsedMs(transferStarted)
 
-            if (smsEnabled) cleanupDatedFiles(client, "$basePath/SMS", "sms_", today)
-            if (callLogEnabled) cleanupDatedFiles(client, "$basePath/Calls", "calls_", today)
+            if (smsEnabled) cleanupDatedFiles(nasClient, "$basePath/SMS", "sms_", today)
+            if (callLogEnabled) cleanupDatedFiles(nasClient, "$basePath/Calls", "calls_", today)
 
             val signalStarted = System.nanoTime()
-            val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, client, basePath) else ""
+            val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, nasClient, basePath) else ""
             val signalElapsed = elapsedMs(signalStarted)
-            Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + client.listMetrics())
+            Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + nasClient.listMetrics())
             val verification = if (allSizesVerified) {
                 "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
             } else {

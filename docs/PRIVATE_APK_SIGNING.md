@@ -71,3 +71,17 @@ Bei einer neuen App-Version wird dieser Wert bewusst angepasst, beispielsweise v
 
 Die Paketkennung lautet `de.dasuku.synocourier`. Die alte App mit `de.dasuku.nasbackuptest` bleibt parallel installiert.
 
+
+## 6. Aktuelle GitHub-Actions-Konfiguration
+
+Die tatsächlichen Secret-Namen im Workflow `.github/workflows/android-build.yml` sind:
+
+| Name | Verwendung |
+|---|---|
+| `DSK_SIGNING` | Base64-kodierter JKS-Keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Passwort des Keystores |
+| `ANDROID_KEY_PASSWORD` | Passwort des privaten Schlüssels |
+
+Der Alias `synocourier` ist derzeit fest im Workflow eingetragen und wird nicht als GitHub Secret benötigt.
+
+Diese Angaben ersetzen die älteren Secret-Namen aus Abschnitt 3. Der Workflow muss mit genau diesen drei Repository Secrets konfiguriert sein.

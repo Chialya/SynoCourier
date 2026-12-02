@@ -25,6 +25,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -1748,20 +1756,15 @@ private fun RestoreWizard(lastBackupAt: Long) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
-                            Text("Zum Starten wischen", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text("Vollständig von links nach rechts ziehen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        androidx.compose.material3.Slider(value = swipeProgress, onValueChange = { swipeProgress = it }, valueRange = 0f..1f, enabled = countdownDone)
-                        Text((swipeProgress * 100).toInt().toString() + " %", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Ziehe den Pfeil vollständig nach rechts, um fortzufahren.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        RestoreSwipeControl(
+                            enabled = countdownDone,
+                            progress = swipeProgress,
+                            onProgressChange = { swipeProgress = it },
+                            onComplete = { step = 5 }
+                        )
                     }
                 }
-                Button(
-                    onClick = { step = 5 },
-                    enabled = countdownDone && swipeProgress >= 1f,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Wiederherstellung simulieren") }
             }
             5 -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1800,8 +1803,24 @@ private fun RestoreWizard(lastBackupAt: Long) {
             }
         }
         if (step < 5) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Schritt " + (step + 1) + " von 6", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text((step + 1).toString(), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold))
+                    Text("von 6", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(6) { index ->
+                        Box(
+                            Modifier
+                                .width(if (index == step) 22.dp else 7.dp)
+                                .height(7.dp)
+                                .background(
+                                    if (index <= step) Color(0xFF35A853) else Color(0xFFD8E5D8),
+                                    MaterialTheme.shapes.small
+                                )
+                        )
+                    }
+                }
                 if (step > 0) {
                     TextButton(onClick = { step -= 1 }) { Text("Zurück") }
                 }
@@ -1810,6 +1829,70 @@ private fun RestoreWizard(lastBackupAt: Long) {
             if (step == 5) {
                 Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+
+@Composable
+private fun RestoreSwipeControl(
+    enabled: Boolean,
+    progress: Float,
+    onProgressChange: (Float) -> Unit,
+    onComplete: () -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(62.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(Color(0xFF2B2418)),
+        contentAlignment = Alignment.Center
+    ) {
+        val thumbSize = 54.dp
+        val travel = maxWidth - thumbSize - 8.dp
+        val travelPx = with(LocalDensity.current) { travel.toPx() }
+
+        Text(
+            if (enabled) "Zum Starten wischen" else "Wartezeit läuft …",
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.align(Alignment.Center)
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 4.dp)
+                .size(thumbSize)
+                .graphicsLayer { translationX = travelPx * progress }
+                .clip(CircleShape)
+                .background(Color(0xFFFFE6A3))
+                .draggable(
+                    state = rememberDraggableState { delta ->
+                        if (enabled && travelPx > 0f) {
+                            onProgressChange((progress + delta / travelPx).coerceIn(0f, 1f))
+                        }
+                    },
+                    orientation = Orientation.Horizontal,
+                    enabled = enabled,
+                    onDragStopped = {
+                        if (progress >= 0.95f) {
+                            onProgressChange(1f)
+                            onComplete()
+                        } else {
+                            onProgressChange(0f)
+                        }
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.ArrowForward,
+                contentDescription = "Nach rechts wischen",
+                tint = Color(0xFF2B2418),
+                modifier = Modifier.size(26.dp)
+            )
         }
     }
 }

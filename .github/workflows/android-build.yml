@@ -24,6 +24,23 @@ jobs:
         with:
           persist-credentials: true
 
+      - name: Remove temporary schedule after first scheduled build
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path(".github/workflows/android-build.yml")
+          s = p.read_text()
+          s = s.replace("  schedule:\\n    - cron: '*/5 * * * *'\\n", "")
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/android-build.yml
+          git commit -m "Remove temporary build schedule"
+          git push origin HEAD:main
+
       - name: Generate SynoCourier launcher icons
         run: |
           set -euo pipefail

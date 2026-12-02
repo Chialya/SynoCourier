@@ -312,7 +312,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "api" to "SYNO.FileStation.MD5",
                 "version" to md5Version.toString(),
                 "method" to "status",
-                "taskid" to taskId
+                "taskid" to JSONObject.quote(taskId)
             ))
             ensureSuccess(status, "MD5-Status auf der NAS abfragen")
             val data = status.optJSONObject("data")

@@ -143,7 +143,9 @@ object CredentialVault {
     fun clearSessionCookie(context: Context, nasUrl: String, username: String) {
         val scope = sessionCookieScope(nasUrl, username)
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .remove("session_cookie_$scope").commit()) { "DSM-Session-Cookie konnte nicht gelöscht werden." }
+            .remove("session_cookie_$scope")
+            .remove("session_id_$scope")
+            .commit()) { "DSM-Sitzung konnte nicht gelöscht werden." }
     }
 
     fun clearAll(context: Context) {

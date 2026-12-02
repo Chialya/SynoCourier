@@ -105,6 +105,41 @@ object CredentialVault {
         }.getOrNull()
     }
 
+    fun saveSessionId(context: Context, nasUrl: String, username: String, sid: String) {
+        require(sid.isNotBlank()) { "DSM-Session-ID ist ungültig." }
+        val scope = sessionCookieScope(nasUrl, username)
+        val aad = "de.dasuku.synocourier:session-id:v1:$scope".toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        cipher.updateAAD(aad)
+        val encrypted = cipher.doFinal(sid.toByteArray(Charsets.UTF_8))
+        val stored = cipher.iv + encrypted
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("session_id_$scope", Base64.encodeToString(stored, Base64.NO_WRAP))
+            .commit()) { "DSM-Session-ID konnte nicht gespeichert werden." }
+    }
+
+    fun loadSessionId(context: Context, nasUrl: String, username: String): String? {
+        val scope = sessionCookieScope(nasUrl, username)
+        val encoded = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("session_id_$scope", null) ?: return null
+        return runCatching {
+            val stored = Base64.decode(encoded, Base64.NO_WRAP)
+            require(stored.size > 28)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, stored.copyOfRange(0, 12)))
+            cipher.updateAAD("de.dasuku.synocourier:session-id:v1:$scope".toByteArray(Charsets.UTF_8))
+            cipher.doFinal(stored.copyOfRange(12, stored.size)).toString(Charsets.UTF_8)
+                .takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    fun clearSessionId(context: Context, nasUrl: String, username: String) {
+        val scope = sessionCookieScope(nasUrl, username)
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .remove("session_id_$scope").commit()) { "DSM-Session-ID konnte nicht gelöscht werden." }
+    }
+
     fun clearSessionCookie(context: Context, nasUrl: String, username: String) {
         val scope = sessionCookieScope(nasUrl, username)
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()

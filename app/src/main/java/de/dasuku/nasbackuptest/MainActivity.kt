@@ -1378,7 +1378,7 @@ private fun BackupScreen() {
                     Text("$year: $smsCount SMS, $callCount Anrufe, 2 Dateien", style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
-                    "Dateien auf dem NAS anhand der Größe bestätigt",
+                    "Dateien auf dem NAS wurden anhand ihrer Größe bestätigt",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

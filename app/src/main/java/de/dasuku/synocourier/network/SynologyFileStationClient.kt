@@ -300,6 +300,8 @@ class SynologyFileStationClient(private val context: Context, private val config
         }.orEmpty()
         if (taskId.isBlank()) throw NasException("Die NAS lieferte keine MD5-Auftrags-ID.", false)
 
+        // DSM benötigt kurz Zeit, um den MD5-Auftrag anzulegen.
+        Thread.sleep(500)
         repeat(120) {
             val status = post(md5Path, form(
                 "api" to "SYNO.FileStation.MD5",

@@ -76,7 +76,7 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var md5Version = 0
     private var searchPath = "entry.cgi"
     private var searchVersion = 0
-    private var sessionCookie: String? = null
+    private var sessionId: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
     @Volatile private var directoryListCalls: Long = 0
     @Volatile private var directoryListElapsedMs: Long = 0
@@ -89,9 +89,9 @@ class SynologyFileStationClient(private val context: Context, private val config
     fun login() {
         discoverApis()
 
-        val savedCookie = CredentialVault.loadSessionCookie(context, config.nasUrl, config.username)
-        if (savedCookie != null && listVersion > 0) {
-            sessionCookie = savedCookie
+        val savedSessionId = CredentialVault.loadSessionId(context, config.nasUrl, config.username)
+        if (!savedSessionId.isNullOrBlank() && listVersion > 0) {
+            sessionId = savedSessionId
             try {
                 val probe = get(
                     "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}"
@@ -101,14 +101,14 @@ class SynologyFileStationClient(private val context: Context, private val config
             } catch (e: NasException) {
                 val code = e.message?.substringAfterLast("(")?.substringBefore(")")?.toIntOrNull()
                 if (code != 106 && code != 107) throw e
-                sessionCookie = null
-                CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+                sessionId = null
+                CredentialVault.clearSessionId(context, config.nasUrl, config.username)
             }
-        } else if (savedCookie != null) {
-            CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
         }
 
-        sessionCookie = null
+        sessionId = null
+        CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+
         val body = form(
             "api" to "SYNO.API.Auth",
             "version" to authVersion.toString(),
@@ -116,13 +116,17 @@ class SynologyFileStationClient(private val context: Context, private val config
             "account" to config.username,
             "passwd" to config.password,
             "session" to "FileStation",
-            "format" to "cookie"
+            "format" to "sid"
         )
         val response = post(authPath, body)
         ensureSuccess(response, "DSM-Anmeldung")
-        val cookie = sessionCookie
-            ?: throw NasException("DSM hat kein Session-Cookie (id) zurückgegeben.", false)
-        CredentialVault.saveSessionCookie(context, config.nasUrl, config.username, cookie)
+        val sid = response.optJSONObject("data")?.optString("sid").orEmpty()
+        if (sid.isBlank()) {
+            throw NasException("DSM hat keine Session-ID zurückgegeben.", false)
+        }
+
+        sessionId = sid
+        CredentialVault.saveSessionId(context, config.nasUrl, config.username, sid)
     }
 
     fun upload(file: File, remoteDirectory: String, overwrite: Boolean = true, remoteFileName: String = file.name) {
@@ -152,7 +156,8 @@ class SynologyFileStationClient(private val context: Context, private val config
         val query = form(
             "api" to "SYNO.FileStation.Upload",
             "version" to uploadVersion.toString(),
-            "method" to "upload"
+            "method" to "upload",
+            "_sid" to (sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false))
         )
         val response = executeJson(requestBuilder("$uploadPath?$query").post(body).build(), "Netzwerkfehler beim Upload")
         ensureSuccess(response, "Upload von ${file.name}")
@@ -358,8 +363,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     }
 
     fun logoutQuietly() {
-        // Die NAS-Sitzung bleibt bestehen; das verschlüsselte Cookie wird bei Bedarf wiederverwendet.
-        sessionCookie = null
+        // Die NAS-Sitzung bleibt bestehen; die verschlüsselte SID wird bei Bedarf wiederverwendet.
+        sessionId = null
     }
 
     private fun discoverApis() {
@@ -418,23 +423,28 @@ class SynologyFileStationClient(private val context: Context, private val config
         } else searchVersion = 0
     }
 
-    private fun get(pathAndQuery: String): JSONObject =
-        executeJson(requestBuilder(pathAndQuery).get().build())
+    private fun get(pathAndQuery: String): JSONObject {
+        val sid = sessionId
+        val authenticatedPath = if (sid.isNullOrBlank()) pathAndQuery
+            else "$pathAndQuery${if (pathAndQuery.contains("?")) "&" else "?"}_sid=${encode(sid)}"
+        return executeJson(requestBuilder(authenticatedPath).get().build())
+    }
 
-    private fun post(pathAndQuery: String, body: String): JSONObject =
-        executeJson(
+    private fun post(pathAndQuery: String, body: String): JSONObject {
+        val sid = sessionId
+        val authenticatedBody = if (sid.isNullOrBlank()) body else "$body&${form("_sid" to sid)}"
+        return executeJson(
             requestBuilder(pathAndQuery)
-                .post(body.toRequestBody(FORM_MEDIA_TYPE))
+                .post(authenticatedBody.toRequestBody(FORM_MEDIA_TYPE))
                 .build()
         )
+    }
 
     private fun requestBuilder(pathAndQuery: String): Request.Builder {
         val normalized = pathAndQuery.trimStart('/')
         val full = if (normalized.startsWith("webapi/")) normalized else "webapi/$normalized"
         val url = URL("https", host, port, "$basePath/$full")
-        return Request.Builder().url(url).apply {
-            sessionCookie?.let { header("Cookie", it) }
-        }
+        return Request.Builder().url(url)
     }
 
     /**
@@ -471,7 +481,6 @@ class SynologyFileStationClient(private val context: Context, private val config
     }
 
     private fun readJson(response: Response): JSONObject {
-        captureSessionCookie(response)
         val status = response.code
         val text = response.body?.byteStream()?.use { input ->
             val output = ByteArrayOutputStream()
@@ -514,17 +523,7 @@ class SynologyFileStationClient(private val context: Context, private val config
     }
 
     private fun requireSession() {
-        if (sessionCookie.isNullOrBlank()) throw NasException("Es besteht keine DSM-Sitzung.", false)
-    }
-
-    private fun captureSessionCookie(response: Response) {
-        for (header in response.headers("Set-Cookie")) {
-            val pair = header.substringBefore(';').trim()
-            if (pair.startsWith("id=") && pair.length > 3) {
-                sessionCookie = pair
-                return
-            }
-        }
+        if (sessionId.isNullOrBlank()) throw NasException("Es besteht keine DSM-Sitzung.", false)
     }
 
     private fun normalizeApiPath(path: String): String =

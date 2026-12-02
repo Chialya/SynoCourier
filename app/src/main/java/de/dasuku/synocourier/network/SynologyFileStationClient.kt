@@ -74,6 +74,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var deleteVersion = 2
     private var md5Path = "entry.cgi"
     private var md5Version = 0
+    private var searchPath = "entry.cgi"
+    private var searchVersion = 0
     private var sessionCookie: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
     @Volatile private var directoryListCalls: Long = 0
@@ -160,6 +162,51 @@ class SynologyFileStationClient(private val context: Context, private val config
     }
 
     data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long)
+    data class SearchSummary(val count: Int, val newestFileName: String?)
+
+    fun searchSummary(folder: String): SearchSummary {
+        requireSession()
+        if (searchVersion < 2) throw NasException("DSM unterstützt die rekursive FileStation-Suche nicht.", false)
+        val started = post(searchPath, form(
+            "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
+            "method" to "start", "folder_path" to JSONArray().put(folder).toString(),
+            "recursive" to "true", "filetype" to "file"
+        ))
+        ensureSuccess(started, "Rekursive NAS-Dateisuche starten")
+        val taskId = started.optJSONObject("data")?.optString("taskid").orEmpty()
+        if (taskId.isBlank()) throw NasException("NAS lieferte keine Suchauftrags-ID.", false)
+        try {
+            repeat(240) {
+                val result = post(searchPath, form(
+                    "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
+                    "method" to "list", "taskid" to taskId, "offset" to "0", "limit" to "1",
+                    "sort_by" to "crtime", "sort_direction" to "desc", "filetype" to "file"
+                ))
+                ensureSuccess(result, "Rekursive NAS-Dateisuche abfragen")
+                val data = result.optJSONObject("data") ?: throw NasException("NAS lieferte keine Suchergebnisse.", false)
+                if (data.optBoolean("finished", false)) {
+                    val count = data.optInt("total", -1)
+                    if (count < 0) throw NasException("NAS lieferte keine gültige Dateianzahl.", false)
+                    val files = data.optJSONArray("files")
+                    val newest = files?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() }
+                    if (count > 0 && newest == null) throw NasException("NAS lieferte keine neueste Datei.", false)
+                    return SearchSummary(count, newest)
+                }
+                Thread.sleep(250)
+            }
+            throw NasException("Zeitüberschreitung bei der rekursiven NAS-Dateisuche.", true)
+        } finally {
+            try {
+                val clean = post(searchPath, form(
+                    "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
+                    "method" to "clean", "taskid" to taskId
+                ))
+                ensureSuccess(clean, "NAS-Suchauftrag bereinigen")
+            } catch (e: Exception) {
+                Log.w("SynologyFileStation", "NAS-Suchauftrag konnte nicht bereinigt werden: ${e.message}")
+            }
+        }
+    }
 
     fun listDirectory(folder: String): List<RemoteEntry> {
         val listStarted = System.nanoTime()
@@ -318,7 +365,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.Search"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -333,6 +380,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
         val delete = data.optJSONObject("SYNO.FileStation.Delete")
         val md5 = data.optJSONObject("SYNO.FileStation.MD5")
+        val search = data.optJSONObject("SYNO.FileStation.Search")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -361,6 +409,11 @@ class SynologyFileStationClient(private val context: Context, private val config
             md5Path = normalizeApiPath(md5.optString("path", md5Path))
             md5Version = md5.optInt("maxVersion", 0).coerceAtMost(2)
         } else md5Version = 0
+
+        if (search != null) {
+            searchPath = normalizeApiPath(search.optString("path", searchPath))
+            searchVersion = search.optInt("maxVersion", 0).coerceAtMost(2)
+        } else searchVersion = 0
     }
 
     private fun get(pathAndQuery: String): JSONObject =

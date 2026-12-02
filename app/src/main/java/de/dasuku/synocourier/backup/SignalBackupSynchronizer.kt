@@ -40,6 +40,8 @@ object SignalBackupSynchronizer {
         DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm", Locale.ROOT)
     )
     private data class LocalFile(val uri: Uri, val size: Long)
+    private data class LocalBackupFolder(val name: String, val documentId: String)
+    private data class LocalSummary(val count: Int, val newestFileName: String?)
     private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
 
@@ -54,11 +56,6 @@ object SignalBackupSynchronizer {
         val root = DocumentFile.fromTreeUri(app, uri) ?: throw IOException("Signal-Ordner kann nicht geöffnet werden.")
         if (root.name != ROOT) throw IOException("Der ausgewählte Ordner heißt nicht SignalBackups.")
 
-        // Ein vollständiger Scan je Seite reicht für den normalen Abgleich.
-        val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' einlesen") {
-            scanLocal(app, uri)
-        }
-
         val remoteRoot = "$base/$ROOT"
         val baseEntries = diagnosticStep("NAS-Zielpfad '$base' auflisten") {
             client.listDirectory(base)
@@ -67,23 +64,62 @@ object SignalBackupSynchronizer {
         if (rootEntry != null && !rootEntry.isDirectory) {
             throw NasException("Signal-Ziel '$remoteRoot' existiert auf dem NAS als Datei statt als Ordner.", false)
         }
-        val localNewest = diagnosticStep("Neueste lokale Signal-Sicherung ermitteln") {
-            latestLocalBackup(app, uri)
-        }
-        if (rootEntry != null && localNewest != null) {
-            val remoteNewest = diagnosticStep("Neueste Signal-Sicherung auf der NAS ermitteln") {
-                latestRemoteBackup(client, remoteRoot)
-            }
-            val state = app.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
-            val stateKey = "last_synced_backup:$base"
-            if (state.getString(stateKey, null) == localNewest && remoteNewest == localNewest) {
-                return "Signal: keine neue Sicherung vorhanden; Synchronisierung übersprungen."
-            }
-        }
         if (rootEntry == null) {
             diagnosticStep("NAS-Ordner '$remoteRoot' anlegen") {
                 client.createFolder(base, ROOT)
             }
+        }
+
+        // Zuerst ausschließlich die beiden Signal-Nachrichtenordner vergleichen.
+        val localBackupFolders = diagnosticStep("Lokale Signal-Nachrichtenordner ermitteln") {
+            listLocalBackupFolders(app, uri)
+        }
+        val remoteBackupNames = if (rootEntry == null) emptySet() else
+            diagnosticStep("NAS-Nachrichtenordner ermitteln") {
+                client.listDirectory(remoteRoot).filter { it.isDirectory && it.name.startsWith(PREFIX) }
+                    .map { entry ->
+                        if (parse(entry.name) == null) throw IOException("Ungültiger NAS-Nachrichtenordner '${entry.name}'.")
+                        entry.name
+                    }.toSet()
+            }
+        val localBackupNames = localBackupFolders.map { it.name }.toSet()
+        if (localBackupNames == remoteBackupNames) {
+            return "Signal: keine neue Signal-Sicherung; Dateiprüfung übersprungen."
+        }
+
+        // Nur bei abweichenden Nachrichtenordnern werden Dateianzahl und neueste Datei geprüft.
+        val localSummary = diagnosticStep("Lokale Signal-Dateistatistik ermitteln") {
+            summarizeLocalFiles(app, uri)
+        }
+        val remoteSummary = diagnosticStep("NAS-Signal-Dateistatistik ermitteln") {
+            client.searchSummary(remoteRoot)
+        }
+        val filesChanged = localSummary.count != remoteSummary.count ||
+            localSummary.newestFileName != remoteSummary.newestFileName
+
+        if (!filesChanged) {
+            // Die neue datierte Nachrichtensicherung übertragen, ohne den Ordner 'files' anzufassen.
+            val missingBackups = localBackupFolders.filter { it.name !in remoteBackupNames }
+            missingBackups.forEach { folder ->
+                diagnosticStep("Neuen Signal-Nachrichtenordner '${folder.name}' übertragen") {
+                    uploadLocalFolder(app, uri, folder, remoteRoot, client)
+                }
+            }
+            if (localBackupNames.size == 2) {
+                (remoteBackupNames - localBackupNames).forEach { stale ->
+                    diagnosticStep("Nicht mehr vorhandenen Signal-Nachrichtenordner '$stale' entfernen") {
+                        client.deletePath("$remoteRoot/$stale", true)
+                    }
+                }
+            }
+            val newestBackup = newest(localBackupNames)
+            if (newestBackup != null) rememberSyncedBackup(app, base, newestBackup)
+            return "Signal: Nachrichtenordner aktualisiert; 'files' unverändert."
+        }
+
+        // Erst bei abweichender Dateistatistik erfolgt der vollständige Pfadvergleich.
+        val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' vollständig einlesen") {
+            scanLocal(app, uri)
         }
 
         val remote = diagnosticStep("NAS-Ordner '$remoteRoot' rekursiv einlesen") {
@@ -212,6 +248,116 @@ object SignalBackupSynchronizer {
         }
         rememberSyncedBackup(app, base, newest)
         return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+    }
+
+    private fun listLocalBackupFolders(context: Context, tree: Uri): List<LocalBackupFolder> {
+        val parentId = DocumentsContract.getTreeDocumentId(tree)
+        val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+            ?: throw IOException("Signal-Ordner konnte nicht aufgelistet werden.")
+        val result = mutableListOf<LocalBackupFolder>()
+        cursor.use { c ->
+            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            while (c.moveToNext()) {
+                val name = c.getString(nameCol).orEmpty()
+                if (c.getString(mimeCol) == Document.MIME_TYPE_DIR && name.startsWith(PREFIX)) {
+                    if (parse(name) == null) throw IOException("Ungültiges Zeitformat im Nachrichtenordner '$name'.")
+                    result += LocalBackupFolder(name, c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID."))
+                }
+            }
+        }
+        if (result.size != 2) throw IOException("Signal muss genau zwei datierte Nachrichtenordner enthalten; gefunden: ${result.size}.")
+        return result
+    }
+
+    private fun summarizeLocalFiles(context: Context, tree: Uri): LocalSummary {
+        var count = 0
+        var newestTime = Long.MIN_VALUE
+        var newestName: String? = null
+        val visited = hashSetOf<String>()
+        fun walk(parentId: String) {
+            if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Verzeichnis.")
+            val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED)
+            val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+                ?: throw IOException("Signal-Dateistatistik konnte nicht gelesen werden.")
+            cursor.use { c ->
+                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+                val modifiedCol = c.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
+                while (c.moveToNext()) {
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
+                        ?: throw IOException("Ungültiger Eintrag im Signal-Verzeichnis.")
+                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID.")
+                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
+                        walk(id)
+                    } else {
+                        count++
+                        val modified = if (modifiedCol >= 0 && !c.isNull(modifiedCol)) c.getLong(modifiedCol) else 0L
+                        if (modified > newestTime || (modified == newestTime && (newestName == null || name > newestName!!))) {
+                            newestTime = modified
+                            newestName = name
+                        }
+                    }
+                }
+            }
+        }
+        walk(DocumentsContract.getTreeDocumentId(tree))
+        return LocalSummary(count, newestName)
+    }
+
+    private fun uploadLocalFolder(
+        context: Context,
+        tree: Uri,
+        folder: LocalBackupFolder,
+        remoteRoot: String,
+        client: SynologyFileStationClient
+    ) {
+        val targetRoot = "$remoteRoot/${folder.name}"
+        client.createFolder(remoteRoot, folder.name)
+        val visited = hashSetOf<String>()
+        fun walk(parentId: String, remoteParent: String) {
+            if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz in '${folder.name}'.")
+            val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+            val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+                ?: throw IOException("Nachrichtenordner '${folder.name}' konnte nicht gelesen werden.")
+            cursor.use { c ->
+                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
+                while (c.moveToNext()) {
+                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID.")
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
+                        ?: throw IOException("Ungültiger Dateiname im Nachrichtenordner.")
+                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
+                        client.createFolder(remoteParent, name)
+                        walk(id, "$remoteParent/$name")
+                    } else {
+                        val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
+                        if (size < 0) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        val temp = File(context.cacheDir, "signal-message-" + System.nanoTime() + ".tmp")
+                        try {
+                            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                                FileOutputStream(temp).use { output -> input.copyTo(output) }
+                            } ?: throw IOException("Datei-Stream '$name' wurde nicht geöffnet.")
+                            if (copied != size || temp.length() != size) throw IOException("Datei '$name' wurde unvollständig gelesen.")
+                            client.upload(temp, remoteParent, overwrite = false, remoteFileName = name)
+                            if (!client.verifySize(remoteParent, name, size)) throw IOException("Größenprüfung für '$name' fehlgeschlagen.")
+                        } finally {
+                            temp.delete()
+                        }
+                    }
+                }
+            }
+        }
+        walk(folder.documentId, targetRoot)
     }
 
     private fun latestLocalBackup(context: Context, tree: Uri): String? {

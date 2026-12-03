@@ -1753,9 +1753,9 @@ private fun RestoreWizard(config: BackupConfig?) {
                             onClick = { selectedModule = "sms" }
                         ) {
                             Icon(
-                                Icons.Filled.Sms,
-                                contentDescription = null,
-                                tint = if (selectedModule == "sms") Color(0xFF236B35) else Color(0xFF777777),
+                                painter = painterResource(R.drawable.ic_restore_sms),
+                                contentDescription = "SMS",
+                                tint = Color.Black,
                                 modifier = Modifier.size(46.dp)
                             )
                         }
@@ -1765,21 +1765,12 @@ private fun RestoreWizard(config: BackupConfig?) {
                             selected = selectedModule == "calls",
                             onClick = { selectedModule = "calls" }
                         ) {
-                            Box(Modifier.size(46.dp)) {
-                                Icon(
-                                    Icons.Filled.Call,
-                                    contentDescription = null,
-                                    tint = if (selectedModule == "calls") Color(0xFF236B35) else Color(0xFF777777),
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Icon(
-                                    Icons.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = if (selectedModule == "calls") Color(0xFF236B35) else Color(0xFF777777),
-                                    modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
-                                        .graphicsLayer { rotationZ = 135f }
-                                )
-                            }
+                            Icon(
+                                painter = painterResource(R.drawable.ic_restore_calls),
+                                contentDescription = "Anrufliste",
+                                tint = Color.Black,
+                                modifier = Modifier.size(46.dp)
+                            )
                         }
                         RestoreModuleCard(
                             modifier = Modifier.weight(1f),
@@ -1787,8 +1778,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                             selected = selectedModule == "signal",
                             onClick = { selectedModule = "signal" }
                         ) {
-                            SignalRestoreIcon(
-                                tint = if (selectedModule == "signal") Color(0xFF236B35) else Color(0xFF777777),
+                            Icon(
+                                painter = painterResource(R.drawable.ic_restore_signal),
+                                contentDescription = "Signal",
+                                tint = Color.Black,
                                 modifier = Modifier.size(46.dp)
                             )
                         }
@@ -1799,8 +1792,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                             enabled = false,
                             onClick = {}
                         ) {
-                            WhatsAppRestoreIcon(
-                                tint = Color(0xFF999999),
+                            Icon(
+                                painter = painterResource(R.drawable.ic_restore_whatsapp),
+                                contentDescription = "WhatsApp (noch nicht verfügbar)",
+                                tint = Color.Black,
                                 modifier = Modifier.size(46.dp)
                             )
                         }
@@ -2088,8 +2083,8 @@ private fun RestoreModuleCard(
     icon: @Composable () -> Unit
 ) {
     Card(
-        modifier = modifier.height(150.dp)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier.alpha(0.52f)),
+        modifier = modifier.height(126.dp)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) Color(0xFFE4EAD9) else Color(0xFFE7E7E7)
         ),
@@ -2100,14 +2095,15 @@ private fun RestoreModuleCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
             icon()
             Text(
                 title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Black,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center

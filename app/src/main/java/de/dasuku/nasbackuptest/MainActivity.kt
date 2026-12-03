@@ -1744,7 +1744,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 0 -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         RestoreModuleCard(
                             modifier = Modifier.weight(1f),
@@ -1756,7 +1756,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 Icons.Filled.Sms,
                                 contentDescription = null,
                                 tint = if (selectedModule == "sms") Color(0xFF236B35) else Color(0xFF777777),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(46.dp)
                             )
                         }
                         RestoreModuleCard(
@@ -1765,7 +1765,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             selected = selectedModule == "calls",
                             onClick = { selectedModule = "calls" }
                         ) {
-                            Box(Modifier.size(48.dp)) {
+                            Box(Modifier.size(46.dp)) {
                                 Icon(
                                     Icons.Filled.Call,
                                     contentDescription = null,
@@ -1776,7 +1776,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                     Icons.Filled.ArrowForward,
                                     contentDescription = null,
                                     tint = if (selectedModule == "calls") Color(0xFF236B35) else Color(0xFF777777),
-                                    modifier = Modifier.align(Alignment.TopEnd).size(21.dp)
+                                    modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
                                         .graphicsLayer { rotationZ = 135f }
                                 )
                             }
@@ -1789,7 +1789,19 @@ private fun RestoreWizard(config: BackupConfig?) {
                         ) {
                             SignalRestoreIcon(
                                 tint = if (selectedModule == "signal") Color(0xFF236B35) else Color(0xFF777777),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(46.dp)
+                            )
+                        }
+                        RestoreModuleCard(
+                            modifier = Modifier.weight(1f),
+                            title = "WhatsApp",
+                            selected = false,
+                            enabled = false,
+                            onClick = {}
+                        ) {
+                            WhatsAppRestoreIcon(
+                                tint = Color(0xFF999999),
+                                modifier = Modifier.size(46.dp)
                             )
                         }
                     }
@@ -2071,11 +2083,13 @@ private fun RestoreModuleCard(
     modifier: Modifier = Modifier,
     title: String,
     selected: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     icon: @Composable () -> Unit
 ) {
     Card(
-        modifier = modifier.height(132.dp).clickable(onClick = onClick),
+        modifier = modifier.height(150.dp)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier.alpha(0.52f)),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) Color(0xFFE4EAD9) else Color(0xFFE7E7E7)
         ),
@@ -2132,6 +2146,49 @@ private fun SignalRestoreIcon(tint: Color, modifier: Modifier = Modifier) {
             end = androidx.compose.ui.geometry.Offset(unit * 0.22f, unit * 0.65f),
             strokeWidth = unit * 0.10f,
             cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun WhatsAppRestoreIcon(tint: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val unit = size.minDimension
+        val stroke = unit * 0.075f
+        val bubble = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.20f, size.height * 0.18f)
+            quadraticTo(size.width * 0.12f, size.height * 0.18f, size.width * 0.12f, size.height * 0.28f)
+            lineTo(size.width * 0.12f, size.height * 0.68f)
+            quadraticTo(size.width * 0.12f, size.height * 0.78f, size.width * 0.23f, size.height * 0.78f)
+            lineTo(size.width * 0.30f, size.height * 0.78f)
+            lineTo(size.width * 0.24f, size.height * 0.91f)
+            lineTo(size.width * 0.43f, size.height * 0.78f)
+            lineTo(size.width * 0.76f, size.height * 0.78f)
+            quadraticTo(size.width * 0.87f, size.height * 0.78f, size.width * 0.87f, size.height * 0.67f)
+            lineTo(size.width * 0.87f, size.height * 0.29f)
+            quadraticTo(size.width * 0.87f, size.height * 0.18f, size.width * 0.76f, size.height * 0.18f)
+            close()
+        }
+        drawPath(
+            path = bubble,
+            color = tint,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+        )
+        val handset = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.37f, size.height * 0.34f)
+            quadraticTo(size.width * 0.31f, size.height * 0.39f, size.width * 0.38f, size.height * 0.50f)
+            quadraticTo(size.width * 0.48f, size.height * 0.66f, size.width * 0.62f, size.height * 0.64f)
+            lineTo(size.width * 0.69f, size.height * 0.56f)
+            lineTo(size.width * 0.57f, size.height * 0.49f)
+            lineTo(size.width * 0.51f, size.height * 0.55f)
+            quadraticTo(size.width * 0.43f, size.height * 0.50f, size.width * 0.42f, size.height * 0.43f)
+            lineTo(size.width * 0.47f, size.height * 0.37f)
+            close()
+        }
+        drawPath(
+            path = handset,
+            color = tint,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
         )
     }
 }

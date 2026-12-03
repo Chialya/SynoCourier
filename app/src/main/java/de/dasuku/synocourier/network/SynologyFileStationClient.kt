@@ -166,7 +166,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         }
     }
 
-    data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long, val modifiedAtMillis: Long? = null)
+    data class RemoteEntry(val name: String, val path: String, val isDirectory: Boolean, val size: Long)
     data class SearchSummary(val count: Int, val newestFileName: String?)
 
     fun searchSummary(folder: String): SearchSummary {
@@ -226,7 +226,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "api" to "SYNO.FileStation.List", "version" to listVersion.toString(),
                 "method" to "list", "folder_path" to folder, "offset" to offset.toString(),
                 "limit" to "200", "filetype" to "all",
-                "additional" to JSONArray().put("size").put("time").toString()
+                "additional" to JSONArray().put("size").toString()
             ))
             ensureSuccess(response, "Ordner auflisten")
             val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
@@ -241,14 +241,9 @@ class SynologyFileStationClient(private val context: Context, private val config
                     throw NasException("Ungültiger Eintrag in der NAS-Dateiliste.", false)
                 }
                 val dir = item.optBoolean("isdir", false)
-                val additional = item.optJSONObject("additional")
-                val size = if (dir) 0L else additional?.takeIf { it.has("size") }?.optLong("size", -1L) ?: -1L
+                val size = if (dir) 0L else item.optJSONObject("additional")?.takeIf { it.has("size") }?.optLong("size", -1L) ?: -1L
                 if (size < 0) throw NasException("Dateigröße fehlt: " + path, false)
-                val modifiedAtMillis = additional?.optJSONObject("time")
-                    ?.optLong("mtime", 0L)
-                    ?.takeIf { it > 0L }
-                    ?.times(1000L)
-                output += RemoteEntry(name, path, dir, size, modifiedAtMillis)
+                output += RemoteEntry(name, path, dir, size)
             }
             offset += files.length()
         }

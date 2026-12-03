@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.pm.PackageManager
+import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
@@ -1578,21 +1579,24 @@ private fun loadRestoreBackups(
                         return@mapNotNull null
                     }
                     val prefix = if (module == "sms") "sms" else "calls"
-                    val dateMatch = Regex("""^${prefix}_\d{4}_(\d{8})\.json$""")
+                    val dateMatch = Regex("""^${prefix}_(\d{4})_(\d{8})\.json$""")
                         .matchEntire(entry.name)
-                    val backupDate = dateMatch?.groupValues?.get(1)?.let { dateText ->
+                    val backupDate = dateMatch?.let { match ->
+                        val year = match.groupValues[1]
+                        val dateText = match.groupValues[2]
+                        if (!dateText.startsWith(year)) return@let null
                         runCatching {
                             java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply {
                                 isLenient = false
-                            }.parse(dateText)
+                            }.parse(dateText)?.takeIf {
+                                java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(it) == dateText
+                            }
                         }.getOrNull()
                     }
-                    val sortTime = entry.modifiedAtMillis ?: backupDate?.time ?: 0L
-                    val displayTime = when {
-                        entry.modifiedAtMillis != null -> formatTimestamp(entry.modifiedAtMillis)
-                        backupDate != null -> java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(backupDate)
-                        else -> "Datum nicht lesbar"
-                    }
+                    val sortTime = backupDate?.time ?: 0L
+                    val displayTime = backupDate?.let {
+                        java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
+                    } ?: "Datum nicht lesbar"
                     RestoreBackupItem(
                         name = entry.name,
                         path = entry.path,

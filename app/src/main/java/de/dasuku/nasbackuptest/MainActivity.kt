@@ -123,6 +123,7 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.security.CredentialVault
 import android.app.TimePickerDialog
 import java.net.URI
@@ -1402,7 +1403,7 @@ private fun BackupScreen() {
                 "Wiederherstellung",
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
             )
-            RestoreWizard(lastBackupAt = lastRunAt)
+            RestoreWizard(config = savedConfig?.takeIf { connectionTestSuccessful })
         }
 
         if (currentPage == 6) {
@@ -1538,24 +1539,164 @@ private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
 
 
+private data class RestoreBackupItem(
+    val name: String,
+    val path: String,
+    val displayTimestamp: String,
+    val detail: String,
+    val sortTimestamp: Long
+)
+
+private fun loadRestoreBackups(
+    context: Context,
+    config: BackupConfig,
+    module: String
+): List<RestoreBackupItem> {
+    config.validate()
+    val basePath = BackupManager.normalizeBasePath(config.targetPath)
+    val moduleFolder = when (module) {
+        "sms" -> "SMS"
+        "calls" -> "Calls"
+        "signal" -> "SignalBackups"
+        else -> throw IllegalArgumentException("Unbekanntes Wiederherstellungsmodul.")
+    }
+
+    val client = SynologyFileStationClient(context.applicationContext, config)
+    try {
+        client.login()
+        val baseEntry = client.listDirectory(basePath)
+            .firstOrNull { it.name == moduleFolder }
+            ?: return emptyList()
+        if (!baseEntry.isDirectory) {
+            throw java.io.IOException("Der NAS-Ordner '$basePath/$moduleFolder' ist keine Verzeichnisstruktur.")
+        }
+
+        return client.listDirectory(baseEntry.path).mapNotNull { entry ->
+            when (module) {
+                "sms", "calls" -> {
+                    if (entry.isDirectory || !entry.name.endsWith(".json", ignoreCase = true)) {
+                        return@mapNotNull null
+                    }
+                    val prefix = if (module == "sms") "sms" else "calls"
+                    val dateMatch = Regex("""^${prefix}_\d{4}_(\d{8})\.json$""")
+                        .matchEntire(entry.name)
+                    val backupDate = dateMatch?.groupValues?.get(1)?.let { dateText ->
+                        runCatching {
+                            java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply {
+                                isLenient = false
+                            }.parse(dateText)
+                        }.getOrNull()
+                    }
+                    val sortTime = entry.modifiedAtMillis ?: backupDate?.time ?: 0L
+                    val displayTime = when {
+                        entry.modifiedAtMillis != null -> formatTimestamp(entry.modifiedAtMillis)
+                        backupDate != null -> java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(backupDate)
+                        else -> "Datum nicht lesbar"
+                    }
+                    RestoreBackupItem(
+                        name = entry.name,
+                        path = entry.path,
+                        displayTimestamp = displayTime,
+                        detail = "Datei · ${formatRestoreBackupSize(entry.size)}",
+                        sortTimestamp = sortTime
+                    )
+                }
+                else -> {
+                    if (!entry.isDirectory || !entry.name.startsWith("signal-backup-")) {
+                        return@mapNotNull null
+                    }
+                    val signalStamp = entry.name.removePrefix("signal-backup-")
+                    val parsed = parseRestoreSignalTimestamp(signalStamp)
+                    RestoreBackupItem(
+                        name = entry.name,
+                        path = entry.path,
+                        displayTimestamp = parsed?.second ?: "Datum nicht lesbar",
+                        detail = "Signal-Backup-Ordner",
+                        sortTimestamp = parsed?.first ?: 0L
+                    )
+                }
+            }
+        }.sortedWith(compareByDescending<RestoreBackupItem> { it.sortTimestamp }.thenByDescending { it.name })
+    } finally {
+        client.logoutQuietly()
+    }
+}
+
+private fun parseRestoreSignalTimestamp(value: String): Pair<Long, String>? {
+    val formats = listOf(
+        "yyyy-MM-dd-HH-mm-ss" to "dd.MM.yyyy HH:mm:ss",
+        "yyyy-MM-dd-HH-mm" to "dd.MM.yyyy HH:mm"
+    )
+    for ((inputPattern, outputPattern) in formats) {
+        val parser = java.text.SimpleDateFormat(inputPattern, Locale.ROOT).apply {
+            isLenient = false
+        }
+        val parsed = runCatching { parser.parse(value) }.getOrNull() ?: continue
+        if (parser.format(parsed) != value) continue
+        val display = java.text.SimpleDateFormat(outputPattern, Locale.GERMANY).format(parsed)
+        return parsed.time to display
+    }
+    return null
+}
+
+private fun formatRestoreBackupSize(size: Long): String = when {
+    size >= 1024L * 1024L -> String.format(Locale.GERMANY, "%.1f MB", size / (1024.0 * 1024.0))
+    size >= 1024L -> "${size / 1024L} KB"
+    else -> "${size} Byte"
+}
+
 @Composable
-private fun RestoreWizard(lastBackupAt: Long) {
+private fun RestoreWizard(config: BackupConfig?) {
+    val context = LocalContext.current
     var step by remember { mutableStateOf(0) }
-    var restoreSms by remember { mutableStateOf(false) }
-    var restoreCalls by remember { mutableStateOf(false) }
-    var restoreSignal by remember { mutableStateOf(false) }
-    var signalMode by remember { mutableStateOf("merge") }
+    var selectedModule by remember { mutableStateOf("") }
+    var restoreBackups by remember { mutableStateOf<List<RestoreBackupItem>>(emptyList()) }
+    var selectedBackupPath by remember { mutableStateOf("") }
+    var restoreLoading by remember { mutableStateOf(false) }
+    var restoreError by remember { mutableStateOf("") }
+    var restoreMode by remember { mutableStateOf("merge") }
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(5) }
     var swipeProgress by remember { mutableStateOf(0f) }
-    val anySelected = restoreSms || restoreCalls || restoreSignal
+
+    val moduleLabel = when (selectedModule) {
+        "sms" -> "SMS"
+        "calls" -> "Anrufliste"
+        "signal" -> "Signal"
+        else -> "Modul"
+    }
+    val selectedBackup = restoreBackups.firstOrNull { it.path == selectedBackupPath }
     val stepTitle = when (step) {
-        0 -> "Backup auswählen"
-        1 -> "Module auswählen"
-        2 -> "SMS vorbereiten"
-        3 -> "Wiederherstellungsmodus"
+        0 -> "Modul auswählen"
+        1 -> "Backup auswählen"
+        2 -> "Wiederherstellungsmodus"
+        3 -> "SMS vorbereiten"
         4 -> "Wiederherstellung starten"
-        else -> "Wiederherstellung erfolgreich"
+        else -> "Ablauf simuliert"
+    }
+
+    LaunchedEffect(step, selectedModule, config) {
+        if (step == 1) {
+            restoreBackups = emptyList()
+            selectedBackupPath = ""
+            restoreError = ""
+            if (config == null) {
+                restoreError = "Bitte zuerst eine gespeicherte NAS-Verbindung erfolgreich testen."
+                return@LaunchedEffect
+            }
+            restoreLoading = true
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    loadRestoreBackups(context.applicationContext, config, selectedModule)
+                }
+                restoreBackups = found
+                selectedBackupPath = found.firstOrNull()?.path.orEmpty()
+            } catch (e: Exception) {
+                restoreError = e.message ?: "Die NAS-Backups konnten nicht gelesen werden."
+            } finally {
+                restoreLoading = false
+            }
+        }
     }
 
     LaunchedEffect(step) {
@@ -1597,55 +1738,162 @@ private fun RestoreWizard(lastBackupAt: Long) {
 
             when (step) {
                 0 -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F3E6)),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF35A853)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Letztes Backup", style = MaterialTheme.typography.titleMedium)
-                                RestoreStatusChip("Verfügbar", Color(0xFFE1F1E4), Color(0xFF236B35))
-                            }
-                            Text(
-                                if (lastBackupAt > 0L) formatTimestamp(lastBackupAt) else "Kein Backup-Zeitpunkt verfügbar",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text("NAS-Backup", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "sms" },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                            Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(if (selectedModule == "sms") "●" else "○", color = if (selectedModule == "sms") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "calls" },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                            Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(if (selectedModule == "calls") "●" else "○", color = if (selectedModule == "calls") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "signal" },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+                            Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(if (selectedModule == "signal") "●" else "○", color = if (selectedModule == "signal") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
+                    Text(
+                        "Wähle genau ein Modul aus.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { step = 1 },
+                        enabled = selectedModule.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Weiter") }
                 }
                 1 -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                                Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                Switch(checked = restoreSms, onCheckedChange = { restoreSms = it })
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("${moduleLabel}-Backups auf dem NAS", style = MaterialTheme.typography.titleMedium)
+                        if (!restoreLoading && restoreError.isBlank()) {
+                            RestoreStatusChip(
+                                "${restoreBackups.size} verfügbar",
+                                Color(0xFFE4F3E6),
+                                Color(0xFF236B35)
+                            )
+                        }
+                    }
+                    when {
+                        restoreLoading -> {
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text("NAS-Backups werden ausgelesen …", style = MaterialTheme.typography.bodySmall)
                             }
-                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                                Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                Switch(checked = restoreCalls, onCheckedChange = { restoreCalls = it })
+                        }
+                        restoreError.isNotBlank() -> {
+                            Text(restoreError, color = Color(0xFFB3261E), style = MaterialTheme.typography.bodySmall)
+                        }
+                        restoreBackups.isEmpty() -> {
+                            Text(
+                                "Für dieses Modul wurden auf dem NAS keine Backups gefunden.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                    restoreBackups.forEachIndexed { index, backup ->
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .clickable { selectedBackupPath = backup.path }
+                                                .padding(vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
+                                            Icon(
+                                                if (selectedModule == "signal") Icons.Filled.FolderOpen else if (selectedModule == "sms") Icons.Filled.Sms else Icons.Filled.Call,
+                                                contentDescription = null,
+                                                tint = Color(0xFF2B2418),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(backup.displayTimestamp, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Text("${backup.name} · ${backup.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            if (selectedBackupPath == backup.path) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(19.dp))
+                                            }
+                                        }
+                                        if (index < restoreBackups.lastIndex) {
+                                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFD8CCBA)))
+                                        }
+                                    }
+                                }
                             }
-                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                                Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                Switch(checked = restoreSignal, onCheckedChange = { restoreSignal = it })
-                            }
+                        }
                     }
                     Button(
-                        onClick = { step = if (restoreSms) 2 else 3 },
-                        enabled = anySelected,
+                        onClick = { step = 2 },
+                        enabled = !restoreLoading && restoreError.isBlank() && selectedBackup != null,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
                 }
                 2 -> {
+                    Text("Ausgewähltes Backup: ${selectedBackup?.displayTimestamp.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RestoreModeCard(
+                        selected = restoreMode == "merge",
+                        title = if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge",
+                        description = if (selectedModule == "signal") {
+                            "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten."
+                        } else {
+                            "Nur Einträge ergänzen, die auf dem Gerät noch fehlen. Vorhandene Einträge bleiben unverändert."
+                        },
+                        recommended = true,
+                        symbol = Icons.Filled.FolderOpen,
+                        onClick = { restoreMode = "merge" }
+                    )
+                    RestoreModeCard(
+                        selected = restoreMode == "replace",
+                        title = "Vollständiger Ersatz",
+                        description = if (selectedModule == "signal") {
+                            "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen."
+                        } else {
+                            "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
+                        },
+                        recommended = false,
+                        symbol = Icons.Filled.Folder,
+                        onClick = { restoreMode = "replace" }
+                    )
+                    Button(
+                        onClick = {
+                            if (selectedModule == "sms") step = 3 else {
+                                countdownDone = false
+                                countdownValue = 5
+                                swipeProgress = 0f
+                                step = 4
+                            }
+                        },
+                        enabled = selectedBackup != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Weiter") }
+                }
+                3 -> {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1676,30 +1924,15 @@ private fun RestoreWizard(lastBackupAt: Long) {
                             )
                         }
                     }
-                    Button(onClick = { step = 3 }, modifier = Modifier.fillMaxWidth()) { Text("Weiter") }
-                }
-                3 -> {
-                    if (restoreSignal) {
-                        RestoreModeCard(
-                            selected = signalMode == "merge",
-                            title = "Zusammenführung",
-                            description = "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten.",
-                            recommended = true,
-                            symbol = Icons.Filled.FolderOpen,
-                            onClick = { signalMode = "merge" }
-                        )
-                        RestoreModeCard(
-                            selected = signalMode == "replace",
-                            title = "Vollständiger Ersatz",
-                            description = "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen.",
-                            recommended = false,
-                            symbol = Icons.Filled.Folder,
-                            onClick = { signalMode = "replace" }
-                        )
-                    }
-                    Button(onClick = { countdownDone = false; countdownValue = 5; swipeProgress = 0f; step = 4 }, enabled = anySelected, modifier = Modifier.fillMaxWidth()) {
-                        Text("Zur Bestätigung")
-                    }
+                    Button(
+                        onClick = {
+                            countdownDone = false
+                            countdownValue = 5
+                            swipeProgress = 0f
+                            step = 4
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Weiter") }
                 }
                 4 -> {
                     Card(
@@ -1714,7 +1947,7 @@ private fun RestoreWizard(lastBackupAt: Long) {
                                     Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
                                 }
                                 RestoreStatusChip(
-                                    if (countdownDone) "Abgeschlossen" else "$countdownValue Sekunden",
+                                    if (countdownDone) "Abgeschlossen" else "${countdownValue} Sekunden",
                                     if (countdownDone) Color(0xFFE1F1E4) else Color(0xFFFFE9BD),
                                     if (countdownDone) Color(0xFF236B35) else Color(0xFF805400)
                                 )
@@ -1744,8 +1977,8 @@ private fun RestoreWizard(lastBackupAt: Long) {
                 }
                 5 -> {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = "Erfolgreich", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
-                        Text("Wiederherstellung erfolgreich", style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Simuliert", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
+                        Text("Ablauf simuliert", style = MaterialTheme.typography.titleMedium)
                     }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -1753,12 +1986,20 @@ private fun RestoreWizard(lastBackupAt: Long) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (restoreSms) RestoreResultRow("SMS", "Abgeschlossen")
-                            if (restoreCalls) RestoreResultRow("Anrufliste", "Abgeschlossen")
-                            if (restoreSignal) RestoreResultRow("Signal-Dateien", "Kopiert")
+                            RestoreResultRow(moduleLabel, "Nur simuliert")
+                            Text(
+                                "Ausgewähltes Backup: ${selectedBackup?.displayTimestamp.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "Modus: ${if (restoreMode == "merge") if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge" else "Vollständiger Ersatz"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    if (restoreSms) {
+                    if (selectedModule == "sms") {
                         Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
                         Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1766,16 +2007,16 @@ private fun RestoreWizard(lastBackupAt: Long) {
                     Button(
                         onClick = {
                             step = 0
-                            restoreSms = false
-                            restoreCalls = false
-                            restoreSignal = false
-                            signalMode = "merge"
+                            selectedModule = ""
+                            restoreBackups = emptyList()
+                            selectedBackupPath = ""
+                            restoreMode = "merge"
                             countdownDone = false
                             countdownValue = 5
                             swipeProgress = 0f
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (restoreSms) "Abschließen" else "Zurück zum Anfang") }
+                    ) { Text("Abschließen") }
                 }
             }
 

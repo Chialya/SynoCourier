@@ -1742,30 +1742,55 @@ private fun RestoreWizard(config: BackupConfig?) {
 
             when (step) {
                 0 -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "sms" },
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RestoreModuleCard(
+                            modifier = Modifier.weight(1f),
+                            title = "SMS",
+                            selected = selectedModule == "sms",
+                            onClick = { selectedModule = "sms" }
                         ) {
-                            Icon(Icons.Filled.Sms, contentDescription = "SMS", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  SMS", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text(if (selectedModule == "sms") "●" else "○", color = if (selectedModule == "sms") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(
+                                Icons.Filled.Sms,
+                                contentDescription = null,
+                                tint = if (selectedModule == "sms") Color(0xFF236B35) else Color(0xFF777777),
+                                modifier = Modifier.size(48.dp)
+                            )
                         }
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "calls" },
-                            verticalAlignment = Alignment.CenterVertically
+                        RestoreModuleCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Anrufliste",
+                            selected = selectedModule == "calls",
+                            onClick = { selectedModule = "calls" }
                         ) {
-                            Icon(Icons.Filled.Call, contentDescription = "Anrufliste", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  Anrufliste", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text(if (selectedModule == "calls") "●" else "○", color = if (selectedModule == "calls") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(Modifier.size(48.dp)) {
+                                Icon(
+                                    Icons.Filled.Call,
+                                    contentDescription = null,
+                                    tint = if (selectedModule == "calls") Color(0xFF236B35) else Color(0xFF777777),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Icon(
+                                    Icons.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = if (selectedModule == "calls") Color(0xFF236B35) else Color(0xFF777777),
+                                    modifier = Modifier.align(Alignment.TopEnd).size(21.dp)
+                                        .graphicsLayer { rotationZ = 135f }
+                                )
+                            }
                         }
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp).clickable { selectedModule = "signal" },
-                            verticalAlignment = Alignment.CenterVertically
+                        RestoreModuleCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Signal",
+                            selected = selectedModule == "signal",
+                            onClick = { selectedModule = "signal" }
                         ) {
-                            Icon(Icons.Filled.Folder, contentDescription = "Signal", tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
-                            Text("  Signal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text(if (selectedModule == "signal") "●" else "○", color = if (selectedModule == "signal") Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            SignalRestoreIcon(
+                                tint = if (selectedModule == "signal") Color(0xFF236B35) else Color(0xFF777777),
+                                modifier = Modifier.size(48.dp)
+                            )
                         }
                     }
                     Text(
@@ -2038,6 +2063,76 @@ private fun RestoreWizard(config: BackupConfig?) {
                 Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun RestoreModuleCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
+    Card(
+        modifier = modifier.height(132.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) Color(0xFFE4EAD9) else Color(0xFFE7E7E7)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) Color(0xFF35A853) else Color(0xFFCCCCCC)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            icon()
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignalRestoreIcon(tint: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val unit = size.minDimension
+        drawCircle(
+            color = tint,
+            radius = unit * 0.37f,
+            center = center,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = unit * 0.085f,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                    floatArrayOf(unit * 0.15f, unit * 0.09f)
+                )
+            )
+        )
+        drawCircle(color = tint, radius = unit * 0.265f, center = center)
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(unit * 0.31f, unit * 0.68f),
+            end = androidx.compose.ui.geometry.Offset(unit * 0.19f, unit * 0.84f),
+            strokeWidth = unit * 0.10f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(unit * 0.19f, unit * 0.84f),
+            end = androidx.compose.ui.geometry.Offset(unit * 0.22f, unit * 0.65f),
+            strokeWidth = unit * 0.10f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
     }
 }
 

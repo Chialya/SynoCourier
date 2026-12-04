@@ -654,6 +654,7 @@ private fun BackupScreen() {
                 status = outcome.message
                 if (!outcome.skipped) {
                     BackupRuntimeSettings.recordRun(context, outcome.ok, outcome.message)
+                    status = BackupRuntimeSettings.lastRunMessage(context)
                     lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                     lastRunOk = outcome.ok
                     Notifier.show(context, outcome.ok, outcome.message)

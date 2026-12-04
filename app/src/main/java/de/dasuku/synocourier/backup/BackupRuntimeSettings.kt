@@ -10,6 +10,7 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_AT = "last_run_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
+    private const val KEY_SIGNAL_DIAGNOSTICS = "signal_diagnostics"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -28,6 +29,16 @@ object BackupRuntimeSettings {
         prefs(context).edit().putInt(KEY_SCHEDULE_TOGGLE, value).apply()
     }
 
+    fun beginSignalDiagnostics(context: Context) {
+        prefs(context).edit().putString(KEY_SIGNAL_DIAGNOSTICS, "").apply()
+    }
+
+    fun appendSignalDiagnostic(context: Context, line: String) {
+        val p = prefs(context)
+        val old = p.getString(KEY_SIGNAL_DIAGNOSTICS, "").orEmpty()
+        p.edit().putString(KEY_SIGNAL_DIAGNOSTICS, (old + line + "\n").takeLast(12000)).apply()
+    }
+
     fun recordRun(context: Context, ok: Boolean, message: String) {
         prefs(context).edit()
             .putLong(KEY_LAST_RUN_AT, System.currentTimeMillis())
@@ -42,6 +53,10 @@ object BackupRuntimeSettings {
     fun lastRunOk(context: Context): Boolean =
         prefs(context).getBoolean(KEY_LAST_RUN_OK, false)
 
-    fun lastRunMessage(context: Context): String =
-        prefs(context).getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()
+    fun lastRunMessage(context: Context): String {
+        val p = prefs(context)
+        val message = p.getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()
+        val diagnostics = p.getString(KEY_SIGNAL_DIAGNOSTICS, "").orEmpty().trim()
+        return if (diagnostics.isBlank()) message else "$message\n\nSignal-Protokoll:\n$diagnostics"
+    }
 }

@@ -23,7 +23,10 @@ object SignalBackupSynchronizer {
     @Volatile private var diagnosticContext: Context? = null
 
     private fun saveDiagnostic(line: String) {
-        diagnosticContext?.let { BackupRuntimeSettings.appendSignalDiagnostic(it, line) }
+        diagnosticContext?.let {
+            BackupRuntimeSettings.appendSignalDiagnostic(it, line)
+            BackupLog.event(it, "SIGNAL", line)
+        }
     }
 
     private inline fun <T> diagnosticStep(label: String, action: () -> T): T {
@@ -115,8 +118,14 @@ object SignalBackupSynchronizer {
         val remoteSummary = diagnosticStep("NAS-Signal-Dateistatistik ermitteln") {
             client.searchSummary(remoteRoot)
         }
-        val filesChanged = localSummary.count != remoteSummary.count.toLong() ||
-            localSummary.totalSize != remoteSummary.totalSize
+        val countDelta = localSummary.count - remoteSummary.count.toLong()
+        val sizeDelta = localSummary.totalSize - remoteSummary.totalSize
+        val filesChanged = countDelta != 0L || sizeDelta != 0L
+        saveDiagnostic(
+            "Statistikvergleich: lokal ${localSummary.count} Dateien/${localSummary.totalSize} Byte; " +
+                "NAS ${remoteSummary.count} Dateien/${remoteSummary.totalSize} Byte; " +
+                "Differenz ${countDelta} Dateien/${sizeDelta} Byte; rekursiver Scan erforderlich=$filesChanged"
+        )
 
         if (!filesChanged) {
             // Die neue datierte Nachrichtensicherung übertragen, ohne den Ordner 'files' anzufassen.
@@ -137,13 +146,16 @@ object SignalBackupSynchronizer {
         }
 
         // Erst bei abweichender Dateistatistik erfolgt der vollständige Pfadvergleich.
+        saveDiagnostic("Statistik weicht ab; starte vollständigen Abgleich. Löschungen bleiben bis zur erneuten Bestandsprüfung gesperrt.")
         val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' vollständig einlesen") {
             scanLocal(app, uri)
         }
+        saveDiagnostic("Lokaler Bestand: ${local.dirs.size} Ordner, ${local.files.size} Dateien")
 
         val remote = diagnosticStep("NAS-Ordner '$remoteRoot' rekursiv einlesen") {
             scanRemote(client, remoteRoot)
         }
+        saveDiagnostic("NAS-Bestand: ${remote.dirs.size} Ordner, ${remote.files.size} Dateien")
         val newest = newest(local.backups + remote.backups)
 
         // Nur bereits vorhandene Dateien vergleichen; fehlende Dateien werden anschließend hochgeladen.

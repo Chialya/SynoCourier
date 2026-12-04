@@ -197,7 +197,7 @@ object SignalBackupSynchronizer {
                 }
                 val parent = if (parentRel.isBlank()) filesRoot else "$filesRoot/$parentRel"
                 val name = rel.substringAfterLast('/')
-                diagnosticStep("NAS-Ordner '$remoteRoot/$rel' anlegen") {
+                diagnosticStep("NAS-Ordner '$filesRoot/$rel' anlegen") {
                     client.createFolder(parent, name)
                 }
                 knownDirs.add(rel)
@@ -239,6 +239,17 @@ object SignalBackupSynchronizer {
 
         // Ohne Bereinigungsbedarf sind die Anfangsscans und Einzelprüfungen ausreichend.
         if (staleFiles.isEmpty() && staleDirs.isEmpty()) {
+            val missingBackups = localBackupFolders.filter { it.name !in remoteBackupNames }
+            missingBackups.forEach { folder ->
+                diagnosticStep("Neuen Signal-Nachrichtenordner '${folder.name}' übertragen") {
+                    uploadLocalFolder(app, uri, folder, remoteRoot, client)
+                }
+            }
+            (remoteBackupNames - retainedBackupNames).forEach { stale ->
+                diagnosticStep("Veralteten Signal-Nachrichtenordner '$stale' entfernen") {
+                    client.deletePath("$remoteRoot/$stale", true)
+                }
+            }
             rememberSyncedBackup(app, base, newestLocalBackup)
             return if (newest == null) {
                 "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
@@ -264,12 +275,12 @@ object SignalBackupSynchronizer {
             verifyFiles(local, remoteBeforeDelete)
         }
 
-        remoteBeforeDelete.files.keys.filter { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) }.forEach {
+        remoteBeforeDelete.files.keys.filter { it !in local.files }.forEach {
             diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
                 client.deletePath("$filesRoot/$it", false)
             }
         }
-        remoteBeforeDelete.dirs.filter { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }
+        remoteBeforeDelete.dirs.filter { it !in local.dirs }
             .sortedByDescending { it.count { ch -> ch == '/' } }
             .forEach {
                 diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
@@ -278,7 +289,7 @@ object SignalBackupSynchronizer {
             }
 
         val finalRemote = diagnosticStep("Abschließenden NAS-Bestand einlesen") {
-            scanRemote(client, remoteRoot)
+            scanRemote(client, filesRoot)
         }
         diagnosticStep("Abschließende Größen- und Bestandsprüfung") {
             verifyFiles(local, finalRemote)
@@ -287,8 +298,19 @@ object SignalBackupSynchronizer {
             finalRemote.dirs.any { it !in local.dirs }) {
             throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
         }
-        rememberSyncedBackup(app, base, newest)
-        return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+        val missingBackups = localBackupFolders.filter { it.name !in remoteBackupNames }
+        missingBackups.forEach { folder ->
+            diagnosticStep("Neuen Signal-Nachrichtenordner '${folder.name}' übertragen") {
+                uploadLocalFolder(app, uri, folder, remoteRoot, client)
+            }
+        }
+        (remoteBackupNames - retainedBackupNames).forEach { stale ->
+            diagnosticStep("Veralteten Signal-Nachrichtenordner '$stale' entfernen") {
+                client.deletePath("$remoteRoot/$stale", true)
+            }
+        }
+        rememberSyncedBackup(app, base, newestLocalBackup)
+        return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newestLocalBackup."
     }
 
     private fun listLocalBackupFolders(context: Context, tree: Uri): List<LocalBackupFolder> {

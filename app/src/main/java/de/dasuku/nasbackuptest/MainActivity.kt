@@ -1756,7 +1756,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 painter = painterResource(R.drawable.ic_restore_sms),
                                 contentDescription = "SMS",
                                 tint = Color.Black,
-                                modifier = Modifier.size(46.dp)
+                                modifier = Modifier.size(50.dp)
                             )
                         }
                         RestoreModuleCard(
@@ -1796,7 +1796,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 painter = painterResource(R.drawable.ic_restore_whatsapp),
                                 contentDescription = "WhatsApp (noch nicht verfügbar)",
                                 tint = Color.Black,
-                                modifier = Modifier.size(46.dp)
+                                modifier = Modifier.size(38.dp)
                             )
                         }
                     }

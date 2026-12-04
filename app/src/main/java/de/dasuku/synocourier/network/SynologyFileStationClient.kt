@@ -177,46 +177,28 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     fun searchSummary(folder: String): SearchSummary {
         requireSession()
-        if (searchVersion < 2) throw NasException("DSM unterstützt die rekursive FileStation-Suche nicht.", false)
-        val started = post(searchPath, form(
-            "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
-            "method" to "start", "folder_path" to JSONArray().put(folder).toString(),
-            "recursive" to "true", "filetype" to "file"
-        ))
-        ensureSuccess(started, "Rekursive NAS-Dateisuche starten")
-        val taskId = started.optJSONObject("data")?.optString("taskid").orEmpty()
-        if (taskId.isBlank()) throw NasException("NAS lieferte keine Suchauftrags-ID.", false)
-        try {
-            repeat(240) {
-                val result = post(searchPath, form(
-                    "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
-                    "method" to "list", "taskid" to taskId, "offset" to "0", "limit" to "1",
-                    "sort_by" to "crtime", "sort_direction" to "desc", "filetype" to "file"
-                ))
-                ensureSuccess(result, "Rekursive NAS-Dateisuche abfragen")
-                val data = result.optJSONObject("data") ?: throw NasException("NAS lieferte keine Suchergebnisse.", false)
-                if (data.optBoolean("finished", false)) {
-                    val count = data.optInt("total", -1)
-                    if (count < 0) throw NasException("NAS lieferte keine gültige Dateianzahl.", false)
-                    val files = data.optJSONArray("files")
-                    val newest = files?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() }
-                    if (count > 0 && newest == null) throw NasException("NAS lieferte keine neueste Datei.", false)
-                    return SearchSummary(count, newest)
+        val visited = hashSetOf<String>()
+        var count = 0
+        var newest: Pair<Long, String>? = null
+
+        fun walk(path: String) {
+            if (!visited.add(path)) throw NasException("Zyklische NAS-Ordnerstruktur bei '$path'.", false)
+            listDirectory(path).forEach { entry ->
+                if (entry.isDirectory) {
+                    walk(entry.path)
+                } else {
+                    count++
+                    val created = entry.creationTimeMillis
+                    if (created != null && (newest == null || created > newest!!.first ||
+                            (created == newest!!.first && entry.name > newest!!.second))) {
+                        newest = created to entry.name
+                    }
                 }
-                Thread.sleep(250)
-            }
-            throw NasException("Zeitüberschreitung bei der rekursiven NAS-Dateisuche.", true)
-        } finally {
-            try {
-                val clean = post(searchPath, form(
-                    "api" to "SYNO.FileStation.Search", "version" to searchVersion.toString(),
-                    "method" to "clean", "taskid" to taskId
-                ))
-                ensureSuccess(clean, "NAS-Suchauftrag bereinigen")
-            } catch (e: Exception) {
-                Log.w("SynologyFileStation", "NAS-Suchauftrag konnte nicht bereinigt werden: ${e.message}")
             }
         }
+
+        walk(folder)
+        return SearchSummary(count, newest?.second)
     }
 
     fun listDirectory(folder: String): List<RemoteEntry> {

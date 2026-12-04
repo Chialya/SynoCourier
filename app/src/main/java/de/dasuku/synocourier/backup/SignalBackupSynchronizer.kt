@@ -509,7 +509,7 @@ object SignalBackupSynchronizer {
                 val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
                 while (c.moveToNext()) {
                     val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID in 'files'.")
-                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\\\') }
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
                         ?: throw IOException("Ungültiger Dateiname im Signal-Dateibestand 'files'.")
                     val rel = if (prefix.isBlank()) name else "$prefix/$name"
                     if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {

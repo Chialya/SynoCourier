@@ -39,15 +39,19 @@ object BackupManager {
 
         val appContext = context.applicationContext
         val backupStarted = System.nanoTime()
+        BackupLog.begin(context.applicationContext)
+        BackupLog.event(context.applicationContext, "KONFIGURATION", "Backup-Sperre erhalten; Vorgang initialisiert")
         val exportDirectory = File(appContext.cacheDir, "synocourier-export")
         var client: SynologyFileStationClient? = null
 
         try {
             config.validate()
+            BackupLog.event(appContext, "KONFIGURATION", "Zielpfad: ${config.targetPath}")
             val modulePreferences = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
             val smsEnabled = modulePreferences.getBoolean("sms_enabled", false)
             val callLogEnabled = modulePreferences.getBoolean("call_log_enabled", false)
             val signalEnabled = modulePreferences.getBoolean("signal_enabled", false)
+            BackupLog.event(appContext, "MODULE", "Aktiv: SMS=$smsEnabled, Anrufliste=$callLogEnabled, Signal=$signalEnabled")
 
             if (!smsEnabled && !callLogEnabled && !signalEnabled) {
                 return Outcome(false, false, true, "Kein Backup-Modul aktiviert. Es wurde nichts gesichert.")
@@ -80,8 +84,11 @@ object BackupManager {
             val loginStarted = System.nanoTime()
             nasClient.login()
             val loginElapsed = elapsedMs(loginStarted)
+            BackupLog.step(appContext, "DSM-Anmeldung", loginStarted, "erfolgreich")
 
+            val baseListStarted = System.nanoTime()
             val remoteBaseEntries = nasClient.listDirectory(basePath)
+            BackupLog.step(appContext, "NAS-Zielordner auflisten", baseListStarted, "${remoteBaseEntries.size} Einträge")
             var uploadsSkipped = 0
             val exportStarted = System.nanoTime()
 
@@ -130,6 +137,7 @@ object BackupManager {
                 }
             }
             val exportElapsed = elapsedMs(exportStarted)
+            BackupLog.step(appContext, "SMS-/Anruflisten-Export und Hashvergleich", exportStarted, "${exports.size} Dateien zum Upload; $uploadsSkipped unverändert")
 
             var allSizesVerified = true
             var uploadsPerformed = 0
@@ -142,6 +150,7 @@ object BackupManager {
                 }
             }
             val transferElapsed = elapsedMs(transferStarted)
+            BackupLog.step(appContext, "SMS-/Anruflisten-Übertragung und Größenprüfung", transferStarted, "$uploadsPerformed Uploads; Größenprüfung vollständig=$allSizesVerified")
 
             if (!allSizesVerified) throw IOException("Mindestens eine neue Backup-Datei konnte auf der NAS nicht vollständig bestätigt werden. Alte Backups bleiben erhalten.")
             if (smsEnabled) cleanupDatedFiles(nasClient, "$basePath/SMS", "sms_")
@@ -150,22 +159,29 @@ object BackupManager {
             val signalStarted = System.nanoTime()
             val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, nasClient, basePath) else ""
             val signalElapsed = elapsedMs(signalStarted)
+            BackupLog.step(appContext, "Signal-Synchronisierung", signalStarted, if (signalEnabled) signalSummary else "Modul deaktiviert")
             Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + nasClient.listMetrics())
             val verification = if (allSizesVerified) {
                 "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
             } else {
                 "Die Uploads wurden bestätigt; eine Größenprüfung war für mindestens eine Datei nicht verfügbar."
             }
+            BackupLog.event(appContext, "ERGEBNIS", "Backup erfolgreich; Gesamtzeit ${elapsedMs(backupStarted)} ms; ${nasClient.listMetrics()}")
             return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification" + if (signalSummary.isNotBlank()) " $signalSummary" else "")
         } catch (e: SecurityException) {
+            BackupLog.failure(appContext, "ANDROID", e)
             return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
         } catch (e: NasException) {
+            BackupLog.failure(appContext, "NAS", e)
             return Outcome(false, e.retryable, false, e.message ?: "NAS-Kommunikation fehlgeschlagen.")
         } catch (e: IOException) {
+            BackupLog.failure(appContext, "DATEISYSTEM", e)
             return Outcome(false, false, false, "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}.")
         } catch (e: Exception) {
+            BackupLog.failure(appContext, "BACKUP", e)
             return Outcome(false, false, false, "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}.")
         } finally {
+            BackupLog.event(appContext, "BACKUP", "Vorgang beendet; Gesamtdauer ${elapsedMs(backupStarted)} ms")
             client?.logoutQuietly()
             deleteContents(exportDirectory)
             lock.unlock()

@@ -22,11 +22,14 @@ object SignalBackupSynchronizer {
     private const val TAG = "SignalBackup"
 
     private inline fun <T> diagnosticStep(label: String, action: () -> T): T {
+        val started = System.nanoTime()
         try {
-            return action()
+            val result = action()
+            Log.i(TAG, "$label abgeschlossen in ${(System.nanoTime() - started) / 1_000_000L} ms")
+            return result
         } catch (e: Exception) {
             val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            Log.e(TAG, "$label: $detail", e)
+            Log.e(TAG, "$label nach ${(System.nanoTime() - started) / 1_000_000L} ms fehlgeschlagen: $detail", e)
             throw NasException(
                 "Signal-Synchronisierung – $label fehlgeschlagen: $detail",
                 (e as? NasException)?.retryable ?: false,
@@ -46,6 +49,8 @@ object SignalBackupSynchronizer {
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
 
     fun sync(context: Context, client: SynologyFileStationClient, base: String): String {
+        val syncStarted = System.nanoTime()
+        Log.i(TAG, "Signal-Synchronisierung gestartet")
         val app = context.applicationContext
         val uri = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
             .getString("signal_folder_uri", null)?.let(Uri::parse)
@@ -85,6 +90,7 @@ object SignalBackupSynchronizer {
         val localBackupNames = localBackupFolders.map { it.name }.toSet()
         val retainedBackupNames = determineRetainedBackupNames(localBackupNames, remoteBackupNames)
         if (localBackupNames == remoteBackupNames) {
+            Log.i(TAG, "Keine Änderungen an den Signal-Nachrichtenordnern; Gesamtdauer bis zum Abbruch: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms")
             return "Signal: keine neue Signal-Sicherung; Dateiprüfung übersprungen."
         }
 

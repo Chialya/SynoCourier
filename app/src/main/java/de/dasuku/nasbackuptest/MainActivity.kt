@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -120,6 +121,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
+import de.dasuku.synocourier.backup.BackupLog
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
@@ -210,6 +212,23 @@ private fun BackupScreen() {
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()
+    var logText by remember { mutableStateOf(BackupLog.read(context)) }
+    val logExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(BackupLog.read(context))
+                } ?: throw java.io.IOException("Logdatei konnte nicht geschrieben werden.")
+            }.onSuccess {
+                logText = BackupLog.read(context)
+                android.widget.Toast.makeText(context, "Logdatei gespeichert.", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure { error ->
+                android.widget.Toast.makeText(context, "Logdatei konnte nicht gespeichert werden: " + error.message, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val focusManager = LocalFocusManager.current
     val switchColors = SwitchDefaults.colors(
         uncheckedThumbColor = Color(0xFF2B2418),
@@ -422,6 +441,7 @@ private fun BackupScreen() {
             lastRunAt = BackupRuntimeSettings.lastRunAt(context)
             lastRunOk = BackupRuntimeSettings.lastRunOk(context)
             status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+            logText = BackupLog.read(context)
         }
         }
         lifecycleOwner?.lifecycle?.addObserver(observer)
@@ -657,6 +677,7 @@ private fun BackupScreen() {
                     status = BackupRuntimeSettings.lastRunMessage(context)
                     lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                     lastRunOk = outcome.ok
+                    logText = BackupLog.read(context)
                     Notifier.show(context, outcome.ok, outcome.message)
                 }
             } catch (e: Exception) {
@@ -664,6 +685,7 @@ private fun BackupScreen() {
                 BackupRuntimeSettings.recordRun(context, false, status)
                 lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                 lastRunOk = false
+                logText = BackupLog.read(context)
                 Notifier.show(context, false, status)
             } finally {
                 busy = false
@@ -695,7 +717,7 @@ private fun BackupScreen() {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        listOf("Startseite", "Berechtigungen", "Verbindung", "Backup", "Wiederherstellung", "Über").forEachIndexed { index, label ->
+                        listOf("Startseite", "Berechtigungen", "Verbindung", "Backup", "Wiederherstellung", "Über", "Log").forEachIndexed { index, label ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = index + 1; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
@@ -1406,6 +1428,35 @@ private fun BackupScreen() {
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
             )
             RestoreWizard(config = savedConfig?.takeIf { connectionTestSuccessful })
+        }
+
+        if (currentPage == 7) {
+            logText = BackupLog.read(context)
+            Text("Log", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { logText = BackupLog.read(context) }, modifier = Modifier.weight(1f)) {
+                    Text("Aktualisieren")
+                }
+                Button(
+                    onClick = { logExportLauncher.launch("SynoCourier-Backup-Log.txt") },
+                    modifier = Modifier.weight(1f),
+                    enabled = logText.isNotBlank()
+                ) { Text("Als TXT speichern") }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = logText.ifBlank { "Noch kein Backup-Protokoll vorhanden." },
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF2B2418)
+                    )
+                }
+            }
         }
 
         if (currentPage == 6) {

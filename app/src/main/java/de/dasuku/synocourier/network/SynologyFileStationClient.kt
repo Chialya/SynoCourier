@@ -192,7 +192,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "api" to "SYNO.FileStation.DirSize",
                 "version" to dirSizeVersion.toString(),
                 "method" to "status",
-                "taskid" to taskId
+                "taskid" to JSONObject.quote(taskId)
             ))
             ensureSuccess(status, "NAS-Ordnerstatistik abfragen")
             val data = status.optJSONObject("data")

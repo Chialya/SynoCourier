@@ -90,10 +90,28 @@ object SignalBackupSynchronizer {
             }
         }
 
-        // Zuerst ausschließlich die beiden Signal-Nachrichtenordner vergleichen.
+        // Der Zeitstempel der neuesten lokalen Nachrichtensicherung ist der Änderungsindikator.
+        // Solange diese Sicherung bereits erfolgreich synchronisiert wurde, bleibt 'files'
+        // vollständig unangetastet: keine NAS-Auflistung, keine Statistik und kein Dateisc scan.
         val localBackupFolders = diagnosticStep("Lokale Signal-Nachrichtenordner ermitteln") {
             listLocalBackupFolders(app, uri)
         }
+        val localBackupNames = localBackupFolders.map { it.name }.toSet()
+        val newestLocalBackup = newest(localBackupNames)
+            ?: throw IOException("Neuester Signal-Nachrichtenordner konnte nicht bestimmt werden.")
+        val lastSyncedBackup = app.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
+            .getString("last_synced_backup:$base", null)
+
+        if (newestLocalBackup == lastSyncedBackup) {
+            val totalLine = "Keine neue Signal-Chat-Sicherung (zuletzt synchronisiert: $newestLocalBackup); " +
+                "'files' vollständig übersprungen; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
+            Log.i(TAG, totalLine)
+            saveDiagnostic(totalLine)
+            return "Signal: keine neuen Chatnachrichten; 'files' nicht geprüft."
+        }
+
+        // Erst bei einer neuen Nachrichtensicherung wird der NAS-Nachrichtenbestand
+        // ermittelt und anschließend ausschließlich 'files' auf Änderungen geprüft.
         val remoteBackupNames = if (rootEntry == null) emptySet() else
             diagnosticStep("NAS-Nachrichtenordner ermitteln") {
                 client.listDirectory(remoteRoot).filter { it.isDirectory && it.name.startsWith(PREFIX) }
@@ -102,16 +120,8 @@ object SignalBackupSynchronizer {
                         entry.name
                     }.toSet()
             }
-        val localBackupNames = localBackupFolders.map { it.name }.toSet()
         val retainedBackupNames = determineRetainedBackupNames(localBackupNames, remoteBackupNames)
-        if (localBackupNames == remoteBackupNames) {
-            val totalLine = "Keine Änderungen an den Signal-Nachrichtenordnern; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
-            Log.i(TAG, totalLine)
-            saveDiagnostic(totalLine)
-            return "Signal: keine neue Signal-Sicherung; Dateiprüfung übersprungen."
-        }
 
-        // Nur bei abweichenden Nachrichtenordnern werden Dateianzahl und neueste Datei geprüft.
         val localSummary = diagnosticStep("Lokale Statistik des Signal-Dateibestands 'files' ermitteln") {
             summarizeLocalFiles(app, uri)
         }
@@ -140,8 +150,7 @@ object SignalBackupSynchronizer {
                     client.deletePath("$remoteRoot/$stale", true)
                 }
             }
-            val newestBackup = newest(localBackupNames)
-            if (newestBackup != null) rememberSyncedBackup(app, base, newestBackup)
+            rememberSyncedBackup(app, base, newestLocalBackup)
             return "Signal: Nachrichtenordner aktualisiert; 'files' unverändert."
         }
 
@@ -156,7 +165,7 @@ object SignalBackupSynchronizer {
             scanRemote(client, remoteRoot)
         }
         saveDiagnostic("NAS-Bestand: ${remote.dirs.size} Ordner, ${remote.files.size} Dateien")
-        val newest = newest(local.backups + remote.backups)
+        val newest = newestLocalBackup
 
         // Nur bereits vorhandene Dateien vergleichen; fehlende Dateien werden anschließend hochgeladen.
         local.files.forEach { (path, file) ->
@@ -229,7 +238,7 @@ object SignalBackupSynchronizer {
 
         // Ohne Bereinigungsbedarf sind die Anfangsscans und Einzelprüfungen ausreichend.
         if (staleFiles.isEmpty() && staleDirs.isEmpty()) {
-            if (newest != null) rememberSyncedBackup(app, base, newest)
+            rememberSyncedBackup(app, base, newestLocalBackup)
             return if (newest == null) {
                 "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
             } else {

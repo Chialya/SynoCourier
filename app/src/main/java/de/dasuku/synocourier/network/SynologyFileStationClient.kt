@@ -74,8 +74,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var deleteVersion = 2
     private var md5Path = "entry.cgi"
     private var md5Version = 0
-    private var searchPath = "entry.cgi"
-    private var searchVersion = 0
+    private var dirSizePath = "entry.cgi"
+    private var dirSizeVersion = 0
     private var sessionId: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
     @Volatile private var directoryListCalls: Long = 0
@@ -173,32 +173,41 @@ class SynologyFileStationClient(private val context: Context, private val config
         val size: Long,
         val creationTimeMillis: Long? = null
     )
-    data class SearchSummary(val count: Int, val newestFileName: String?)
+    data class SearchSummary(val count: Int, val totalSize: Long)
 
     fun searchSummary(folder: String): SearchSummary {
         requireSession()
-        val visited = hashSetOf<String>()
-        var count = 0
-        var newest: Pair<Long, String>? = null
-
-        fun walk(path: String) {
-            if (!visited.add(path)) throw NasException("Zyklische NAS-Ordnerstruktur bei '$path'.", false)
-            listDirectory(path).forEach { entry ->
-                if (entry.isDirectory) {
-                    walk(entry.path)
-                } else {
-                    count++
-                    val created = entry.creationTimeMillis
-                    if (created != null && (newest == null || created > newest!!.first ||
-                            (created == newest!!.first && entry.name > newest!!.second))) {
-                        newest = created to entry.name
-                    }
+        if (dirSizeVersion < 2) throw NasException("DSM stellt SYNO.FileStation.DirSize nicht bereit.", false)
+        val started = post(dirSizePath, form(
+            "api" to "SYNO.FileStation.DirSize",
+            "version" to dirSizeVersion.toString(),
+            "method" to "start",
+            "path" to JSONArray().put(folder).toString()
+        ))
+        ensureSuccess(started, "NAS-Ordnerstatistik starten")
+        val taskId = started.optJSONObject("data")?.optString("taskid").orEmpty()
+        if (taskId.isBlank()) throw NasException("NAS lieferte keine DirSize-Auftrags-ID.", false)
+        repeat(240) {
+            val status = post(dirSizePath, form(
+                "api" to "SYNO.FileStation.DirSize",
+                "version" to dirSizeVersion.toString(),
+                "method" to "status",
+                "taskid" to taskId
+            ))
+            ensureSuccess(status, "NAS-Ordnerstatistik abfragen")
+            val data = status.optJSONObject("data")
+                ?: throw NasException("NAS lieferte keinen DirSize-Status.", false)
+            if (data.optBoolean("finished", false)) {
+                val count = data.optInt("num_file", -1)
+                val totalSize = data.optLong("total_size", -1L)
+                if (count < 0 || totalSize < 0L) {
+                    throw NasException("NAS lieferte keine gültige DirSize-Dateistatistik.", false)
                 }
+                return SearchSummary(count, totalSize)
             }
+            Thread.sleep(250)
         }
-
-        walk(folder)
-        return SearchSummary(count, newest?.second)
+        throw NasException("Zeitüberschreitung bei der NAS-Ordnerstatistik.", true)
     }
 
     fun listDirectory(folder: String): List<RemoteEntry> {
@@ -362,7 +371,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.Search"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -377,7 +386,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
         val delete = data.optJSONObject("SYNO.FileStation.Delete")
         val md5 = data.optJSONObject("SYNO.FileStation.MD5")
-        val search = data.optJSONObject("SYNO.FileStation.Search")
+        val dirSize = data.optJSONObject("SYNO.FileStation.DirSize")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -407,10 +416,10 @@ class SynologyFileStationClient(private val context: Context, private val config
             md5Version = md5.optInt("maxVersion", 0).coerceAtMost(2)
         } else md5Version = 0
 
-        if (search != null) {
-            searchPath = normalizeApiPath(search.optString("path", searchPath))
-            searchVersion = search.optInt("maxVersion", 0).coerceAtMost(2)
-        } else searchVersion = 0
+        if (dirSize != null) {
+            dirSizePath = normalizeApiPath(dirSize.optString("path", dirSizePath))
+            dirSizeVersion = dirSize.optInt("maxVersion", 0).coerceAtMost(2)
+        } else dirSizeVersion = 0
     }
 
     private fun get(pathAndQuery: String): JSONObject {

@@ -41,7 +41,7 @@ object SignalBackupSynchronizer {
     )
     private data class LocalFile(val uri: Uri, val size: Long)
     private data class LocalBackupFolder(val name: String, val documentId: String)
-    private data class LocalSummary(val count: Int, val newestFileName: String?)
+    private data class LocalSummary(val count: Int, val totalSize: Long)
     private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
 
@@ -96,7 +96,7 @@ object SignalBackupSynchronizer {
             client.searchSummary(remoteRoot)
         }
         val filesChanged = localSummary.count != remoteSummary.count ||
-            localSummary.newestFileName != remoteSummary.newestFileName
+            localSummary.totalSize != remoteSummary.totalSize
 
         if (!filesChanged) {
             // Die neue datierte Nachrichtensicherung übertragen, ohne den Ordner 'files' anzufassen.
@@ -274,20 +274,19 @@ object SignalBackupSynchronizer {
 
     private fun summarizeLocalFiles(context: Context, tree: Uri): LocalSummary {
         var count = 0
-        var newestTime = Long.MIN_VALUE
-        var newestName: String? = null
+        var totalSize = 0L
         val visited = hashSetOf<String>()
         fun walk(parentId: String) {
             if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Verzeichnis.")
             val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_LAST_MODIFIED)
+            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
             val cursor = context.contentResolver.query(childUri, columns, null, null, null)
                 ?: throw IOException("Signal-Dateistatistik konnte nicht gelesen werden.")
             cursor.use { c ->
                 val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
                 val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
                 val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-                val modifiedCol = c.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
+                val sizeCol = c.getColumnIndex(Document.COLUMN_SIZE)
                 while (c.moveToNext()) {
                     val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
                         ?: throw IOException("Ungültiger Eintrag im Signal-Verzeichnis.")
@@ -295,18 +294,16 @@ object SignalBackupSynchronizer {
                     if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
                         walk(id)
                     } else {
+                        val size = if (sizeCol >= 0 && !c.isNull(sizeCol)) c.getLong(sizeCol) else -1L
+                        if (size < 0L) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
                         count++
-                        val modified = if (modifiedCol >= 0 && !c.isNull(modifiedCol)) c.getLong(modifiedCol) else 0L
-                        if (modified > newestTime || (modified == newestTime && (newestName == null || name > newestName!!))) {
-                            newestTime = modified
-                            newestName = name
-                        }
+                        totalSize += size
                     }
                 }
             }
         }
         walk(DocumentsContract.getTreeDocumentId(tree))
-        return LocalSummary(count, newestName)
+        return LocalSummary(count, totalSize)
     }
 
     private fun uploadLocalFolder(

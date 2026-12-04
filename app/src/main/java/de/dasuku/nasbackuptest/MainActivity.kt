@@ -2086,13 +2086,13 @@ private fun RestoreModuleCard(
         modifier = modifier.height(126.dp)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) Color(0xFFE4EAD9) else Color(0xFFE7E7E7)
+            containerColor = Color.Transparent
         ),
         border = androidx.compose.foundation.BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) Color(0xFF35A853) else Color(0xFFCCCCCC)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp),

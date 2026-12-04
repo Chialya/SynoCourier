@@ -41,7 +41,7 @@ object SignalBackupSynchronizer {
     )
     private data class LocalFile(val uri: Uri, val size: Long)
     private data class LocalBackupFolder(val name: String, val documentId: String)
-    private data class LocalSummary(val count: Int, val totalSize: Long)
+    private data class LocalSummary(val count: Long, val totalSize: Long)
     private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
 
@@ -95,7 +95,7 @@ object SignalBackupSynchronizer {
         val remoteSummary = diagnosticStep("NAS-Signal-Dateistatistik ermitteln") {
             client.searchSummary(remoteRoot)
         }
-        val filesChanged = localSummary.count != remoteSummary.count ||
+        val filesChanged = localSummary.count != remoteSummary.count.toLong() ||
             localSummary.totalSize != remoteSummary.totalSize
 
         if (!filesChanged) {
@@ -273,36 +273,22 @@ object SignalBackupSynchronizer {
     }
 
     private fun summarizeLocalFiles(context: Context, tree: Uri): LocalSummary {
-        var count = 0
-        var totalSize = 0L
-        val visited = hashSetOf<String>()
-        fun walk(parentId: String) {
-            if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Verzeichnis.")
-            val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
-            val cursor = context.contentResolver.query(childUri, columns, null, null, null)
-                ?: throw IOException("Signal-Dateistatistik konnte nicht gelesen werden.")
-            cursor.use { c ->
-                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-                val sizeCol = c.getColumnIndex(Document.COLUMN_SIZE)
-                while (c.moveToNext()) {
-                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
-                        ?: throw IOException("Ungültiger Eintrag im Signal-Verzeichnis.")
-                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID.")
-                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
-                        walk(id)
-                    } else {
-                        val size = if (sizeCol >= 0 && !c.isNull(sizeCol)) c.getLong(sizeCol) else -1L
-                        if (size < 0L) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
-                        count++
-                        totalSize += size
-                    }
-                }
-            }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            throw IOException("Die Android-Ordnerstatistik benötigt Android 10 oder neuer.")
         }
-        walk(DocumentsContract.getTreeDocumentId(tree))
+
+        val documentId = DocumentsContract.getTreeDocumentId(tree)
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+        val metadata = DocumentsContract.getDocumentMetadata(context.contentResolver, documentUri)
+            ?: throw IOException("Der Android-Dateisystemanbieter unterstützt keine Ordnerstatistik.")
+
+        val count = metadata.getLong(DocumentsContract.METADATA_TREE_COUNT, -1L)
+        val totalSize = metadata.getLong(DocumentsContract.METADATA_TREE_SIZE, -1L)
+        if (count < 0L || totalSize < 0L) {
+            throw IOException("Android lieferte keine gültige Signal-Ordnerstatistik.")
+        }
+
+        Log.d(TAG, "Signal-Ordnerstatistik über Android-Metadaten: count=$count, size=$totalSize, authority=" + tree.authority)
         return LocalSummary(count, totalSize)
     }
 

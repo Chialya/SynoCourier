@@ -20,16 +20,25 @@ import java.util.Locale
 object SignalBackupSynchronizer {
     private const val ROOT = "SignalBackups"
     private const val TAG = "SignalBackup"
+    @Volatile private var diagnosticContext: Context? = null
+
+    private fun saveDiagnostic(line: String) {
+        diagnosticContext?.let { BackupRuntimeSettings.appendSignalDiagnostic(it, line) }
+    }
 
     private inline fun <T> diagnosticStep(label: String, action: () -> T): T {
         val started = System.nanoTime()
         try {
             val result = action()
-            Log.i(TAG, "$label abgeschlossen in ${(System.nanoTime() - started) / 1_000_000L} ms")
+            val line = "$label abgeschlossen in ${(System.nanoTime() - started) / 1_000_000L} ms"
+            Log.i(TAG, line)
+            saveDiagnostic(line)
             return result
         } catch (e: Exception) {
             val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            Log.e(TAG, "$label nach ${(System.nanoTime() - started) / 1_000_000L} ms fehlgeschlagen: $detail", e)
+            val line = "$label nach ${(System.nanoTime() - started) / 1_000_000L} ms fehlgeschlagen: $detail"
+            Log.e(TAG, line, e)
+            saveDiagnostic(line)
             throw NasException(
                 "Signal-Synchronisierung – $label fehlgeschlagen: $detail",
                 (e as? NasException)?.retryable ?: false,
@@ -50,8 +59,11 @@ object SignalBackupSynchronizer {
 
     fun sync(context: Context, client: SynologyFileStationClient, base: String): String {
         val syncStarted = System.nanoTime()
-        Log.i(TAG, "Signal-Synchronisierung gestartet")
         val app = context.applicationContext
+        diagnosticContext = app
+        BackupRuntimeSettings.beginSignalDiagnostics(app)
+        Log.i(TAG, "Signal-Synchronisierung gestartet")
+        saveDiagnostic("Signal-Synchronisierung gestartet")
         val uri = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
             .getString("signal_folder_uri", null)?.let(Uri::parse)
             ?: throw IOException("Signal-Ordner ist nicht ausgewählt.")
@@ -90,7 +102,9 @@ object SignalBackupSynchronizer {
         val localBackupNames = localBackupFolders.map { it.name }.toSet()
         val retainedBackupNames = determineRetainedBackupNames(localBackupNames, remoteBackupNames)
         if (localBackupNames == remoteBackupNames) {
-            Log.i(TAG, "Keine Änderungen an den Signal-Nachrichtenordnern; Gesamtdauer bis zum Abbruch: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms")
+            val totalLine = "Keine Änderungen an den Signal-Nachrichtenordnern; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
+            Log.i(TAG, totalLine)
+            saveDiagnostic(totalLine)
             return "Signal: keine neue Signal-Sicherung; Dateiprüfung übersprungen."
         }
 

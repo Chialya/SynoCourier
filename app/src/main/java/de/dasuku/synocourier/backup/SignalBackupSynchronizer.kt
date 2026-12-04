@@ -83,6 +83,7 @@ object SignalBackupSynchronizer {
                     }.toSet()
             }
         val localBackupNames = localBackupFolders.map { it.name }.toSet()
+        val retainedBackupNames = determineRetainedBackupNames(localBackupNames, remoteBackupNames)
         if (localBackupNames == remoteBackupNames) {
             return "Signal: keine neue Signal-Sicherung; Dateiprüfung übersprungen."
         }
@@ -105,11 +106,9 @@ object SignalBackupSynchronizer {
                     uploadLocalFolder(app, uri, folder, remoteRoot, client)
                 }
             }
-            if (localBackupNames.size == 2) {
-                (remoteBackupNames - localBackupNames).forEach { stale ->
-                    diagnosticStep("Nicht mehr vorhandenen Signal-Nachrichtenordner '$stale' entfernen") {
-                        client.deletePath("$remoteRoot/$stale", true)
-                    }
+            (remoteBackupNames - retainedBackupNames).forEach { stale ->
+                diagnosticStep("Veralteten Signal-Nachrichtenordner '$stale' entfernen") {
+                    client.deletePath("$remoteRoot/$stale", true)
                 }
             }
             val newestBackup = newest(localBackupNames)
@@ -139,9 +138,9 @@ object SignalBackupSynchronizer {
         }
 
         val staleFiles = if (newest == null) emptyList() else
-            remote.files.keys.filter { it !in local.files && !protected(it, newest) }
+            remote.files.keys.filter { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) }
         val staleDirs = if (newest == null) emptyList() else
-            remote.dirs.filter { it !in local.dirs && !protected(it, newest) }
+            remote.dirs.filter { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }
 
         val knownDirs = remote.dirs.toMutableSet()
         val knownFiles = remote.files.keys.toMutableSet()
@@ -223,12 +222,12 @@ object SignalBackupSynchronizer {
             verifyFiles(local, remoteBeforeDelete)
         }
 
-        remoteBeforeDelete.files.keys.filter { it !in local.files && !protected(it, newest) }.forEach {
+        remoteBeforeDelete.files.keys.filter { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) }.forEach {
             diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
                 client.deletePath("$remoteRoot/$it", false)
             }
         }
-        remoteBeforeDelete.dirs.filter { it !in local.dirs && !protected(it, newest) }
+        remoteBeforeDelete.dirs.filter { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }
             .sortedByDescending { it.count { ch -> ch == '/' } }
             .forEach {
                 diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
@@ -242,8 +241,8 @@ object SignalBackupSynchronizer {
         diagnosticStep("Abschließende Größen- und Bestandsprüfung") {
             verifyFiles(local, finalRemote)
         }
-        if (finalRemote.files.keys.any { it !in local.files && !protected(it, newest) } ||
-            finalRemote.dirs.any { it !in local.dirs && !protected(it, newest) }) {
+        if (finalRemote.files.keys.any { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) } ||
+            finalRemote.dirs.any { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }) {
             throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
         }
         rememberSyncedBackup(app, base, newest)
@@ -496,6 +495,25 @@ object SignalBackupSynchronizer {
     private fun newest(names: Set<String>): String? =
         names.mapNotNull { name -> parse(name)?.let { name to it } }.maxByOrNull { it.second }?.first
 
-    private fun protected(path: String, newest: String) =
-        path == newest || path.startsWith("$newest/") || newest.startsWith("$path/")
+    private fun determineRetainedBackupNames(localNames: Set<String>, remoteNames: Set<String>): Set<String> {
+        val localDays = localNames.mapNotNull { parse(it)?.toLocalDate() }.toSet()
+        if (localDays.size != 1) return localNames
+
+        val currentDay = localDays.single()
+        val previousDay = remoteNames.mapNotNull { name ->
+            parse(name)?.toLocalDate()?.takeIf { it.isBefore(currentDay) }
+        }.maxOrNull() ?: return localNames
+
+        val previousDayBackups = remoteNames
+            .filter { parse(it)?.toLocalDate() == previousDay }
+            .sortedByDescending { parse(it) ?: LocalDateTime.MIN }
+            .take(2)
+            .toSet()
+        return localNames + previousDayBackups
+    }
+
+    private fun protectedByBackupRetention(path: String, retainedBackupNames: Set<String>): Boolean =
+        retainedBackupNames.any { backup ->
+            path == backup || path.startsWith("$backup/") || backup.startsWith("$path/")
+        }
 }

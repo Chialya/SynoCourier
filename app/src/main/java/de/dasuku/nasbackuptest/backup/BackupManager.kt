@@ -12,8 +12,10 @@ import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.locks.ReentrantLock
 
 object BackupManager {
@@ -60,8 +62,10 @@ object BackupManager {
             }
 
             val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
+            val backupTime = LocalDateTime.now(zone)
+            val today = backupTime.toLocalDate()
             val stamp = today.format(DateTimeFormatter.BASIC_ISO_DATE)
+            val timeStamp = backupTime.format(DateTimeFormatter.ofPattern("HHmmss", Locale.ROOT))
             val years = buildList {
                 add(today.year)
                 if (today.monthValue == 1 && today.dayOfMonth <= 7) add(today.year - 1)
@@ -92,7 +96,7 @@ object BackupManager {
 
             for (year in years) {
                 if (smsEnabled) {
-                    val smsName = "sms_" + year + "_" + stamp + ".json"
+                    val smsName = "sms_" + year + "_" + stamp + "_" + timeStamp + ".json"
                     val smsFile = File(exportDirectory, smsName)
                     val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
                     val localHash = md5(smsFile)
@@ -109,7 +113,7 @@ object BackupManager {
                 }
 
                 if (callLogEnabled) {
-                    val callsName = "calls_" + year + "_" + stamp + ".json"
+                    val callsName = "calls_" + year + "_" + stamp + "_" + timeStamp + ".json"
                     val callsFile = File(exportDirectory, callsName)
                     val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
                     val localHash = md5(callsFile)
@@ -139,8 +143,9 @@ object BackupManager {
             }
             val transferElapsed = elapsedMs(transferStarted)
 
-            if (smsEnabled) cleanupDatedFiles(nasClient, "$basePath/SMS", "sms_", today)
-            if (callLogEnabled) cleanupDatedFiles(nasClient, "$basePath/Calls", "calls_", today)
+            if (!allSizesVerified) throw IOException("Mindestens eine neue Backup-Datei konnte auf der NAS nicht vollständig bestätigt werden. Alte Backups bleiben erhalten.")
+            if (smsEnabled) cleanupDatedFiles(nasClient, "$basePath/SMS", "sms_")
+            if (callLogEnabled) cleanupDatedFiles(nasClient, "$basePath/Calls", "calls_")
 
             val signalStarted = System.nanoTime()
             val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, nasClient, basePath) else ""
@@ -207,16 +212,30 @@ object BackupManager {
     private fun cleanupDatedFiles(
         client: SynologyFileStationClient,
         folder: String,
-        prefix: String,
-        today: LocalDate
+        prefix: String
     ) {
-        val cutoff = today.minusDays(1)
-        for (entry in client.listDirectory(folder)) {
-            if (entry.isDirectory || !entry.name.startsWith(prefix) || !entry.name.endsWith(".json")) continue
-            val dateText = entry.name.removeSuffix(".json").substringAfterLast('_')
-            val fileDate = runCatching { LocalDate.parse(dateText, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
-                ?: continue
-            if (fileDate.isBefore(cutoff)) client.deletePath(entry.path, recursive = false)
+        data class BackupFile(val entry: SynologyFileStationClient.RemoteEntry, val date: LocalDate, val year: String, val time: String)
+        val backups = client.listDirectory(folder).mapNotNull { entry ->
+            if (entry.isDirectory) return@mapNotNull null
+            val match = Regex("""^$prefix(\d{4})_(\d{8})(?:_(\d{6}))?\.json$""").matchEntire(entry.name)
+                ?: return@mapNotNull null
+            val year = match.groupValues[1]
+            val dateText = match.groupValues[2]
+            if (!dateText.startsWith(year)) return@mapNotNull null
+            val date = runCatching { LocalDate.parse(dateText, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
+                ?: return@mapNotNull null
+            val time = match.groupValues[3].ifBlank { "000000" }
+            BackupFile(entry, date, year, time)
+        }
+        val keepDays = backups.map { it.date }.distinct().sortedDescending().take(2).toSet()
+        val latestByYearAndDay = backups.filter { it.date in keepDays }
+            .groupBy { it.date to it.year }
+            .mapValues { (_, files) -> files.maxOf { it.time } }
+        backups.forEach { backup ->
+            val latestTime = latestByYearAndDay[backup.date to backup.year]
+            if (backup.date !in keepDays || backup.time != latestTime) {
+                client.deletePath(backup.entry.path, recursive = false)
+            }
         }
     }
 

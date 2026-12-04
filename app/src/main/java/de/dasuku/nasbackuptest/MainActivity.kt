@@ -1579,7 +1579,7 @@ private fun loadRestoreBackups(
                         return@mapNotNull null
                     }
                     val prefix = if (module == "sms") "sms" else "calls"
-                    val dateMatch = Regex("""^${prefix}_(\d{4})_(\d{8})\.json$""")
+                    val dateMatch = Regex("""^${prefix}_(\d{4})_(\d{8})(?:_(\d{6}))?\.json$""")
                         .matchEntire(entry.name)
                     val backupDate = dateMatch?.let { match ->
                         val year = match.groupValues[1]
@@ -1593,8 +1593,21 @@ private fun loadRestoreBackups(
                             }
                         }.getOrNull()
                     }
-                    val sortTime = backupDate?.time ?: 0L
-                    val displayTime = backupDate?.let {
+                    val filenameTimestamp = dateMatch?.groupValues?.get(3)?.takeIf { it.isNotBlank() }?.let { time ->
+                        val dateText = dateMatch.groupValues[2]
+                        runCatching {
+                            java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
+                                isLenient = false
+                            }.parse("${dateText}_${time}")?.takeIf {
+                                java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(it) == "${dateText}_${time}"
+                            }
+                        }.getOrNull()
+                    }
+                    val legacyTimestamp = if (filenameTimestamp == null) entry.creationTimeMillis?.let { Date(it) } else null
+                    val sortTime = filenameTimestamp?.time ?: legacyTimestamp?.time ?: backupDate?.time ?: 0L
+                    val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
+                        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(it)
+                    } ?: backupDate?.let {
                         java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
                     } ?: "Datum nicht lesbar"
                     RestoreBackupItem(
@@ -1800,11 +1813,6 @@ private fun RestoreWizard(config: BackupConfig?) {
                             )
                         }
                     }
-                    Text(
-                        "Wähle genau ein Modul aus.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     Button(
                         onClick = { step = 1 },
                         enabled = selectedModule.isNotBlank(),
@@ -1817,7 +1825,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${moduleLabel}-Backups auf dem NAS", style = MaterialTheme.typography.titleMedium)
+                        Text("${moduleLabel}-Backups auf dem NAS", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal))
                         if (!restoreLoading && restoreError.isBlank()) {
                             RestoreStatusChip(
                                 "${restoreBackups.size} verfügbar",
@@ -1870,7 +1878,6 @@ private fun RestoreWizard(config: BackupConfig?) {
                                             )
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(backup.displayTimestamp, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                                Text("${backup.name} · ${backup.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             if (selectedBackupPath == backup.path) {
                                                 Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(19.dp))
@@ -2086,11 +2093,11 @@ private fun RestoreModuleCard(
         modifier = modifier.height(126.dp)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
+            containerColor = if (selected) Color(0xFFE4EAD9) else Color(0xFFECE1CE)
         ),
         border = androidx.compose.foundation.BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) Color(0xFF35A853) else Color(0xFFCCCCCC)
+            color = if (selected) Color(0xFF35A853) else Color(0xFFD2C5B1)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {

@@ -1,5 +1,7 @@
 package de.dasuku.synocourier.network
 
+import de.dasuku.synocourier.backup.BackupLog
+
 import android.content.Context
 import android.util.Log
 import de.dasuku.synocourier.model.BackupConfig
@@ -452,6 +454,8 @@ class SynologyFileStationClient(private val context: Context, private val config
      * für die nächste FileStation-Anfrage wiederverwenden.
      */
     private fun executeJson(request: Request, networkErrorPrefix: String = "NAS nicht erreichbar"): JSONObject {
+        val requestStarted = System.nanoTime()
+        BackupLog.networkRequest(context, request.method, request.url.encodedPath)
         val call = httpClient.newCall(request)
         remainingTimeoutMs()?.let { call.timeout().timeout(it.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) }
         try {
@@ -461,13 +465,18 @@ class SynologyFileStationClient(private val context: Context, private val config
                     Log.i("SynologyFileStation", "Ausgehandeltes HTTP-Protokoll: $protocol")
                     loggedHttpProtocol = protocol
                 }
-                return readJson(response)
+                val result = readJson(response)
+                BackupLog.event(context, "HTTP", "Antwort vollständig verarbeitet: ${response.code} $protocol, ${(System.nanoTime() - requestStarted) / 1_000_000L} ms")
+                return result
             }
         } catch (e: NasException) {
+            BackupLog.failure(context, "HTTP/NAS", e)
             throw e
         } catch (e: SSLException) {
+            BackupLog.failure(context, "TLS", e)
             throw NasException("TLS-Fehler: ${e.message}", false, e)
         } catch (e: SocketTimeoutException) {
+            BackupLog.failure(context, "HTTP-TIMEOUT", e)
             val message = if (networkErrorPrefix == "Netzwerkfehler beim Upload") {
                 "Zeitüberschreitung beim Upload: Die NAS hat nicht rechtzeitig geantwortet."
             } else {
@@ -475,6 +484,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             }
             throw NasException(message, true, e)
         } catch (e: IOException) {
+            BackupLog.failure(context, "HTTP/IO", e)
             throw NasException("$networkErrorPrefix: ${e.message}", true, e)
         }
     }
@@ -495,6 +505,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             output.toString(StandardCharsets.UTF_8.name())
         }.orEmpty()
 
+        BackupLog.serverResponse(context, status, response.protocol.toString(), 0L, text)
         if (status !in 200..299) throw NasException("HTTP-Status $status von der NAS.", status >= 500)
         return try {
             JSONObject(text)

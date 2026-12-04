@@ -156,13 +156,14 @@ object SignalBackupSynchronizer {
 
         // Erst bei abweichender Dateistatistik erfolgt der vollständige Pfadvergleich.
         saveDiagnostic("Statistik weicht ab; starte vollständigen Abgleich. Löschungen bleiben bis zur erneuten Bestandsprüfung gesperrt.")
-        val local = diagnosticStep("Lokalen Signal-Ordner '$ROOT' vollständig einlesen") {
-            scanLocal(app, uri)
+        val filesRoot = "$remoteRoot/files"
+        val local = diagnosticStep("Lokalen Signal-Dateibestand 'files' vollständig einlesen") {
+            scanLocalFiles(app, uri)
         }
         saveDiagnostic("Lokaler Bestand: ${local.dirs.size} Ordner, ${local.files.size} Dateien")
 
-        val remote = diagnosticStep("NAS-Ordner '$remoteRoot' rekursiv einlesen") {
-            scanRemote(client, remoteRoot)
+        val remote = diagnosticStep("NAS-Dateibestand '$filesRoot' rekursiv einlesen") {
+            scanRemote(client, filesRoot)
         }
         saveDiagnostic("NAS-Bestand: ${remote.dirs.size} Ordner, ${remote.files.size} Dateien")
         val newest = newestLocalBackup
@@ -179,9 +180,9 @@ object SignalBackupSynchronizer {
         }
 
         val staleFiles = if (newest == null) emptyList() else
-            remote.files.keys.filter { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) }
+            remote.files.keys.filter { it !in local.files }
         val staleDirs = if (newest == null) emptyList() else
-            remote.dirs.filter { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }
+            remote.dirs.filter { it !in local.dirs }
 
         val knownDirs = remote.dirs.toMutableSet()
         val knownFiles = remote.files.keys.toMutableSet()
@@ -194,7 +195,7 @@ object SignalBackupSynchronizer {
                 if (parentRel.isNotBlank() && parentRel !in knownDirs) {
                     throw NasException("NAS-Elternordner für Signal-Verzeichnis '$rel' fehlt.", false)
                 }
-                val parent = if (parentRel.isBlank()) remoteRoot else "$remoteRoot/$parentRel"
+                val parent = if (parentRel.isBlank()) filesRoot else "$filesRoot/$parentRel"
                 val name = rel.substringAfterLast('/')
                 diagnosticStep("NAS-Ordner '$remoteRoot/$rel' anlegen") {
                     client.createFolder(parent, name)
@@ -224,7 +225,7 @@ object SignalBackupSynchronizer {
                     throw IOException("Signal-Datei '$rel' wurde unvollständig gelesen (erwartet ${item.size} Byte, gelesen $copied Byte).")
                 }
                 val parent = rel.substringBeforeLast('/', "")
-                val remoteDir = if (parent.isBlank()) remoteRoot else "$remoteRoot/$parent"
+                val remoteDir = if (parent.isBlank()) filesRoot else "$filesRoot/$parent"
                 diagnosticStep("Signal-Datei '$rel' in '$remoteDir' hochladen") {
                     client.upload(temp, remoteDir, overwrite = false, remoteFileName = rel.substringAfterLast('/'))
                 }
@@ -251,13 +252,13 @@ object SignalBackupSynchronizer {
             throw IOException("Geschützter Nachrichtenordner konnte nicht sicher bestimmt werden. Keine Löschungen durchgeführt.")
         }
         val localBeforeDelete = diagnosticStep("Lokalen Signal-Ordner vor dem Löschen erneut einlesen") {
-            scanLocal(app, uri)
+            scanLocalFiles(app, uri)
         }
         if (!same(local, localBeforeDelete)) {
             throw IOException("Signal-Ordner hat sich vor dem Löschen verändert. Keine Löschungen durchgeführt.")
         }
         val remoteBeforeDelete = diagnosticStep("NAS-Bestand vor dem Löschen erneut vollständig einlesen") {
-            scanRemote(client, remoteRoot)
+            scanRemote(client, filesRoot)
         }
         diagnosticStep("Lokale und entfernte Signal-Dateien vor dem Löschen vergleichen") {
             verifyFiles(local, remoteBeforeDelete)
@@ -265,14 +266,14 @@ object SignalBackupSynchronizer {
 
         remoteBeforeDelete.files.keys.filter { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) }.forEach {
             diagnosticStep("Überflüssige NAS-Datei '$it' löschen") {
-                client.deletePath("$remoteRoot/$it", false)
+                client.deletePath("$filesRoot/$it", false)
             }
         }
         remoteBeforeDelete.dirs.filter { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }
             .sortedByDescending { it.count { ch -> ch == '/' } }
             .forEach {
                 diagnosticStep("Überflüssigen NAS-Ordner '$it' löschen") {
-                    client.deletePath("$remoteRoot/$it", true)
+                    client.deletePath("$filesRoot/$it", true)
                 }
             }
 
@@ -282,8 +283,8 @@ object SignalBackupSynchronizer {
         diagnosticStep("Abschließende Größen- und Bestandsprüfung") {
             verifyFiles(local, finalRemote)
         }
-        if (finalRemote.files.keys.any { it !in local.files && !protectedByBackupRetention(it, retainedBackupNames) } ||
-            finalRemote.dirs.any { it !in local.dirs && !protectedByBackupRetention(it, retainedBackupNames) }) {
+        if (finalRemote.files.keys.any { it !in local.files } ||
+            finalRemote.dirs.any { it !in local.dirs }) {
             throw IOException("NAS-Abgleich ist nach der Bereinigung unvollständig.")
         }
         rememberSyncedBackup(app, base, newest)
@@ -448,6 +449,61 @@ object SignalBackupSynchronizer {
             .edit()
             .putString("last_synced_backup:$base", newest)
             .apply()
+    }
+
+    private fun scanLocalFiles(context: Context, tree: Uri): LocalTree {
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        val cursor = context.contentResolver.query(childUri, columns, null, null, null)
+            ?: throw IOException("Signal-Ordner konnte nicht nach 'files' durchsucht werden.")
+        val filesId = cursor.use { c ->
+            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            var found: String? = null
+            while (c.moveToNext()) {
+                if (c.getString(nameCol) == "files" && c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
+                    if (found != null) throw IOException("Mehrere 'files'-Ordner im Signal-Ordner gefunden.")
+                    found = c.getString(idCol)
+                }
+            }
+            found
+        } ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
+
+        val dirs = linkedSetOf<String>()
+        val files = linkedMapOf<String, LocalFile>()
+        val visited = hashSetOf<String>()
+        fun walk(parentId: String, prefix: String) {
+            if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Dateibestand 'files'.")
+            val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            val childColumns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+            val childCursor = context.contentResolver.query(uri, childColumns, null, null, null)
+                ?: throw IOException("Signal-Dateibestand 'files' konnte nicht gelesen werden.")
+            childCursor.use { c ->
+                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
+                while (c.moveToNext()) {
+                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID in 'files'.")
+                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\\\') }
+                        ?: throw IOException("Ungültiger Dateiname im Signal-Dateibestand 'files'.")
+                    val rel = if (prefix.isBlank()) name else "$prefix/$name"
+                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
+                        if (!dirs.add(rel)) throw IOException("Doppelter Ordner in 'files': $rel")
+                        walk(id, rel)
+                    } else {
+                        val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
+                        if (size < 0L) throw IOException("Dateigröße von '$rel' konnte nicht gelesen werden.")
+                        val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        if (files.put(rel, LocalFile(docUri, size)) != null) throw IOException("Doppelte Datei in 'files': $rel")
+                    }
+                }
+            }
+        }
+        walk(filesId, "")
+        return LocalTree(dirs, files, emptySet())
     }
 
     private fun scanLocal(context: Context, tree: Uri): LocalTree {

@@ -112,11 +112,11 @@ object SignalBackupSynchronizer {
         }
 
         // Nur bei abweichenden Nachrichtenordnern werden Dateianzahl und neueste Datei geprüft.
-        val localSummary = diagnosticStep("Lokale Signal-Dateistatistik ermitteln") {
+        val localSummary = diagnosticStep("Lokale Statistik des Signal-Dateibestands 'files' ermitteln") {
             summarizeLocalFiles(app, uri)
         }
-        val remoteSummary = diagnosticStep("NAS-Signal-Dateistatistik ermitteln") {
-            client.searchSummary(remoteRoot)
+        val remoteSummary = diagnosticStep("NAS-Statistik des Signal-Dateibestands 'files' ermitteln") {
+            client.searchSummary("$remoteRoot/files")
         }
         val countDelta = localSummary.count - remoteSummary.count.toLong()
         val sizeDelta = localSummary.totalSize - remoteSummary.totalSize
@@ -309,18 +309,45 @@ object SignalBackupSynchronizer {
             throw IOException("Die Android-Ordnerstatistik benötigt Android 10 oder neuer.")
         }
 
-        val documentId = DocumentsContract.getTreeDocumentId(tree)
-        val documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+        // Nur den gemeinsamen, gehashten Signal-Dateibestand vergleichen.
+        // Datierte Nachrichtenordner werden separat behandelt und können auf dem NAS
+        // absichtlich zusätzliche, gemäß Aufbewahrungsregel geschützte Sicherungen enthalten.
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
+        val columns = arrayOf(
+            Document.COLUMN_DOCUMENT_ID,
+            Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE
+        )
+        val cursor = context.contentResolver.query(childrenUri, columns, null, null, null)
+            ?: throw IOException("Signal-Ordner konnte für die Statistik nicht aufgelistet werden.")
+        val filesId = cursor.use { c ->
+            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
+            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
+            var found: String? = null
+            while (c.moveToNext()) {
+                if (c.getString(nameCol) == "files" &&
+                    c.getString(mimeCol) == Document.MIME_TYPE_DIR
+                ) {
+                    if (found != null) throw IOException("Mehrere 'files'-Ordner im Signal-Ordner gefunden.")
+                    found = c.getString(idCol)
+                }
+            }
+            found
+        } ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
+
+        val documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, filesId)
         val metadata = DocumentsContract.getDocumentMetadata(context.contentResolver, documentUri)
             ?: throw IOException("Der Android-Dateisystemanbieter unterstützt keine Ordnerstatistik.")
 
         val count = metadata.getLong(DocumentsContract.METADATA_TREE_COUNT, -1L)
         val totalSize = metadata.getLong(DocumentsContract.METADATA_TREE_SIZE, -1L)
         if (count < 0L || totalSize < 0L) {
-            throw IOException("Android lieferte keine gültige Signal-Ordnerstatistik.")
+            throw IOException("Android lieferte keine gültige Statistik für den Signal-Dateibestand 'files'.")
         }
 
-        Log.d(TAG, "Signal-Ordnerstatistik über Android-Metadaten: count=$count, size=$totalSize, authority=" + tree.authority)
+        Log.d(TAG, "Signal-Dateibestand 'files' über Android-Metadaten: count=$count, size=$totalSize, authority=" + tree.authority)
         return LocalSummary(count, totalSize)
     }
 

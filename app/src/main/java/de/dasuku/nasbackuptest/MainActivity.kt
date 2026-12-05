@@ -363,6 +363,7 @@ private fun BackupScreen() {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
+    var backupExecutionMode by remember { mutableStateOf("work") }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
@@ -1209,11 +1210,71 @@ private fun BackupScreen() {
                         }
                     )
                 }
+                Text("Ausführungsmodus", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Card(
+                        modifier = Modifier.weight(1f).clickable { backupExecutionMode = "work" },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (backupExecutionMode == "work") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = if (backupExecutionMode == "work") 2.dp else 1.dp,
+                            color = if (backupExecutionMode == "work") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text("Energiesparend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Surface(
+                                color = Color(0xFFE4F3E6),
+                                contentColor = Color(0xFF236B35),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
+                            ) {
+                                Text(
+                                    "Empfohlen",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Text("WorkManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.weight(1f).clickable { backupExecutionMode = "exact" },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = if (backupExecutionMode == "exact") 2.dp else 1.dp,
+                            color = if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text("Exaktzeit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(22.dp))
+                            Text("AlarmManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 Text(
-                    when {
-                        !dailyEnabled -> "Zeitplan: deaktiviert"
-                        requireCharging && !deviceIsCharging -> "Zeitplan: aktiviert - es wird nicht geladen"
-                        else -> "Zeitplan: aktiviert"
+                    if (backupExecutionMode == "work") {
+                        "Android verwaltet den Backup-Zeitpunkt automatisch und berücksichtigt dabei Energiesparmechanismen und Gerätezustand. Dadurch kann das Backup auch deutlich später als zur eingestellten Uhrzeit starten."
+                    } else {
+                        "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

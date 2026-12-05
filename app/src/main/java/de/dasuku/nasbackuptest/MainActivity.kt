@@ -40,6 +40,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1241,21 +1244,6 @@ private fun BackupScreen() {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text("Energiesparend", style = MaterialTheme.typography.bodyMedium)
-                            Surface(
-                                color = Color(0xFFE4F3E6),
-                                contentColor = Color(0xFF236B35),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
-                            ) {
-                                Text(
-                                    "Empfohlen",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
                             Text("WorkManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -1280,12 +1268,45 @@ private fun BackupScreen() {
                         }
                     }
                 }
+                val executionDescription = if (backupExecutionMode == "work") {
+                    "Android verwaltet den Backup-Zeitpunkt automatisch und berücksichtigt dabei Energiesparmechanismen und Gerätezustand. Dadurch kann das Backup auch deutlich später als zur eingestellten Uhrzeit starten."
+                } else {
+                    "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
+                }
                 Text(
-                    if (backupExecutionMode == "work") {
-                        "Android verwaltet den Backup-Zeitpunkt automatisch und berücksichtigt dabei Energiesparmechanismen und Gerätezustand. Dadurch kann das Backup auch deutlich später als zur eingestellten Uhrzeit starten."
-                    } else {
-                        "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
+                    buildAnnotatedString {
+                        append(executionDescription)
+                        if (backupExecutionMode == "work") {
+                            appendInlineContent("recommendedChip", " ")
+                        }
                     },
+                    inlineContent = if (backupExecutionMode == "work") {
+                        mapOf(
+                            "recommendedChip" to InlineTextContent(
+                                Placeholder(
+                                    width = 64.sp,
+                                    height = 22.sp,
+                                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                                )
+                            ) {
+                                Surface(
+                                    color = Color(0xFFE4F3E6),
+                                    contentColor = Color(0xFF236B35),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
+                                ) {
+                                    Text(
+                                        "Empfohlen",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        )
+                    } else emptyMap(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

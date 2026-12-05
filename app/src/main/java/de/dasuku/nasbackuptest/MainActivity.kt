@@ -420,6 +420,18 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
+    LaunchedEffect(backupExecutionMode, exactAlarmPermissionGranted) {
+        if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted && dailyEnabled) {
+            dailyEnabled = false
+            scheduleBusy = true
+            try {
+                withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
+            } finally {
+                scheduleBusy = false
+            }
+        }
+    }
+
     val appVersion = remember {
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -1134,7 +1146,7 @@ private fun BackupScreen() {
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && !busy && !scheduleBusy,
+                        enabled = nasConfigValid && !busy && !scheduleBusy && !(backupExecutionMode == "exact" && !exactAlarmPermissionGranted),
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {
@@ -1248,7 +1260,20 @@ private fun BackupScreen() {
                         }
                     }
                     Card(
-                        modifier = Modifier.weight(1f).clickable { backupExecutionMode = "exact" },
+                        modifier = Modifier.weight(1f).clickable {
+                            backupExecutionMode = "exact"
+                            if (!exactAlarmPermissionGranted && dailyEnabled) {
+                                dailyEnabled = false
+                                scope.launch {
+                                    scheduleBusy = true
+                                    try {
+                                        withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
+                                    } finally {
+                                        scheduleBusy = false
+                                    }
+                                }
+                            }
+                        },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
@@ -1273,40 +1298,74 @@ private fun BackupScreen() {
                 } else {
                     "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
                 }
+                val showExactAlarmMissingChip = backupExecutionMode == "exact" && !exactAlarmPermissionGranted
                 Text(
                     buildAnnotatedString {
                         append(executionDescription)
                         if (backupExecutionMode == "work") {
                             appendInlineContent("recommendedChip", " ")
+                        } else if (showExactAlarmMissingChip) {
+                            appendInlineContent("exactAlarmMissingChip", " ")
                         }
                     },
-                    inlineContent = if (backupExecutionMode == "work") {
-                        mapOf(
-                            "recommendedChip" to InlineTextContent(
-                                Placeholder(
-                                    width = 64.sp,
-                                    height = 22.sp,
-                                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center
-                                )
-                            ) {
-                                Surface(
-                                    color = Color(0xFFE4F3E6),
-                                    contentColor = Color(0xFF236B35),
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
-                                ) {
-                                    Text(
-                                        "Empfohlen",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false
+                    inlineContent = buildMap {
+                        if (backupExecutionMode == "work") {
+                            put(
+                                "recommendedChip",
+                                InlineTextContent(
+                                    Placeholder(
+                                        width = 64.sp,
+                                        height = 22.sp,
+                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                                     )
+                                ) {
+                                    Surface(
+                                        color = Color(0xFFE4F3E6),
+                                        contentColor = Color(0xFF236B35),
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
+                                    ) {
+                                        Text(
+                                            "Empfohlen",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
-                            }
-                        )
-                    } else emptyMap(),
+                            )
+                        }
+                        if (showExactAlarmMissingChip) {
+                            put(
+                                "exactAlarmMissingChip",
+                                InlineTextContent(
+                                    Placeholder(
+                                        width = 112.sp,
+                                        height = 22.sp,
+                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                                    )
+                                ) {
+                                    Surface(
+                                        color = Color(0xFFFCE4E4),
+                                        contentColor = Color(0xFFB3261E),
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB3261E))
+                                    ) {
+                                        Text(
+                                            "Berechtigungen fehlen",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

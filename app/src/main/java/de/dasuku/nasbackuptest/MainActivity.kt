@@ -1089,7 +1089,7 @@ private fun BackupScreen() {
         if (currentPage == 4) {
         Text(
             "Backup",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
         )
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
@@ -1101,7 +1101,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Einstellungen", style = MaterialTheme.typography.titleLarge)
+                Text("Einstellungen", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
                 Text(
                     "Tägliche Vollsicherung des laufenden Kalenderjahres.\nIn den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1218,7 +1218,7 @@ private fun BackupScreen() {
                         }
                     )
                 }
-                Text("Ausführungsmodus", style = MaterialTheme.typography.titleMedium)
+                Text("Ausführungsmodus", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1300,7 +1300,7 @@ private fun BackupScreen() {
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Module", style = MaterialTheme.typography.titleLarge)
+                    Text("Module", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

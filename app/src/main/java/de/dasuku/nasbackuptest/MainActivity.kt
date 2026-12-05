@@ -1471,7 +1471,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Status", style = MaterialTheme.typography.titleLarge)
+                Text("Status", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 if (lastRunAt > 0L) {
                     Text(
                         buildAnnotatedString {

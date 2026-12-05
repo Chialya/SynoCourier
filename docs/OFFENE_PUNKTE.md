@@ -67,11 +67,10 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Startseite: Die Gesamtanzeige wechselt bei fehlender Exaktalarm-Berechtigung zwischen orange (WorkManager) und rot (Exaktzeit); die zusätzliche Einzelzeile ist nicht vorhanden.
 
 
-## Nächster Build – Berechtigungsanzeige und Ordner-Button
-- [ ] App-Berechtigungen: „Wecker und Erinnerungen“ erscheint nicht mehr im Block „Automatisch“.
-- [ ] App-Berechtigungen: „Wecker und Erinnerungen“ steht als letzter Berechtigungseintrag im Block „Manuell“, unmittelbar oberhalb von „App-Info öffnen“.
-- [ ] Bezeichnung und Status stehen linksbündig untereinander.
-- [ ] „Erteilt“ ist grün; „Nicht erteilt“ ist bei Exaktzeit rot und bei WorkManager orange.
-- [ ] Nach Änderung der Berechtigung in den Android-Einstellungen wird der Status nach Rückkehr in die App automatisch aktualisiert.
-- [ ] Backup → Module → Signal-Ordner: Bearbeiten-Button entspricht mit 52 × 32 dp und 16 dp Radius dem Bearbeiten-Button unter Einstellungen.
-- [ ] Alle übrigen Berechtigungszeilen, Buttons und Modul-Funktionen bleiben unverändert.
+## Berechtigungsanzeige „Wecker und Erinnerungen“ – Quellcode umgesetzt
+- [x] Der Eintrag steht ausschließlich im Block „Manuell“, unmittelbar oberhalb von „App-Info öffnen“.
+- [x] Bezeichnung und Status stehen linksbündig in zwei Zeilen mit jeweils 15 sp.
+- [x] „Erteilt“ ist grün; „Nicht erteilt“ ist bei Exaktzeit rot und bei WorkManager orange.
+- [x] Die bestehende Statusprüfung bei Rückkehr in die App (ON_RESUME) aktualisiert den Berechtigungsstatus weiterhin.
+- [ ] Neuer Build und manuelle Geräteprüfung stehen noch aus.
+- [ ] Der separate Bearbeiten-Button des Signal-Ordners (52 × 32 dp, Radius 16 dp) ist nicht Bestandteil dieses Auftrags und bleibt ein eigener Prüfpunkt.

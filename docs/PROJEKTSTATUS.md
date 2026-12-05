@@ -16,11 +16,10 @@ Stand: 05.12.2026
 - Build-Anzeige exakt: `Version 3 (Build N)`; keine zusätzlichen Unterversionen.
 
 ## Aktueller GitHub- und Build-Stand
-- Letzter Quellcode-Commit auf `main`: `d7618f16dd977943776049b2593e953099e86388`.
-- Commit-Nachricht: `Fix manual exact alarm permission status layout [skip ci]`.
+- Der Berechtigungseintrag „Wecker und Erinnerungen“ ist im aktuellen Quellcode im Block „Manuell“ direkt oberhalb von „App-Info öffnen“ angeordnet; Bezeichnung und Status sind linksbündig und jeweils 15 sp groß.
 - GitHub-Actions-Build 284, Run-ID `47567310008`: erfolgreich abgeschlossen; er baut noch den vorherigen Commit `f6b9c5734d8e521c2a0a51908812175dbfd755f7` und enthält die nachfolgenden Korrekturen daher nicht.
 - APK-Artefakt von Build 284: `SynoCourier-APK`, Artefakt-ID `15952980896`, Größe 2.274.032 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
-- Die Korrekturen aus Commit `d7618f1` benötigen noch einen eigenen Build; manuelle Geräteprüfung steht ebenfalls aus.
+- Die aktuelle Korrektur enthält eine explizite Links-Ausrichtung. Für diesen Änderungsstand wurde kein Build ausgelöst; Build und manuelle Geräteprüfung stehen noch aus.
 - GitHub-Actions-Build 281, Run-ID `47550205347`: erfolgreich abgeschlossen.
 - Run: https://github.com/Chialya/SynoCourier/actions/runs/47550205347
 - APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15945721825`, Größe 2.274.760 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.

@@ -1541,6 +1541,7 @@ private fun BackupScreen() {
                     additionalContent = {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.Start,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(

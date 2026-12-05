@@ -1,7 +1,5 @@
 package de.dasuku.synocourier
 
-private val appBarTitleFontSize = 24.sp
-
 import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
@@ -40,9 +38,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -144,6 +140,8 @@ import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val appBarTitleFontSize = 24.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1299,76 +1297,50 @@ private fun BackupScreen() {
                     "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
                 }
                 val showExactAlarmMissingChip = backupExecutionMode == "exact" && !exactAlarmPermissionGranted
-                Text(
-                    buildAnnotatedString {
-                        append(executionDescription)
-                        if (backupExecutionMode == "work") {
-                            appendInlineContent("recommendedChip", " ")
-                        } else if (showExactAlarmMissingChip) {
-                            appendInlineContent("exactAlarmMissingChip", " ")
-                        }
-                    },
-                    inlineContent = buildMap {
-                        if (backupExecutionMode == "work") {
-                            put(
-                                "recommendedChip",
-                                InlineTextContent(
-                                    Placeholder(
-                                        width = 64.sp,
-                                        height = 22.sp,
-                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center
-                                    )
-                                ) {
-                                    Surface(
-                                        color = Color(0xFFE4F3E6),
-                                        contentColor = Color(0xFF236B35),
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
-                                    ) {
-                                        Text(
-                                            "Empfohlen",
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        executionDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (backupExecutionMode == "work") {
+                        Surface(
+                            color = Color(0xFFE4F3E6),
+                            contentColor = Color(0xFF236B35),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
+                        ) {
+                            Text(
+                                "Empfohlen",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
-                        if (showExactAlarmMissingChip) {
-                            put(
-                                "exactAlarmMissingChip",
-                                InlineTextContent(
-                                    Placeholder(
-                                        width = 112.sp,
-                                        height = 22.sp,
-                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center
-                                    )
-                                ) {
-                                    Surface(
-                                        color = Color(0xFFFCE4E4),
-                                        contentColor = Color(0xFFB3261E),
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB3261E))
-                                    ) {
-                                        Text(
-                                            "Berechtigungen fehlen",
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
+                    } else if (showExactAlarmMissingChip) {
+                        Surface(
+                            color = Color(0xFFFCE4E4),
+                            contentColor = Color(0xFFB3261E),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB3261E))
+                        ) {
+                            Text(
+                                "Berechtigungen fehlen",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    }
+                })
             }
             }
         }

@@ -74,3 +74,8 @@ Stand: 05.12.2026
 - Startseite → Backup: WhatsApp wird zusätzlich als deaktivierter Eintrag angezeigt.
 - Navigationsmenü: „Über“ steht an letzter Position; die Seitenzuordnung der bestehenden Menüpunkte bleibt erhalten.
 - Manuelle Geräteprüfung und Build des Quellcode-Commits stehen noch aus.
+
+
+## Korrektur der Berechtigungsanzeige auf der Startseite
+- Die zusätzliche Einzelzeile „Wecker und Erinnerungen“ wurde entfernt.
+- Die vorhandene Gesamtanzeige berücksichtigt die Exaktalarm-Berechtigung: Bei WorkManager führt eine fehlende Exaktalarm-Berechtigung zur orangefarbenen Stufe „Notwendige Berechtigungen vorhanden“; bei ausgewählter Exaktzeit zur roten Stufe „Berechtigungen fehlen“. Grün („Alle Berechtigungen vorhanden“) erscheint nur, wenn auch die Exaktalarm-Berechtigung erteilt ist.

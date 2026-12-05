@@ -813,41 +813,25 @@ private fun BackupScreen() {
                             "Berechtigungen",
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                         )
-                        val permissionStatusText = when {
-                            !necessaryPermissionsGranted -> "Notwendige Berechtigungen fehlen"
-                            allPermissionsGranted -> "Alle Berechtigungen vorhanden"
-                            else -> "Notwendige Berechtigungen vorhanden"
-                        }
+                        val dashboardRequiredPermissionsMissing =
+                            !necessaryPermissionsGranted ||
+                                (backupExecutionMode == "exact" && !exactAlarmPermissionGranted)
+                        val dashboardAllPermissionsGranted =
+                            allPermissionsGranted && exactAlarmPermissionGranted
                         val permissionStatusColor = when {
-                            !necessaryPermissionsGranted -> dashboardError
-                            allPermissionsGranted -> Color(0xFF2E7D32)
+                            dashboardRequiredPermissionsMissing -> dashboardError
+                            dashboardAllPermissionsGranted -> Color(0xFF2E7D32)
                             else -> Color(0xFFB26A00)
                         }
                         Text(
                             when {
-                                !necessaryPermissionsGranted -> "Berechtigungen fehlen"
-                                allPermissionsGranted -> "Alle Berechtigungen vorhanden"
+                                dashboardRequiredPermissionsMissing -> "Berechtigungen fehlen"
+                                dashboardAllPermissionsGranted -> "Alle Berechtigungen vorhanden"
                                 else -> "Notwendige Berechtigungen vorhanden"
                             },
                             color = permissionStatusColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Wecker und Erinnerungen", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
-                                color = when {
-                                    exactAlarmPermissionGranted -> Color(0xFF2E7D32)
-                                    backupExecutionMode == "exact" -> dashboardError
-                                    else -> Color(0xFFB26A00)
-                                },
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
 
                         Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)

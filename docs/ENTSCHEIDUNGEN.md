@@ -1,5 +1,7 @@
 # SynoCourier – Festgehaltene Entscheidungen und Sollverhalten
 
+Stand: 05.12.2026
+
 ## Versionierung und Veröffentlichung
 - App-Anzeige ausschließlich `Version 3 (Build N)`.
 - Keine zusätzlichen Unterversionen wie `3.x` oder `1.3.x`.
@@ -73,6 +75,7 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 ## Backup-Zeitplan und Signal-Pfad
 - Zeitplan über WorkManager.
 - Die Auswahl „Exaktzeit / AlarmManager“ besteht aus genau zwei Textzeilen und muss dieselbe Höhe wie „Energiesparend / WorkManager“ haben.
+- Der ausgewählte Ausführungsmodus wird dauerhaft gespeichert und nach erneutem Öffnen der Backup-Seite wiederhergestellt.
 - Fehlen bei ausgewählter Exaktzeit die Berechtigungen für Wecker und Erinnerungen, wird die Zeile „Automatisches Backup“ ausgegraut und nicht bedienbar.
 - Der gespeicherte Schalterzustand bleibt dabei unverändert; die automatische Ausführung wird technisch ausgesetzt und nach Erteilung der Berechtigung mit dem vorherigen Zustand fortgesetzt.
 - Diese Aussetzung muss auch die Ausführung bereits eingeplanter automatischer WorkManager-Aufträge verhindern.

@@ -2,6 +2,19 @@
 
 Stand: 05.12.2026
 
+## Build 278 – manuelle Geräteprüfung
+Der Code für die folgenden drei Änderungen ist in Commit `27a1719` enthalten und Build 278 war erfolgreich. Die manuelle Geräteprüfung ist noch nicht bestätigt.
+- [ ] Bearbeiten-Button am Uhrzeitfeld: Darstellung, 56 × 34 dp, Radius 17 dp, Rahmen 2 dp `#202020`, Hintergrund `#303030`, weißes Stiftsymbol 20 dp.
+- [ ] „Exaktzeit / AlarmManager“ zeigt zwei Textzeilen und hat dieselbe Feldhöhe wie „Energiesparend / WorkManager“; Gestaltung des WorkManager-Feldes bleibt unverändert.
+- [ ] Bei fehlender Exaktalarm-Berechtigung ist „Automatisches Backup“ ausgegraut und der Schalter nicht bedienbar.
+- [ ] Vorher gespeicherter Schalterzustand bleibt erhalten; solange die Berechtigung fehlt, wird kein automatisches Backup ausgeführt.
+- [ ] Nach Wiedererteilung der Berechtigung wird der Zeitplan entsprechend dem vorher gespeicherten Schalterzustand fortgesetzt.
+- [ ] Bestehende vollständige Deaktivierung des Einstellungen-Blocks bei fehlgeschlagenem NAS-Verbindungstest bleibt unverändert.
+- [ ] Prüfen, dass ein bereits eingeplanter automatischer WorkManager-Auftrag während der Aussetzung nicht ausgeführt wird.
+
+
+Stand: 05.12.2026
+
 ## Priorität 1 – Signal-Synchronisierung
 - [ ] Fehler bei der NAS-Neuauflistung von `/home/phonebackup/signalbackups/files/98` mit „Software caused connection abort“ erneut anhand aktueller Logs prüfen.
 - [ ] HTTPS-Verbindungen nach Möglichkeit wiederverwenden und unnötige Verbindungsaufbauten vermeiden; HTTP/2 ist bislang nicht als umgesetzt bestätigt.

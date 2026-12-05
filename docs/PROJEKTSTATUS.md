@@ -8,18 +8,30 @@ Stand: 05.12.2026
 - Android-Paket: `de.dasuku.synocourier`
 - Kotlin-Hauptdatei: `app/src/main/java/de/dasuku/nasbackuptest/MainActivity.kt`
 - Backup-Manager: `app/src/main/java/de/dasuku/nasbackuptest/backup/BackupManager.kt`
+- Scheduler: `app/src/main/java/de/dasuku/nasbackuptest/backup/BackupScheduler.kt`
+- Worker: `app/src/main/java/de/dasuku/nasbackuptest/backup/BackupWorker.kt`
+- Laufzeitstatus: `app/src/main/java/de/dasuku/synocourier/backup/BackupRuntimeSettings.kt`
 - FileStation-Client: `app/src/main/java/de/dasuku/synocourier/network/SynologyFileStationClient.kt`
 - Signal-Synchronisierung: `app/src/main/java/de/dasuku/synocourier/backup/SignalBackupSynchronizer.kt`
 - Build-Anzeige exakt: `Version 3 (Build N)`; keine zusätzlichen Unterversionen.
 
-## Letzter live verifizierter GitHub-Stand
-- Branch `main`, Commit: `a39b4d10d3ebeecf37734a571f2c6e753fd6e89b`.
-- Commit-Nachricht: `Fix FlowRow closing syntax`.
-- GitHub-Actions-Build 276, Run-ID `47518995188`: erfolgreich abgeschlossen.
-- Run: https://github.com/Chialya/SynoCourier/actions/runs/47518995188
-- APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15932253162`, nicht abgelaufen; Ablaufdatum 04.01.2027.
-- Build-Erfolg und Artefakt wurden am 05.12.2026 live über GitHub geprüft.
-- Der Build-Erfolg bestätigt den technischen Workflow, nicht automatisch die manuelle Funktionsprüfung auf dem Android-Gerät.
+## Aktueller GitHub- und Build-Stand
+- Branch `main`, Commit: `27a1719ebfdc05615ecac15078f1f27fa520b6f0`.
+- Commit-Nachricht: `Implement backup settings and exact-alarm suspension`.
+- GitHub-Actions-Build 278, Run-ID `47540917581`: erfolgreich abgeschlossen.
+- Run: https://github.com/Chialya/SynoCourier/actions/runs/47540917581
+- APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15941432268`, Größe 2.274.824 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
+- Build und Artefakt wurden am 05.12.2026 live über GitHub geprüft.
+- Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung. Er ersetzt keine manuelle Prüfung auf dem Android-Gerät.
+
+## Zuletzt umgesetzte Änderungen in Build 278
+- Uhrzeitfeld auf der Backup-Seite: bisheriger Textbutton „Ändern“ durch den kompakten Bearbeiten-Button ersetzt.
+- Auswahl „Exaktzeit / AlarmManager“ besteht im Code aus zwei Textzeilen; der zusätzliche Abstand wurde entfernt.
+- Ausführungsmodus wird in `module_settings` gespeichert und beim erneuten Öffnen wieder eingelesen.
+- Bei fehlender Exaktalarm-Berechtigung wird die Zeile „Automatisches Backup“ ausgegraut und der Schalter deaktiviert.
+- Der gespeicherte Schalterzustand wird bei fehlender Berechtigung nicht automatisch auf Aus gesetzt. Die automatische Ausführung wird über `auto_suspended` ausgesetzt; Scheduler und Worker prüfen, ob automatische Ausführung zulässig ist.
+- Bei wieder vorhandener Berechtigung ist die Wiederaufnahme des zuvor aktivierten Zeitplans implementiert.
+- Diese Änderungen sind Bestandteil von Commit `27a1719` und Build 278. Die manuelle Geräteprüfung steht noch aus.
 
 ## Funktionaler Bestand
 - DSM-/Synology-FileStation-Anmeldung über Session-Cookie funktioniert; keine wiederholten Trusted-Client-/Login-Einträge.

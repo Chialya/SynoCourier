@@ -16,8 +16,9 @@ Stand: 05.12.2026
 - Build-Anzeige exakt: `Version 3 (Build N)`; keine zusätzlichen Unterversionen.
 
 ## Aktueller GitHub- und Build-Stand
-- Quellcode-Commit auf `main`: `90ddefa15c69f7ee39a7ecd65a0d31672876cb71`.
-- Commit-Nachricht: `Refine backup status and permission UI`.
+- Letzter Quellcode-Commit auf `main`: `d9a3b7907c1f66ea98daa4ebaa9ed2f4f836377c`.
+- Commit-Nachricht: `Update dashboard permissions and navigation`.
+- Für diesen Commit ist der GitHub-Actions-Build noch ausstehend; Build 281 bleibt der letzte erfolgreich geprüfte Build.
 - GitHub-Actions-Build 281, Run-ID `47550205347`: erfolgreich abgeschlossen.
 - Run: https://github.com/Chialya/SynoCourier/actions/runs/47550205347
 - APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15945721825`, Größe 2.274.760 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
@@ -65,3 +66,11 @@ Stand: 05.12.2026
 - Der direkte Button zum Öffnen der Wecker-Einstellungen wurde entfernt.
 - „Wecker und Erinnerungen“ zeigt bei fehlender Berechtigung orange im WorkManager-Modus und rot im Exaktzeit-Modus.
 - Manuelle Geräteprüfung dieser Änderungen steht noch aus.
+
+
+## Änderungen nach Build 281
+- Backup → Einstellungen → Exaktzeit: Rot nur bei ausgewählter Exaktzeit und fehlender Berechtigung. Nicht ausgewählt bleibt das Feld neutral.
+- Startseite → Berechtigungen: „Wecker und Erinnerungen“ wird separat angezeigt; fehlend orange bei WorkManager und rot bei Exaktzeit, erteilt grün.
+- Startseite → Backup: WhatsApp wird zusätzlich als deaktivierter Eintrag angezeigt.
+- Navigationsmenü: „Über“ steht an letzter Position; die Seitenzuordnung der bestehenden Menüpunkte bleibt erhalten.
+- Manuelle Geräteprüfung und Build des Quellcode-Commits stehen noch aus.

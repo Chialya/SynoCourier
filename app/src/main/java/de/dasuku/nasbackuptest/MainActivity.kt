@@ -1158,7 +1158,7 @@ private fun BackupScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
-                        style = MaterialTheme.typography.titleMedium)
+                        style = MaterialTheme.typography.bodyMedium)
                     TextButton(
                         enabled = nasConfigValid,
                         onClick = {
@@ -1238,7 +1238,7 @@ private fun BackupScreen() {
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Energiesparend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Energiesparend", style = MaterialTheme.typography.bodyMedium)
                             Surface(
                                 color = Color(0xFFE4F3E6),
                                 contentColor = Color(0xFF236B35),
@@ -1272,7 +1272,7 @@ private fun BackupScreen() {
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Exaktzeit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(22.dp))
                             Text("AlarmManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

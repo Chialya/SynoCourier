@@ -218,6 +218,7 @@ private fun BackupScreen() {
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()
     var logText by remember { mutableStateOf(BackupLog.read(context)) }
+    var logStartedAt by remember { mutableStateOf(BackupLog.startedAt(context)) }
     val logExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -228,6 +229,7 @@ private fun BackupScreen() {
                 } ?: throw java.io.IOException("Logdatei konnte nicht geschrieben werden.")
             }.onSuccess {
                 logText = BackupLog.read(context)
+                logStartedAt = BackupLog.startedAt(context)
                 android.widget.Toast.makeText(context, "Logdatei gespeichert.", android.widget.Toast.LENGTH_SHORT).show()
             }.onFailure { error ->
                 android.widget.Toast.makeText(context, "Logdatei konnte nicht gespeichert werden: " + error.message, android.widget.Toast.LENGTH_LONG).show()
@@ -719,6 +721,7 @@ private fun BackupScreen() {
                     lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                     lastRunOk = outcome.ok
                     logText = BackupLog.read(context)
+                    logStartedAt = BackupLog.startedAt(context)
                     Notifier.show(context, outcome.ok, outcome.message)
                 }
             } catch (e: Exception) {
@@ -727,6 +730,7 @@ private fun BackupScreen() {
                 lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                 lastRunOk = false
                 logText = BackupLog.read(context)
+                logStartedAt = BackupLog.startedAt(context)
                 Notifier.show(context, false, status)
             } finally {
                 busy = false
@@ -1286,7 +1290,7 @@ private fun BackupScreen() {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text("Energiesparend", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                            Text("WorkManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("WorkManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Card(
@@ -1295,11 +1299,11 @@ private fun BackupScreen() {
                             modulePreferences.edit().putString("backup_execution_mode", "exact").apply()
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                            containerColor = if (!exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             width = if (backupExecutionMode == "exact") 2.dp else 1.dp,
-                            color = if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                            color = if (!exactAlarmPermissionGranted) Color(0xFFB3261E) else if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
@@ -1308,7 +1312,7 @@ private fun BackupScreen() {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                            Text("AlarmManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("AlarmManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1428,10 +1432,17 @@ private fun BackupScreen() {
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        TextButton(
-                            onClick = { signalFolderPicker.launch(null) },
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                        ) { Text("✎ Ändern") }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 56.dp, height = 34.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                                .background(Color(0xFF303030))
+                                .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                                .clickable { signalFolderPicker.launch(null) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
                     }
                     Text(
                         "Gib den Pfad für den Ordner SignalBackups an.",
@@ -1470,18 +1481,11 @@ private fun BackupScreen() {
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
-                PermissionStatusRow("Wecker und Erinnerungen", exactAlarmPermissionGranted, missingColor = Color(0xFFB26A00))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmPermissionGranted) {
-                    TextButton(
-                        onClick = {
-                            val exactAlarmIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                data = android.net.Uri.parse("package:${context.packageName}")
-                            }
-                            runCatching { context.startActivity(exactAlarmIntent) }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Einstellungen für Wecker öffnen") }
-                }
+                PermissionStatusRow(
+                    "Wecker und Erinnerungen",
+                    exactAlarmPermissionGranted,
+                    missingColor = if (backupExecutionMode == "exact") Color(0xFFB3261E) else Color(0xFFB26A00)
+                )
                 Button(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth()
@@ -1588,9 +1592,13 @@ private fun BackupScreen() {
 
         if (currentPage == 7) {
             logText = BackupLog.read(context)
+            logStartedAt = BackupLog.startedAt(context)
             Text("Log", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { logText = BackupLog.read(context) }, modifier = Modifier.weight(1f)) {
+                Button(onClick = {
+                    logText = BackupLog.read(context)
+                    logStartedAt = BackupLog.startedAt(context)
+                }, modifier = Modifier.weight(1f)) {
                     Text("Aktualisieren")
                 }
                 Button(
@@ -1598,6 +1606,12 @@ private fun BackupScreen() {
                     modifier = Modifier.weight(1f),
                     enabled = logText.isNotBlank()
                 ) { Text("Als TXT speichern") }
+            }
+            if (logStartedAt > 0L) {
+                Text(
+                    "Sicherung: ${formatTimestamp(logStartedAt)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),

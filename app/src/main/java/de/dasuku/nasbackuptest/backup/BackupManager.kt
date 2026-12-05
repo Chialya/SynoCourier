@@ -77,7 +77,8 @@ object BackupManager {
 
             val basePath = normalizeBasePath(config.targetPath)
             val exports = ArrayList<ExportFile>()
-            val summaries = ArrayList<String>()
+            var smsTotal = 0
+            var callsTotal = 0
 
             val nasClient = SynologyFileStationClient(appContext, config)
             client = nasClient
@@ -106,16 +107,15 @@ object BackupManager {
                     val smsName = "sms_" + year + "_" + stamp + "_" + timeStamp + ".json"
                     val smsFile = File(exportDirectory, smsName)
                     val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
+                    smsTotal += count
                     val localHash = md5(smsFile)
                     val matching = remoteSmsFiles.firstOrNull { it.name == smsName }
                     if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/SMS/$smsName' existiert als Ordner.")
                     val remoteHash = matching?.let { nasClient.md5(it.path) }
                     if (remoteHash == localHash) {
                         uploadsSkipped++
-                        summaries += "$year: SMS unverändert"
                     } else {
                         exports += ExportFile(smsFile, "$basePath/SMS", overwrite = matching != null)
-                        summaries += "$year: $count SMS" + if (matching == null) " (neu)" else " (aktualisiert)"
                     }
                 }
 
@@ -123,16 +123,15 @@ object BackupManager {
                     val callsName = "calls_" + year + "_" + stamp + "_" + timeStamp + ".json"
                     val callsFile = File(exportDirectory, callsName)
                     val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
+                    callsTotal += count
                     val localHash = md5(callsFile)
                     val matching = remoteCallFiles.firstOrNull { it.name == callsName }
                     if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/Calls/$callsName' existiert als Ordner.")
                     val remoteHash = matching?.let { nasClient.md5(it.path) }
                     if (remoteHash == localHash) {
                         uploadsSkipped++
-                        summaries += "$year: Anrufliste unverändert"
                     } else {
                         exports += ExportFile(callsFile, "$basePath/Calls", overwrite = matching != null)
-                        summaries += "$year: $count Anrufe" + if (matching == null) " (neu)" else " (aktualisiert)"
                     }
                 }
             }
@@ -161,13 +160,15 @@ object BackupManager {
             val signalElapsed = elapsedMs(signalStarted)
             BackupLog.step(appContext, "Signal-Synchronisierung", signalStarted, if (signalEnabled) signalSummary else "Modul deaktiviert")
             Log.i("SynoCourierBackup", "Timing: Export=" + exportElapsed + "ms, NAS-Login=" + loginElapsed + "ms, SMS/Calls=" + transferElapsed + "ms (" + uploadsPerformed + " Uploads, " + uploadsSkipped + " unverändert), Signal=" + signalElapsed + "ms, Gesamt=" + elapsedMs(backupStarted) + "ms; " + nasClient.listMetrics())
-            val verification = if (allSizesVerified) {
-                "Alle Dateien wurden auf der NAS anhand ihrer Größe bestätigt."
-            } else {
-                "Die Uploads wurden bestätigt; eine Größenprüfung war für mindestens eine Datei nicht verfügbar."
-            }
             BackupLog.event(appContext, "ERGEBNIS", "Backup erfolgreich; Gesamtzeit ${elapsedMs(backupStarted)} ms; ${nasClient.listMetrics()}")
-            return Outcome(true, false, false, summaries.joinToString("; ") + ". $verification" + if (signalSummary.isNotBlank()) " $signalSummary" else "")
+            val moduleSummary = buildList {
+                if (smsEnabled) add("$smsTotal SMS")
+                if (callLogEnabled) add("$callsTotal Anrufe")
+            }.joinToString(", ")
+            val resultSummary = listOf(moduleSummary, signalSummary)
+                .filter { it.isNotBlank() }
+                .joinToString(". ")
+            return Outcome(true, false, false, resultSummary)
         } catch (e: SecurityException) {
             BackupLog.failure(appContext, "ANDROID", e)
             return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")

@@ -42,3 +42,14 @@ Stand: 05.12.2026
 
 ## Prozesshinweis
 Keine dieser Prüfungen löst automatisch einen Commit oder Build aus. Änderungen sammeln und erst nach ausdrücklicher Freigabe gemeinsam committen und bauen.
+
+
+## UI-Änderungen – manuelle Geräteprüfung nach dem nächsten Build
+- [ ] Backup → Status: keine technische Protokollliste mehr unter dem Ergebnistext.
+- [ ] Backup → Status: kurze dynamische Zusammenfassung mit den jeweiligen SMS-/Anrufzahlen und Signalstatus.
+- [ ] Log: Datum und Uhrzeit der zugehörigen Sicherung stehen zwischen Buttons und Protokollfeld; Aktualisieren lädt Text und Zeitstempel gemeinsam.
+- [ ] Backup: Exaktzeit-Auswahl ist bei fehlender Exaktalarm-Berechtigung rot (Hintergrund #FCE4E4, Rahmen #B3261E).
+- [ ] Backup: WorkManager und AlarmManager sind in Schriftgröße 3 dargestellt.
+- [ ] Backup → Modul → Ordner: Bearbeiten-Button 56 × 34 dp, Radius 17 dp, Rahmen 2 dp #202020, Hintergrund #303030, Stiftsymbol weiß 20 dp.
+- [ ] App-Berechtigungen → Automatisch: Button „Einstellungen für Wecker öffnen“ ist entfernt.
+- [ ] App-Berechtigungen → Automatisch: „Wecker und Erinnerungen“ ist bei fehlender Berechtigung orange im WorkManager-Modus und rot bei Exaktzeit; „Erteilt“ bleibt grün.

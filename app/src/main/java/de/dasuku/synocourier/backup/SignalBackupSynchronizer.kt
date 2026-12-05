@@ -107,7 +107,7 @@ object SignalBackupSynchronizer {
                 "'files' vollständig übersprungen; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
             Log.i(TAG, totalLine)
             saveDiagnostic(totalLine)
-            return "Signal: keine neuen Chatnachrichten; 'files' nicht geprüft."
+            return "Signal: Nachrichten-Backup bereits gesichert. Files nicht geprüft."
         }
 
         // Erst bei einer neuen Nachrichtensicherung wird der NAS-Nachrichtenbestand
@@ -151,7 +151,7 @@ object SignalBackupSynchronizer {
                 }
             }
             rememberSyncedBackup(app, base, newestLocalBackup)
-            return "Signal: Nachrichtenordner aktualisiert; 'files' unverändert."
+            return "Signal: Nachrichten-Backup gesichert. Files unverändert."
         }
 
         // Erst bei abweichender Dateistatistik erfolgt der vollständige Pfadvergleich.
@@ -252,9 +252,9 @@ object SignalBackupSynchronizer {
             }
             rememberSyncedBackup(app, base, newestLocalBackup)
             return if (newest == null) {
-                "Signal: $uploaded neue Dateien übertragen und geprüft. Löschungen aus Sicherheitsgründen ausgelassen."
+                "Signal: Nachrichten-Backup gesichert. Files abgeglichen."
             } else {
-                "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newest."
+                "Signal: Nachrichten-Backup gesichert. Files abgeglichen."
             }
         }
 
@@ -310,7 +310,7 @@ object SignalBackupSynchronizer {
             }
         }
         rememberSyncedBackup(app, base, newestLocalBackup)
-        return "Signal: $uploaded neue Dateien übertragen und geprüft. Geschützter Nachrichtenordner: $newestLocalBackup."
+        return "Signal: Nachrichten-Backup gesichert. Files abgeglichen."
     }
 
     private fun listLocalBackupFolders(context: Context, tree: Uri): List<LocalBackupFolder> {

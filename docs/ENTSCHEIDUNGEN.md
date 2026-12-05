@@ -89,3 +89,16 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - HTTPS-Verbindungen nach Möglichkeit wiederverwenden; Verbindungsaufbau und NAS-Auflistungen minimieren.
 - Für Signal möglichst inkrementell/neue Dateien erkennen; MD5 über DS-file bevorzugen, sofern verfügbar und zuverlässig; keine unnötig teuren Voll-Hashes, wenn vermeidbar.
 - Synchronisierung darf bei Unsicherheit niemals Daten löschen.
+
+
+## Backup-Status und Log-Anzeige
+- Im Statusblock auf der Backup-Seite wird keine technische Schritt-/Diagnoseliste angezeigt. Das vollständige Protokoll bleibt ausschließlich auf der separaten Seite „Log“.
+- Die Ergebniszeile ist kurz und dynamisch: aktivierte SMS-/Anruflisten-Module zeigen ihre Gesamtzahlen; Signal liefert eine knappe Zusammenfassung zum Nachrichten-Backup und zum Abgleich des Ordners „Files“. Keine technischen HTTP-, Zeit- oder Prüfschritte in dieser Zeile.
+- Die Log-Seite zeigt zwischen Aktionsbuttons und Protokollfeld Datum und Uhrzeit des Starts genau des Backuplaufs, dessen Protokoll angezeigt wird. Quelle ist der im Log gespeicherte Startzeitstempel.
+
+## Exaktzeit-Berechtigung und zugehörige UI
+- Fehlt die Berechtigung für exakte Alarme, wird die Auswahlkarte „Exaktzeit“ rot dargestellt: Hintergrund #FCE4E4, Rahmen #B3261E. Bei vorhandener Berechtigung gelten die bisherigen Auswahlfarben.
+- Auf „App-Berechtigungen → Automatisch“ bleibt „Wecker und Erinnerungen“ bei fehlender Berechtigung orange, solange WorkManager gewählt ist. Bei ausgewählter Exaktzeit ist „Nicht erteilt“ rot. „Erteilt“ bleibt grün.
+- Kein zusätzlicher Button zum direkten Öffnen der Wecker-Einstellungen im Berechtigungsblock.
+- Die Bezeichnungen „WorkManager“ und „AlarmManager“ verwenden Schriftgröße 3.
+- Der Ordner-Bearbeiten-Button verwendet 56 × 34 dp, Radius 17 dp, 2 dp Rahmen #202020, Hintergrund #303030 und weißes Stiftsymbol 20 dp.

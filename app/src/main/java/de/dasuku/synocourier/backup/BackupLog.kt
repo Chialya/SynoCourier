@@ -59,6 +59,9 @@ object BackupLog {
     fun read(context: Context): String =
         prefs(context).getString(KEY_TEXT, "").orEmpty()
 
+    fun startedAt(context: Context): Long =
+        prefs(context).getLong(KEY_STARTED, 0L)
+
     fun clear(context: Context) {
         prefs(context).edit().clear().apply()
         startedNanos = 0L

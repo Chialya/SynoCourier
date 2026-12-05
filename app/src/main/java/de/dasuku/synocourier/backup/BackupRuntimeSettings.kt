@@ -76,10 +76,6 @@ object BackupRuntimeSettings {
     fun lastRunOk(context: Context): Boolean =
         prefs(context).getBoolean(KEY_LAST_RUN_OK, false)
 
-    fun lastRunMessage(context: Context): String {
-        val p = prefs(context)
-        val message = p.getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()
-        val diagnostics = p.getString(KEY_SIGNAL_DIAGNOSTICS, "").orEmpty().trim()
-        return if (diagnostics.isBlank()) message else "$message\n\nSignal-Protokoll:\n$diagnostics"
-    }
+    fun lastRunMessage(context: Context): String =
+        prefs(context).getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()
 }

@@ -54,3 +54,14 @@ Stand: 05.12.2026
 - Signaturdatei liegt auf dem NAS unter `/volume1/Software/SynoCourier/keys/synocourier-signing.jks`, Alias `synocourier`.
 - GitHub Secret: `DSK_SIGNING`.
 - APK soll als GitHub-Actions-Artefakt im üblichen Build-Downloadbereich verfügbar sein.
+
+
+## Änderungen aus dem UI-Auftrag vom 05.12.2026
+- Backup-Status zeigt nur noch eine kompakte, dynamische Zusammenfassung der aktivierten Module; Signal-Diagnosezeilen werden nicht mehr an den Ergebnistext angehängt.
+- Das vollständige technische Protokoll bleibt auf der separaten Seite „Log“ erhalten. Dort steht oberhalb des Protokollfeldes der Startzeitpunkt der zugehörigen Sicherung.
+- Exaktzeit-Auswahl wird bei fehlender Exaktalarm-Berechtigung rot dargestellt.
+- WorkManager und AlarmManager verwenden Schriftgröße 3.
+- Der Ordner-Bearbeiten-Button entspricht 56 × 34 dp, Radius 17 dp, 2 dp dunkler Rahmen, dunkler Hintergrund und weißes Stiftsymbol 20 dp.
+- Der direkte Button zum Öffnen der Wecker-Einstellungen wurde entfernt.
+- „Wecker und Erinnerungen“ zeigt bei fehlender Berechtigung orange im WorkManager-Modus und rot im Exaktzeit-Modus.
+- Manuelle Geräteprüfung dieser Änderungen steht noch aus.

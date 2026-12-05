@@ -59,7 +59,9 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 ## Neuer UI-Auftrag – nächste Geräteprüfung
 - [ ] Backup → Einstellungen: Exaktzeit ist nicht ausgewählt und bleibt trotz fehlender Exaktalarm-Berechtigung neutral.
 - [ ] Backup → Einstellungen: Exaktzeit ist ausgewählt und die Berechtigung fehlt; Feld ist rot.
-- [ ] Startseite → Berechtigungen: „Wecker und Erinnerungen“ ist bei fehlender Berechtigung orange im WorkManager-Modus und rot im Exaktzeit-Modus; bei erteilter Berechtigung grün.
+- [ ] Startseite → Berechtigungen: Die vorhandene Gesamtanzeige berücksichtigt „Wecker und Erinnerungen“: orange bei fehlender Berechtigung im WorkManager-Modus, rot bei fehlender Berechtigung im Exaktzeit-Modus, grün nur bei vollständig erteilten Berechtigungen. Keine separate Einzelzeile.
 - [ ] Startseite → Backup: WhatsApp wird als deaktivierter Eintrag mit rotem X angezeigt.
 - [ ] Navigationsmenü: „Über“ steht am Ende; Auswahl öffnet weiterhin die Über-Seite, „Log“ weiterhin die Log-Seite.
 - [ ] Bestehende Übersichtsinformationen und alle übrigen Menüpunkte bleiben unverändert.
+
+- [ ] Startseite: Die Gesamtanzeige wechselt bei fehlender Exaktalarm-Berechtigung zwischen orange (WorkManager) und rot (Exaktzeit); die zusätzliche Einzelzeile ist nicht vorhanden.

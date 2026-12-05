@@ -1,0 +1,84 @@
+# SynoCourier – Festgehaltene Entscheidungen und Sollverhalten
+
+## Versionierung und Veröffentlichung
+- App-Anzeige ausschließlich `Version 3 (Build N)`.
+- Keine zusätzlichen Unterversionen wie `3.x` oder `1.3.x`.
+- APK als signiertes GitHub-Actions-Artefakt.
+- Kein Play-Store-/ADB-Installationsworkflow als Standard voraussetzen.
+- Paketname `de.dasuku.synocourier`; die ältere App mit anderem Paketnamen soll parallel installierbar bleiben.
+
+## UI-Grundgestaltung
+- Compose / Material 3.
+- Haupt-Hintergrund der Boxen: `#ECE1CE`.
+- App-Bar und Statusleiste: `#B1E9FC`; App-Bar bleibt beim Scrollen statisch.
+- App-Bar-Titel zentriert, 24 sp.
+- Schriftgrößen: Größe 2 entspricht 15 sp; Beschreibungen kleiner; Größe 1 wurde später um 1 sp erhöht.
+- Keine eigenmächtigen Layoutänderungen bei Aufträgen, die nur einzelne Text-/Designmerkmale betreffen.
+
+## Wiederherstellungs-Modulkarten auf Seite 1
+- Vier Module/Icons beibehalten; WhatsApp bleibt sichtbar, aber deaktiviert.
+- Nicht ausgewählt: Hintergrund `#ECE1CE`, Rahmen 1 dp `#D2C5B1`.
+- Ausgewählt: Hintergrund `#E4EAD9`, grüner Rahmen 2 dp `#35A853`.
+- Äußerer Schatten/Elevation 2 dp, keine inneren Schatten.
+- Hinweistext „Wähle genau ein Modell aus“ entfernen.
+
+## Backup-Liste auf Seite 2
+- Pro Eintrag nur eine Textzeile: Datum und Uhrzeit fett.
+- Die zwei kleineren Textzeilen darunter entfallen.
+- Nicht-textliche Gestaltung vollständig erhalten: passendes Modul-Mini-Icon, grüner Statuspunkt, Karten, Abstände, Farben, Schatten und Anordnung.
+- Überschrift „Signal Backups auf dem NAS“ in normaler Schriftstärke.
+- Zeitquelle:
+  - Signal: Zeit aus Ordnername `signal-backup-YYYY-MM-DD-HH-MM-SS`.
+  - Neue SMS-/Anruflisten-Backups: Zeit aus Dateiname.
+  - Alte SMS-/Anruflisten-Backups ohne Uhrzeit: NAS-Dateierstellungszeit.
+
+## Bearbeiten-Button
+- Kompakter Button direkt unter dem zugehörigen Schalter.
+- Exakt gleiche Breite und Höhe wie der Schalter; Referenzmaß 56 × 34 dp.
+- Vollständig halbrunde Enden, Radius = halbe Höhe (17 dp).
+- Umrandung 2 dp, dunkel `#202020`.
+- Hintergrund dunkel `#303030`.
+- Helles/weißes Stiftsymbol `#FFFFFF`, Symbolgröße 20 dp.
+- Kein Textlabel.
+- Button-Abmessungen, Radius und Rahmen bleiben konstant, auch wenn die Symbolgröße verändert wird.
+
+## SMS- und Anruflisten-Backups
+- Neue Dateinamen enthalten Datum UND Uhrzeit, z. B. `SMS-Backup-2026-12-04-21-35-00` und `Call-Backup-2026-12-04-21-35-00` (konkrete interne Dateinamenskonvention im Code kann abweichen; Anzeige/Parser muss das Format korrekt unterstützen).
+- Wiederherstellung muss neue und alte Dateinamen unterstützen.
+- Retention:
+  1. Das neueste Backup eines Tages ersetzt das vorhandene Backup desselben Tages.
+  2. Backups unterschiedlicher Tage bleiben erhalten.
+  3. Immer die zwei jüngsten tatsächlich vorhandenen Backup-Tage behalten.
+  4. Erst wenn ein neuer Backup-Tag hinzukommt, den ältesten Backup-Tag löschen.
+- Löschen erst nach erfolgreicher Übertragung und Verifikation.
+
+## Signal-Retention – verbindliche zwei Fälle
+
+### Fall A: Beide Signal-Backups stammen vom selben Tag
+Beispiel: beide Ordner tragen das Datum 03.12.
+- Beide Backups gelten als auf dem NAS vorhanden.
+- Vorhandene NAS-Backups des vorherigen Backup-Tages bleiben unangetastet.
+- Ältere Backup-Tage werden entfernt.
+- Höchstens zwei unterschiedliche Backup-Tage behalten.
+- Höchstens zwei Backups desselben Tages behalten.
+
+### Fall B: Die beiden Signal-Backups stammen von unterschiedlichen Tagen
+Beispiel: 03.12. und 01.12.
+- Beide Backups vollständig auf dem NAS aktualisieren.
+- Ältere NAS-Daten entfernen.
+- Auf dem NAS danach exakt diese beiden Backup-Tage behalten.
+
+Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem Löschen müssen Transfer und Verifikation erfolgreich sein; bei Fehlern vorherige NAS-Backups erhalten.
+
+## Backup-Zeitplan und Signal-Pfad
+- Zeitplan über WorkManager.
+- Bei aktivem Zeitplan ohne Ladevorgang: Hinweis „Zeitplan: aktiviert – es wird nicht geladen“, wenn „Nur während des Ladens“ aktiv ist.
+- Signal-Schalter nur aktivierbar, wenn der ausgewählte Pfad im Ordner `SignalBackups` endet.
+- Vorgabetext zur Pfadauswahl: „Gib den Pfad für den Ordner SignalBackups an.“
+- Zielordnerfeld erhält `/home` nur, wenn es leer ist.
+
+## Technische Leitlinien
+- DSM DS-file Session-Cookie-Login gilt als funktionierend; keine unnötigen erneuten Logins/Trusted-Client-Einträge einführen.
+- HTTPS-Verbindungen nach Möglichkeit wiederverwenden; Verbindungsaufbau und NAS-Auflistungen minimieren.
+- Für Signal möglichst inkrementell/neue Dateien erkennen; MD5 über DS-file bevorzugen, sofern verfügbar und zuverlässig; keine unnötig teuren Voll-Hashes, wenn vermeidbar.
+- Synchronisierung darf bei Unsicherheit niemals Daten löschen.

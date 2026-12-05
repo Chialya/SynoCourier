@@ -54,3 +54,12 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Backup → Modul → Ordner: Bearbeiten-Button 56 × 34 dp, Radius 17 dp, Rahmen 2 dp #202020, Hintergrund #303030, Stiftsymbol weiß 20 dp.
 - [ ] App-Berechtigungen → Automatisch: Button „Einstellungen für Wecker öffnen“ ist entfernt.
 - [ ] App-Berechtigungen → Automatisch: „Wecker und Erinnerungen“ ist bei fehlender Berechtigung orange im WorkManager-Modus und rot bei Exaktzeit; „Erteilt“ bleibt grün.
+
+
+## Neuer UI-Auftrag – nächste Geräteprüfung
+- [ ] Backup → Einstellungen: Exaktzeit ist nicht ausgewählt und bleibt trotz fehlender Exaktalarm-Berechtigung neutral.
+- [ ] Backup → Einstellungen: Exaktzeit ist ausgewählt und die Berechtigung fehlt; Feld ist rot.
+- [ ] Startseite → Berechtigungen: „Wecker und Erinnerungen“ ist bei fehlender Berechtigung orange im WorkManager-Modus und rot im Exaktzeit-Modus; bei erteilter Berechtigung grün.
+- [ ] Startseite → Backup: WhatsApp wird als deaktivierter Eintrag mit rotem X angezeigt.
+- [ ] Navigationsmenü: „Über“ steht am Ende; Auswahl öffnet weiterhin die Über-Seite, „Log“ weiterhin die Log-Seite.
+- [ ] Bestehende Übersichtsinformationen und alle übrigen Menüpunkte bleiben unverändert.

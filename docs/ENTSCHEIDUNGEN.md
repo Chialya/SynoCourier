@@ -122,8 +122,16 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 
 ## Verpflichtende Berechtigungen für automatische Backups – 06.12.2026
 - Exaktzeit verpflichtet ausschließlich zur Berechtigung „Wecker und Erinnerungen“. Die Auswahlkarte wird nur dann rot markiert, wenn Exaktzeit ausgewählt und diese Berechtigung nicht erteilt ist.
-- Allgemeine Voraussetzungen für automatische Backups: SMS, Anrufliste, lokale Netzwerkberechtigung (ab Android 17), Hintergrundnutzung der App, Hintergrunddatennutzung und keine automatische Pausierung bei Nichtnutzung.
+- Allgemeine Voraussetzungen für automatische Backups: SMS-Berechtigung nur bei aktiviertem SMS-Modul; Anruflistenberechtigung nur bei aktiviertem Anruflisten-Modul; lokale Netzwerkberechtigung (ab Android 17), Hintergrundnutzung der App, Hintergrunddatennutzung und keine automatische Pausierung bei Nichtnutzung sind unabhängig von den Modulen verpflichtend.
 - „Wecker und Erinnerungen“ kommt nur hinzu, wenn der Ausführungsmodus Exaktzeit ist. Benachrichtigungen sind optional und dürfen den Zeitplan nicht sperren.
 - Ist mindestens eine verpflichtende Voraussetzung nicht erfüllt oder noch nicht zuverlässig ermittelt, wird der automatische Zeitplan ausgesetzt. Der gespeicherte Schalterzustand bleibt unverändert; die UI zeigt den Schalter ausgegraut und nicht bedienbar.
 - Nach Wiederherstellung aller Voraussetzungen wird ein zuvor eingeschalteter Zeitplan automatisch fortgesetzt.
 - Backup-Seite: Der rote Chip „Berechtigungen fehlen“ steht rechts neben dem grünen Chip „Empfohlen“, wenn WorkManager empfohlen wird und zugleich verpflichtende Berechtigungen fehlen. Ohne „Empfohlen“ wird nur der rote Chip angezeigt.
+
+
+## Modulabhängige Berechtigungen für automatische Backups – 06.12.2026
+- Ist das SMS-Modul auf „Backup → Module“ aktiviert, ist die SMS-Berechtigung für automatische Backups verpflichtend. Bei deaktiviertem SMS-Modul ist sie optional.
+- Ist das Anruflisten-Modul aktiviert, ist die Anruflistenberechtigung für automatische Backups verpflichtend. Bei deaktiviertem Modul ist sie optional.
+- Die Modulschalter steuern die Pflichtprüfung unmittelbar. Bei fehlender Berechtigung eines aktivierten Moduls wird ein bereits aktivierter automatischer Zeitplan ausgesetzt; der gespeicherte Schalterzustand bleibt erhalten und der Zeitplan wird nach Wiederherstellung der Voraussetzungen fortgesetzt.
+- Alle anderen Pflichtvoraussetzungen, insbesondere lokale Netzwerkberechtigung, Hintergrundbedingungen und die zusätzliche Exaktzeit-Berechtigung, bleiben unverändert.
+- Auf „App-Berechtigungen“ haben sämtliche Statusmeldungen 15 sp und FontWeight.Medium (500). Farben: Grün #2E7D32, Rot #B3261E, Orange #B26A00; unbekannte Zustände orange, „Nicht verfügbar – keine Einschränkung“ grün.

@@ -92,10 +92,19 @@ Stand: 06.12.2026
 
 ## Berechtigungen als Voraussetzung für automatische Backups – 06.12.2026
 - Exaktzeit macht ausschließlich „Wecker und Erinnerungen“ verpflichtend. Die Exaktzeit-Auswahl bleibt nur bei ausgewählter Exaktzeit und fehlender Wecker-Berechtigung rot.
-- Für automatische Backups müssen SMS, Anrufliste, lokale Netzwerkberechtigung (ab Android 17) sowie alle drei Hintergrundbedingungen erfüllt sein.
+- Für automatische Backups müssen SMS- bzw. Anruflistenberechtigung nur dann erfüllt sein, wenn das jeweilige Modul aktiviert ist. Lokale Netzwerkberechtigung (ab Android 17) und alle drei Hintergrundbedingungen bleiben unabhängig von den Modulen verpflichtend.
 - Die Wecker-Berechtigung wird zusätzlich nur im Modus Exaktzeit verpflichtend. Benachrichtigungen bleiben optional.
 - Fehlt mindestens eine verpflichtende Voraussetzung, bleibt der gespeicherte Schalterzustand erhalten; der Zeitplan wird ausgesetzt und der Schalter ausgegraut/deaktiviert.
 - Die Aussetzung wird in Scheduler und Worker anhand einer zentralen Laufzeitprüfung durchgesetzt. Bei wieder erfüllten Voraussetzungen wird ein zuvor aktivierter Zeitplan fortgesetzt.
 - Auf der Backup-Seite erscheint „Berechtigungen fehlen“ als roter Chip. Im WorkManager-Modus steht er rechts neben „Empfohlen“; beide Chips sind gleichzeitig sichtbar.
 - Der Status „Erteilt“ für „Wecker und Erinnerungen“ wird fett dargestellt.
 - Quellcodeänderung vorbereitet und committed; Build- und manuelle Geräteprüfung stehen noch aus.
+
+
+## Modulabhängige Berechtigungen und Statusdarstellung – 06.12.2026
+- SMS-Berechtigung ist für automatische Backups nur verpflichtend, wenn das SMS-Modul aktiviert ist.
+- Anruflistenberechtigung ist für automatische Backups nur verpflichtend, wenn das Anruflisten-Modul aktiviert ist.
+- Bei deaktiviertem Modul bleibt die zugehörige Berechtigung optional. Die Änderung eines Modulschalters wird unmittelbar in der Laufzeitprüfung des automatischen Backup-Zeitplans berücksichtigt.
+- Auf „App-Berechtigungen“ verwenden sämtliche Statusmeldungen einheitlich 15 sp und FontWeight.Medium (500).
+- Statusfarben: Grün #2E7D32, Rot #B3261E, Orange #B26A00. Unbekannte oder noch geprüfte Zustände sind orange; „Nicht verfügbar – keine Einschränkung“ ist grün.
+- Die Codeänderung ist committed; Build und manuelle Geräteprüfung stehen noch aus.

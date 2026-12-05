@@ -56,10 +56,16 @@ object BackupRuntimeSettings {
     fun areRequiredPermissionsGranted(context: Context): Boolean {
         val app = context.applicationContext
 
-        if (ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) !=
+        val modulePreferences = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+        val smsModuleEnabled = modulePreferences.getBoolean("sms_enabled", false)
+        val callLogModuleEnabled = modulePreferences.getBoolean("call_log_enabled", false)
+
+        if (smsModuleEnabled &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) !=
             PackageManager.PERMISSION_GRANTED
         ) return false
-        if (ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CALL_LOG) !=
+        if (callLogModuleEnabled &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CALL_LOG) !=
             PackageManager.PERMISSION_GRANTED
         ) return false
         if (Build.VERSION.SDK_INT >= 37 &&

@@ -393,7 +393,10 @@ private fun BackupScreen() {
         )
     }
     var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
-    val necessaryPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
+    val modulePermissionsGranted =
+        (!smsModuleEnabled || smsPermissionGranted) &&
+            (!callLogModuleEnabled || callLogPermissionGranted)
+    val necessaryPermissionsGranted = modulePermissionsGranted &&
         localNetworkGranted && backgroundRequirementsGranted == true
     val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
     val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
@@ -1535,7 +1538,10 @@ private fun BackupScreen() {
                     Text(
                         if (smsPermissionGranted) "Erteilt" else "Nicht erteilt",
                         color = if (smsPermissionGranted) Color(0xFF2E7D32) else Color(0xFFB3261E),
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     )
                 }
                 BackgroundSettingsSection(
@@ -1559,7 +1565,7 @@ private fun BackupScreen() {
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Medium
                                 )
                             )
                         }
@@ -1783,7 +1789,10 @@ private fun PermissionStatusRow(
         Text(
             if (granted) "Erteilt" else "Nicht erteilt",
             color = if (granted) Color(0xFF2E7D32) else missingColor,
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
         )
     }
 }

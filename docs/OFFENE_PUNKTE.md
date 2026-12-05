@@ -86,3 +86,14 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [x] Status „Erteilt“ bei „Wecker und Erinnerungen“ fett darstellen.
 - [ ] Neuer GitHub-Actions-Build erfolgreich abschließen.
 - [ ] Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## Modulabhängige Berechtigungen und Statusdarstellung – nächster Build
+- [ ] App-Berechtigungen: Alle Statusmeldungen sind 15 sp und FontWeight.Medium (500); keine Statusmeldung ist fett.
+- [ ] App-Berechtigungen: Grün #2E7D32, Rot #B3261E, Orange #B26A00; unbekannte/geprüfte Zustände orange, „Nicht verfügbar – keine Einschränkung“ grün.
+- [ ] Backup → Module: SMS aus, SMS-Berechtigung fehlt – automatischer Zeitplan bleibt bezüglich SMS ausführbar.
+- [ ] Backup → Module: SMS an, SMS-Berechtigung fehlt – automatischer Zeitplan wird ausgesetzt und der Schalter deaktiviert; nach Berechtigungserteilung wird er fortgesetzt.
+- [ ] Backup → Module: Anrufliste aus, Anruflistenberechtigung fehlt – automatischer Zeitplan bleibt bezüglich Anrufliste ausführbar.
+- [ ] Backup → Module: Anrufliste an, Anruflistenberechtigung fehlt – automatischer Zeitplan wird ausgesetzt und nach Berechtigungserteilung fortgesetzt.
+- [ ] Prüfen, dass lokale Netzwerk- und Hintergrundvoraussetzungen sowie die Exaktzeit-Berechtigung weiterhin unverändert verpflichtend bleiben.
+- [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.

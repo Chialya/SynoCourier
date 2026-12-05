@@ -24,7 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
@@ -113,8 +115,7 @@ internal fun BackgroundSettingsSection(
 
     val green = Color(0xFF2E7D32)
     val red = Color(0xFFB3261E)
-    val amber = Color(0xFF8A5A00)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val amber = Color(0xFFB26A00)
 
     val backgroundText = when (backgroundRestricted) {
         false -> "Aktiviert"
@@ -124,7 +125,7 @@ internal fun BackgroundSettingsSection(
     val backgroundColor = when (backgroundRestricted) {
         false -> green
         true -> red
-        null -> muted
+        null -> amber
     }
 
     val unusedText = when (unusedRestrictionsStatus) {
@@ -143,7 +144,7 @@ internal fun BackgroundSettingsSection(
         UnusedAppRestrictionsConstants.API_30,
         UnusedAppRestrictionsConstants.API_30_BACKPORT -> red
         UnusedAppRestrictionsConstants.ERROR -> amber
-        else -> muted
+        else -> amber
     }
 
     val backgroundDataText = when (backgroundDataStatus) {
@@ -168,21 +169,17 @@ internal fun BackgroundSettingsSection(
     ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                Text(backgroundText, color = backgroundColor, style = MaterialTheme.typography.labelLarge)
+                PermissionStatusText(backgroundText, backgroundColor)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    backgroundDataText,
-                    color = backgroundDataColor,
-                    style = MaterialTheme.typography.labelLarge
-                )
+                PermissionStatusText(backgroundDataText, backgroundDataColor)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                Text(unusedText, color = unusedColor, style = MaterialTheme.typography.labelLarge)
+                PermissionStatusText(unusedText, unusedColor)
             }
 
             additionalContent()
@@ -195,4 +192,17 @@ internal fun BackgroundSettingsSection(
             }
 
     }
+}
+
+
+@Composable
+private fun PermissionStatusText(text: String, color: Color) {
+    Text(
+        text,
+        color = color,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
+        )
+    )
 }

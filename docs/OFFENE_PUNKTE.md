@@ -1,6 +1,6 @@
 # SynoCourier – Offene Punkte und Prüfaufträge
 
-Stand: 05.12.2026
+Stand: 06.12.2026
 
 ## Build 278 – manuelle Geräteprüfung
 Der Code für die folgenden drei Änderungen ist in Commit `27a1719` enthalten und Build 278 war erfolgreich. Die manuelle Geräteprüfung ist noch nicht bestätigt.
@@ -74,3 +74,15 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [x] Die bestehende Statusprüfung bei Rückkehr in die App (ON_RESUME) aktualisiert den Berechtigungsstatus weiterhin.
 - [ ] Neuer Build und manuelle Geräteprüfung stehen noch aus.
 - [ ] Der separate Bearbeiten-Button des Signal-Ordners (52 × 32 dp, Radius 16 dp) ist nicht Bestandteil dieses Auftrags und bleibt ein eigener Prüfpunkt.
+
+
+## Berechtigungsabhängige Aktivierung des Backup-Zeitplans – 06.12.2026
+- [x] Exaktzeit macht ausschließlich die Berechtigung „Wecker und Erinnerungen“ verpflichtend.
+- [x] Exaktzeit-Feld bleibt nur bei ausgewählter Exaktzeit und fehlender Wecker-Berechtigung rot.
+- [x] Verpflichtende Berechtigungen zentral für automatische Backups prüfen; Benachrichtigungen bleiben optional.
+- [x] Bei fehlenden Voraussetzungen Zeitplan aussetzen, Schalter ausgegraut/deaktiviert anzeigen und gespeicherten Schalterzustand erhalten.
+- [x] Bei Wiederherstellung aller Voraussetzungen den zuvor aktivierten Zeitplan automatisch fortsetzen.
+- [x] Roter Chip „Berechtigungen fehlen“ rechts neben „Empfohlen“ anzeigen, wenn beide Bedingungen zutreffen.
+- [x] Status „Erteilt“ bei „Wecker und Erinnerungen“ fett darstellen.
+- [ ] Neuer GitHub-Actions-Build erfolgreich abschließen.
+- [ ] Verhalten auf dem Android-Gerät manuell prüfen.

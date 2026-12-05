@@ -1,6 +1,6 @@
 # SynoCourier – Festgehaltene Entscheidungen und Sollverhalten
 
-Stand: 05.12.2026
+Stand: 06.12.2026
 
 ## Versionierung und Veröffentlichung
 - App-Anzeige ausschließlich `Version 3 (Build N)`.
@@ -118,3 +118,12 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Bezeichnung und Status stehen in zwei linksbündigen Zeilen.
 - Statusdarstellung: „Erteilt“ grün; „Nicht erteilt“ bei ausgewählter Exaktzeit rot und bei WorkManager orange. Die vorhandene Prüfung bei ON_RESUME aktualisiert den tatsächlichen Status nach Rückkehr aus den Android-Einstellungen.
 - Ausnahme für den Ordner-Bearbeiten-Button im Backup-Modulblock: Er verwendet 52 × 32 dp und 16 dp Radius, damit er exakt dem vorhandenen Bearbeiten-Button unter „Einstellungen“ entspricht. Die allgemeine Standardvorgabe für neu hinzukommende Bearbeiten-Buttons bleibt 56 × 34 dp / 17 dp Radius.
+
+
+## Verpflichtende Berechtigungen für automatische Backups – 06.12.2026
+- Exaktzeit verpflichtet ausschließlich zur Berechtigung „Wecker und Erinnerungen“. Die Auswahlkarte wird nur dann rot markiert, wenn Exaktzeit ausgewählt und diese Berechtigung nicht erteilt ist.
+- Allgemeine Voraussetzungen für automatische Backups: SMS, Anrufliste, lokale Netzwerkberechtigung (ab Android 17), Hintergrundnutzung der App, Hintergrunddatennutzung und keine automatische Pausierung bei Nichtnutzung.
+- „Wecker und Erinnerungen“ kommt nur hinzu, wenn der Ausführungsmodus Exaktzeit ist. Benachrichtigungen sind optional und dürfen den Zeitplan nicht sperren.
+- Ist mindestens eine verpflichtende Voraussetzung nicht erfüllt oder noch nicht zuverlässig ermittelt, wird der automatische Zeitplan ausgesetzt. Der gespeicherte Schalterzustand bleibt unverändert; die UI zeigt den Schalter ausgegraut und nicht bedienbar.
+- Nach Wiederherstellung aller Voraussetzungen wird ein zuvor eingeschalteter Zeitplan automatisch fortgesetzt.
+- Backup-Seite: Der rote Chip „Berechtigungen fehlen“ steht rechts neben dem grünen Chip „Empfohlen“, wenn WorkManager empfohlen wird und zugleich verpflichtende Berechtigungen fehlen. Ohne „Empfohlen“ wird nur der rote Chip angezeigt.

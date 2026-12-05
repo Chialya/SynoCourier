@@ -394,8 +394,10 @@ private fun BackupScreen() {
     }
     var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
     val necessaryPermissionsGranted = smsPermissionGranted && callLogPermissionGranted &&
-        localNetworkGranted && backgroundRequirementsGranted != false
+        localNetworkGranted && backgroundRequirementsGranted == true
     val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
+    val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
+        (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
     val lifecycleOwner = context as? LifecycleOwner
 
     fun refreshPermissionStatus() {
@@ -422,21 +424,22 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
-    LaunchedEffect(backupExecutionMode, exactAlarmPermissionGranted, dailyEnabled) {
-        val exactAlarmUnavailable = backupExecutionMode == "exact" && !exactAlarmPermissionGranted
+    LaunchedEffect(requiredBackupPermissionsGranted, dailyEnabled) {
         when {
-            dailyEnabled && exactAlarmUnavailable && !BackupRuntimeSettings.isAutoSuspended(context) -> {
+            dailyEnabled && !requiredBackupPermissionsGranted &&
+                !BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
-                    withContext(Dispatchers.IO) { BackupScheduler.suspendForMissingExactAlarm(context) }
+                    withContext(Dispatchers.IO) { BackupScheduler.suspendForMissingRequirements(context) }
                 } finally {
                     scheduleBusy = false
                 }
             }
-            dailyEnabled && !exactAlarmUnavailable && BackupRuntimeSettings.isAutoSuspended(context) -> {
+            dailyEnabled && requiredBackupPermissionsGranted &&
+                BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
-                    withContext(Dispatchers.IO) { BackupScheduler.resumeAfterExactAlarmPermission(context) }
+                    withContext(Dispatchers.IO) { BackupScheduler.resumeAfterRequirementsMet(context) }
                 } catch (_: Exception) {
                     // Die Nutzereinstellung bleibt eingeschaltet; der Zeitplan bleibt bei Fehlern gesperrt.
                 } finally {
@@ -813,11 +816,9 @@ private fun BackupScreen() {
                             "Berechtigungen",
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                         )
-                        val dashboardRequiredPermissionsMissing =
-                            !necessaryPermissionsGranted ||
-                                (backupExecutionMode == "exact" && !exactAlarmPermissionGranted)
+                        val dashboardRequiredPermissionsMissing = !requiredBackupPermissionsGranted
                         val dashboardAllPermissionsGranted =
-                            allPermissionsGranted && exactAlarmPermissionGranted
+                            allPermissionsGranted && (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
                         val permissionStatusColor = when {
                             dashboardRequiredPermissionsMissing -> dashboardError
                             dashboardAllPermissionsGranted -> Color(0xFF2E7D32)
@@ -1168,7 +1169,7 @@ private fun BackupScreen() {
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
-                        if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) 0.45f else 1f
+                        if (!requiredBackupPermissionsGranted) 0.45f else 1f
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1176,7 +1177,7 @@ private fun BackupScreen() {
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && !busy && !scheduleBusy && !(backupExecutionMode == "exact" && !exactAlarmPermissionGranted),
+                        enabled = nasConfigValid && !busy && !scheduleBusy && requiredBackupPermissionsGranted,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {
@@ -1330,7 +1331,7 @@ private fun BackupScreen() {
                 } else {
                     "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
                 }
-                val showExactAlarmMissingChip = backupExecutionMode == "exact" && !exactAlarmPermissionGranted
+                val showRequiredPermissionsMissingChip = !requiredBackupPermissionsGranted
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1357,7 +1358,8 @@ private fun BackupScreen() {
                                 softWrap = false
                             )
                         }
-                    } else if (showExactAlarmMissingChip) {
+                    }
+                    if (showRequiredPermissionsMissingChip) {
                         Surface(
                             color = Color(0xFFFCE4E4),
                             contentColor = Color(0xFFB3261E),
@@ -1555,7 +1557,10 @@ private fun BackupScreen() {
                                     backupExecutionMode == "exact" -> Color(0xFFB3261E)
                                     else -> Color(0xFFB26A00)
                                 },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
                         }
                     }

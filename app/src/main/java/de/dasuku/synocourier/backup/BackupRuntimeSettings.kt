@@ -1,8 +1,16 @@
 package de.dasuku.synocourier.backup
 
+import android.Manifest
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.core.content.PackageManagerCompat
+import androidx.core.content.UnusedAppRestrictionsConstants
+import java.util.concurrent.TimeUnit
 
 /** Nicht geheime Laufzeitdaten: Zeitplan und Ergebnis des letzten Backups. */
 object BackupRuntimeSettings {
@@ -41,9 +49,48 @@ object BackupRuntimeSettings {
         return alarmManager?.canScheduleExactAlarms() == true
     }
 
+    /**
+     * Prüft alle für automatische Backups verpflichtenden Voraussetzungen.
+     * Benachrichtigungen sind ausdrücklich optional.
+     */
+    fun areRequiredPermissionsGranted(context: Context): Boolean {
+        val app = context.applicationContext
+
+        if (ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CALL_LOG) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(app, "android.permission.ACCESS_LOCAL_NETWORK") !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+
+        val activityManager = app.getSystemService(ActivityManager::class.java) ?: return false
+        if (runCatching { activityManager.isBackgroundRestricted }.getOrNull() != false) return false
+
+        val connectivityManager = app.getSystemService(ConnectivityManager::class.java) ?: return false
+        val backgroundDataStatus = runCatching {
+            connectivityManager.restrictBackgroundStatus
+        }.getOrNull() ?: return false
+        if (backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED &&
+            backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
+        ) return false
+
+        val unusedRestrictionsStatus = runCatching {
+            PackageManagerCompat.getUnusedAppRestrictionsStatus(app).get(5, TimeUnit.SECONDS)
+        }.getOrNull() ?: return false
+        if (unusedRestrictionsStatus != UnusedAppRestrictionsConstants.DISABLED &&
+            unusedRestrictionsStatus != UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
+        ) return false
+
+        return isExactAlarmPermissionAvailable(app)
+    }
+
     fun isAutoRunnable(context: Context): Boolean =
         isAutoEnabled(context) && !isAutoSuspended(context) &&
-            isExactAlarmPermissionAvailable(context)
+            areRequiredPermissionsGranted(context)
 
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)

@@ -31,7 +31,7 @@ object BackupScheduler {
         dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
         BackupRuntimeSettings.setAutoEnabled(app, true)
-        if (!BackupRuntimeSettings.isExactAlarmPermissionAvailable(app)) {
+        if (!BackupRuntimeSettings.areRequiredPermissionsGranted(app)) {
             BackupRuntimeSettings.setAutoSuspended(app, true)
             return
         }
@@ -59,7 +59,7 @@ object BackupScheduler {
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
     }
 
-    fun suspendForMissingExactAlarm(context: Context) {
+    fun suspendForMissingRequirements(context: Context) {
         val app = context.applicationContext
         BackupRuntimeSettings.setAutoSuspended(app, true)
         val manager = WorkManager.getInstance(app)
@@ -67,13 +67,13 @@ object BackupScheduler {
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
     }
 
-    fun resumeAfterExactAlarmPermission(context: Context) {
+    fun resumeAfterRequirementsMet(context: Context) {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) {
             BackupRuntimeSettings.setAutoSuspended(app, false)
             return
         }
-        if (!BackupRuntimeSettings.isExactAlarmPermissionAvailable(app)) {
+        if (!BackupRuntimeSettings.areRequiredPermissionsGranted(app)) {
             BackupRuntimeSettings.setAutoSuspended(app, true)
             return
         }

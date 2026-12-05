@@ -1,6 +1,6 @@
 # SynoCourier – Projektstatus
 
-Stand: 05.12.2026
+Stand: 06.12.2026
 
 ## Projektidentität
 - GitHub: `Chialya/SynoCourier`
@@ -88,3 +88,14 @@ Stand: 05.12.2026
 - Die vorhandene Statusprüfung bei Rückkehr in die App (ON_RESUME) aktualisiert auch den Status der Exaktalarm-Berechtigung; dafür war keine zusätzliche Lifecycle-Logik erforderlich.
 - Backup → Module → Signal-Ordner: Der Bearbeiten-Button wurde auf 52 × 32 dp mit 16 dp Radius angepasst, passend zum vorhandenen Bearbeiten-Button unter Einstellungen.
 - Codeänderungen sind vorbereitet für den nächsten Build; Build- und Geräteprüfung stehen noch aus.
+
+
+## Berechtigungen als Voraussetzung für automatische Backups – 06.12.2026
+- Exaktzeit macht ausschließlich „Wecker und Erinnerungen“ verpflichtend. Die Exaktzeit-Auswahl bleibt nur bei ausgewählter Exaktzeit und fehlender Wecker-Berechtigung rot.
+- Für automatische Backups müssen SMS, Anrufliste, lokale Netzwerkberechtigung (ab Android 17) sowie alle drei Hintergrundbedingungen erfüllt sein.
+- Die Wecker-Berechtigung wird zusätzlich nur im Modus Exaktzeit verpflichtend. Benachrichtigungen bleiben optional.
+- Fehlt mindestens eine verpflichtende Voraussetzung, bleibt der gespeicherte Schalterzustand erhalten; der Zeitplan wird ausgesetzt und der Schalter ausgegraut/deaktiviert.
+- Die Aussetzung wird in Scheduler und Worker anhand einer zentralen Laufzeitprüfung durchgesetzt. Bei wieder erfüllten Voraussetzungen wird ein zuvor aktivierter Zeitplan fortgesetzt.
+- Auf der Backup-Seite erscheint „Berechtigungen fehlen“ als roter Chip. Im WorkManager-Modus steht er rechts neben „Empfohlen“; beide Chips sind gleichzeitig sichtbar.
+- Der Status „Erteilt“ für „Wecker und Erinnerungen“ wird fett dargestellt.
+- Quellcodeänderung vorbereitet und committed; Build- und manuelle Geräteprüfung stehen noch aus.

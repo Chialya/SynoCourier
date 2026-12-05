@@ -102,3 +102,10 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Kein zusätzlicher Button zum direkten Öffnen der Wecker-Einstellungen im Berechtigungsblock.
 - Die Bezeichnungen „WorkManager“ und „AlarmManager“ verwenden Schriftgröße 3.
 - Der Ordner-Bearbeiten-Button verwendet 56 × 34 dp, Radius 17 dp, 2 dp Rahmen #202020, Hintergrund #303030 und weißes Stiftsymbol 20 dp.
+
+
+## Startseite, Exaktzeit-Feld und Navigation – 05.12.2026
+- Auf der Startseite wird „Wecker und Erinnerungen“ separat im Berechtigungsblock angezeigt: fehlend orange bei WorkManager, fehlend rot bei ausgewählter Exaktzeit, erteilt grün.
+- Die Auswahlkarte „Exaktzeit“ ist nur dann rot, wenn Exaktzeit ausgewählt ist UND die Berechtigung für exakte Alarme fehlt. Bei nicht ausgewählter Exaktzeit bleibt sie neutral, unabhängig vom Berechtigungsstatus.
+- Im Startseiten-Backupüberblick wird WhatsApp als deaktiviertes Modul mit rotem X angezeigt, solange kein WhatsApp-Backup verfügbar ist.
+- Im Navigationsmenü steht „Über“ an letzter Position. Die interne Seitenzuordnung bleibt unverändert.

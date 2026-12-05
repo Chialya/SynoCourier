@@ -69,7 +69,9 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 
 ## Nächster Build – Berechtigungsanzeige und Ordner-Button
 - [ ] App-Berechtigungen: „Wecker und Erinnerungen“ erscheint nicht mehr im Block „Automatisch“.
-- [ ] App-Berechtigungen: „Wecker und Erinnerungen“ steht als letzter Eintrag im Block „Manuell“ und zeigt „Erteilt“ grün bzw. „Nicht erteilt“ rot.
+- [ ] App-Berechtigungen: „Wecker und Erinnerungen“ steht als letzter Berechtigungseintrag im Block „Manuell“, unmittelbar oberhalb von „App-Info öffnen“.
+- [ ] Bezeichnung und Status stehen linksbündig untereinander.
+- [ ] „Erteilt“ ist grün; „Nicht erteilt“ ist bei Exaktzeit rot und bei WorkManager orange.
 - [ ] Nach Änderung der Berechtigung in den Android-Einstellungen wird der Status nach Rückkehr in die App automatisch aktualisiert.
 - [ ] Backup → Module → Signal-Ordner: Bearbeiten-Button entspricht mit 52 × 32 dp und 16 dp Radius dem Bearbeiten-Button unter Einstellungen.
 - [ ] Alle übrigen Berechtigungszeilen, Buttons und Modul-Funktionen bleiben unverändert.

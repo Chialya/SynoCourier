@@ -114,6 +114,7 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 
 
 ## App-Berechtigungen und Ordner-Bearbeiten-Button – 05.12.2026
-- „Wecker und Erinnerungen“ wird im Berechtigungsbildschirm ausschließlich im Block „Manuell“ am Ende der Einträge angezeigt, nicht im Block „Automatisch“.
-- Statusdarstellung: „Erteilt“ grün, „Nicht erteilt“ rot. Die vorhandene Prüfung bei ON_RESUME muss den tatsächlichen Status nach Rückkehr aus den Android-Einstellungen aktualisieren.
+- „Wecker und Erinnerungen“ wird im Berechtigungsbildschirm ausschließlich im Block „Manuell“ als letzter Berechtigungseintrag unmittelbar oberhalb des Buttons „App-Info öffnen“ angezeigt, nicht im Block „Automatisch“.
+- Bezeichnung und Status stehen in zwei linksbündigen Zeilen.
+- Statusdarstellung: „Erteilt“ grün; „Nicht erteilt“ bei ausgewählter Exaktzeit rot und bei WorkManager orange. Die vorhandene Prüfung bei ON_RESUME aktualisiert den tatsächlichen Status nach Rückkehr aus den Android-Einstellungen.
 - Ausnahme für den Ordner-Bearbeiten-Button im Backup-Modulblock: Er verwendet 52 × 32 dp und 16 dp Radius, damit er exakt dem vorhandenen Bearbeiten-Button unter „Einstellungen“ entspricht. Die allgemeine Standardvorgabe für neu hinzukommende Bearbeiten-Buttons bleibt 56 × 34 dp / 17 dp Radius.

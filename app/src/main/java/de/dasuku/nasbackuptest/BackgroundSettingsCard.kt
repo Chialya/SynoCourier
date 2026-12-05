@@ -34,7 +34,8 @@ import androidx.lifecycle.LifecycleOwner
 
 @Composable
 internal fun BackgroundSettingsSection(
-    onRequirementsChanged: (Boolean?) -> Unit = {}
+    onRequirementsChanged: (Boolean?) -> Unit = {},
+    additionalContent: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
     val activityManager = remember {
@@ -183,6 +184,8 @@ internal fun BackgroundSettingsSection(
                 Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
                 Text(unusedText, color = unusedColor, style = MaterialTheme.typography.labelLarge)
             }
+
+            additionalContent()
 
             Button(
                 onClick = { openAppSettings() },

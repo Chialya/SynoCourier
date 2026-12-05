@@ -1537,9 +1537,28 @@ private fun BackupScreen() {
                     )
                 }
                 BackgroundSettingsSection(
-                    onRequirementsChanged = { backgroundRequirementsGranted = it }
+                    onRequirementsChanged = { backgroundRequirementsGranted = it },
+                    additionalContent = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "Wecker und Erinnerungen",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                            )
+                            Text(
+                                if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
+                                color = when {
+                                    exactAlarmPermissionGranted -> Color(0xFF2E7D32)
+                                    backupExecutionMode == "exact" -> Color(0xFFB3261E)
+                                    else -> Color(0xFFB26A00)
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                            )
+                        }
+                    }
                 )
-                PermissionStatusRow("Wecker und Erinnerungen", exactAlarmPermissionGranted)
             }
         }
 

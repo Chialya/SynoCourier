@@ -16,9 +16,9 @@ Stand: 05.12.2026
 - Build-Anzeige exakt: `Version 3 (Build N)`; keine zusätzlichen Unterversionen.
 
 ## Aktueller GitHub- und Build-Stand
-- Letzter Quellcode-Commit auf `main`: `d9a3b7907c1f66ea98daa4ebaa9ed2f4f836377c`.
-- Commit-Nachricht: `Update dashboard permissions and navigation`.
-- Für diesen Commit ist der GitHub-Actions-Build noch ausstehend; Build 281 bleibt der letzte erfolgreich geprüfte Build.
+- Letzter geprüfter Ausgangsstand auf `main`: Commit `f6b9c5734d8e521c2a0a51908812175dbfd755f7` (Berechtigungsanzeige und Ordner-Bearbeiten-Button).
+- Die anschließende Korrektur der Berechtigungsanzeige ist in diesem Dokumentationsstand berücksichtigt; der neue Commit ist der aktuelle Quellcode-Stand.
+- Build 284 gehört noch zum vorherigen Commit und bestätigt die nachfolgenden Korrekturen nicht; ein Build der Korrekturen steht aus.
 - GitHub-Actions-Build 281, Run-ID `47550205347`: erfolgreich abgeschlossen.
 - Run: https://github.com/Chialya/SynoCourier/actions/runs/47550205347
 - APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15945721825`, Größe 2.274.760 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
@@ -82,7 +82,8 @@ Stand: 05.12.2026
 
 
 ## Änderungen aus dem freigegebenen Auftrag vom 05.12.2026
-- App-Berechtigungen: „Wecker und Erinnerungen“ steht ausschließlich im Block „Manuell“, am Ende der Einträge. Die Statuszeile verwendet das bestehende Berechtigungsdesign.
+- App-Berechtigungen: „Wecker und Erinnerungen“ steht ausschließlich im Block „Manuell“, als letzter Berechtigungseintrag unmittelbar oberhalb des Buttons „App-Info öffnen“.
+- Bezeichnung und Status stehen in zwei linksbündigen Zeilen. „Erteilt“ ist grün; „Nicht erteilt“ ist bei ausgewählter Exaktzeit rot und bei WorkManager orange.
 - Die vorhandene Statusprüfung bei Rückkehr in die App (ON_RESUME) aktualisiert auch den Status der Exaktalarm-Berechtigung; dafür war keine zusätzliche Lifecycle-Logik erforderlich.
 - Backup → Module → Signal-Ordner: Der Bearbeiten-Button wurde auf 52 × 32 dp mit 16 dp Radius angepasst, passend zum vorhandenen Bearbeiten-Button unter Einstellungen.
 - Codeänderungen sind vorbereitet für den nächsten Build; Build- und Geräteprüfung stehen noch aus.

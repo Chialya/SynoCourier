@@ -14,7 +14,7 @@ Stand: 05.12.2026
 - Haupt-Hintergrund der Boxen: `#ECE1CE`.
 - App-Bar und Statusleiste: `#B1E9FC`; App-Bar bleibt beim Scrollen statisch.
 - App-Bar-Titel zentriert, 24 sp.
-- Schriftgrößen: Größe 2 entspricht 15 sp; Beschreibungen kleiner; Größe 1 wurde später um 1 sp erhöht.
+- Schriftgröße 2 entspricht 15 sp. Schriftgröße 1 entspricht ebenfalls 15 sp, wird aber grundsätzlich mit `FontWeight.Bold` (700) dargestellt. Größe 1 ist damit keine größere Schrift und keine Soft-Bold-/SemiBold-Variante. Für jede Verwendung von Größe 1 im Quelltext gilt `FontWeight.Bold`; Größe 2 bleibt in ihrer vorgesehenen normalen Schriftstärke. Beschreibungen bleiben kleiner.
 - Keine eigenmächtigen Layoutänderungen bei Aufträgen, die nur einzelne Text-/Designmerkmale betreffen.
 
 ## Wiederherstellungs-Modulkarten auf Seite 1

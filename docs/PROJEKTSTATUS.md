@@ -42,6 +42,7 @@ Stand: 05.12.2026
 - Backup-Zeitplan läuft über WorkManager.
 
 ## Zuletzt dokumentierte UI-/Backup-Anforderungen
+- Schriftgröße 1: dieselbe Größe wie Schriftgröße 2 (15 sp), aber immer `FontWeight.Bold` (700). Die Unterscheidung erfolgt ausschließlich über die Schriftstärke.
 - Wiederherstellungs-Modulkarten: ausgewählter Hintergrund `#E4EAD9`, nicht ausgewählt `#ECE1CE`; grüner Rahmen `#35A853` (2 dp ausgewählt), sonst `#D2C5B1` (1 dp); Schatten 2 dp. Die vier Icons bleiben unverändert.
 - Backup-Liste: Datum und Uhrzeit als einzige Textzeile pro Eintrag; nicht-textliche Gestaltung bleibt erhalten.
 - SMS- und Anruflisten-Dateinamen enthalten Datum und Uhrzeit. Alte Dateinamen bleiben wiederherstellbar.

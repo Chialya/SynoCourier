@@ -762,8 +762,16 @@ private fun BackupScreen() {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        listOf("Startseite", "Berechtigungen", "Verbindung", "Backup", "Wiederherstellung", "Über", "Log").forEachIndexed { index, label ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = index + 1; menuExpanded = false; focusManager.clearFocus() })
+                        listOf(
+                            "Startseite" to 1,
+                            "Berechtigungen" to 2,
+                            "Verbindung" to 3,
+                            "Backup" to 4,
+                            "Wiederherstellung" to 5,
+                            "Log" to 7,
+                            "Über" to 6
+                        ).forEach { (label, page) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
                 }
@@ -824,6 +832,22 @@ private fun BackupScreen() {
                             color = permissionStatusColor,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Wecker und Erinnerungen", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
+                                color = when {
+                                    exactAlarmPermissionGranted -> Color(0xFF2E7D32)
+                                    backupExecutionMode == "exact" -> dashboardError
+                                    else -> Color(0xFFB26A00)
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
 
                         Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
@@ -847,7 +871,8 @@ private fun BackupScreen() {
                         listOf(
                             "Anrufliste" to callLogModuleEnabled,
                             "SMS" to smsModuleEnabled,
-                            "Signal" to signalModuleEnabled
+                            "Signal" to signalModuleEnabled,
+                            "WhatsApp" to false
                         ).forEach { (label, enabled) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1299,11 +1324,11 @@ private fun BackupScreen() {
                             modulePreferences.edit().putString("backup_execution_mode", "exact").apply()
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (!exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                            containerColor = if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             width = if (backupExecutionMode == "exact") 2.dp else 1.dp,
-                            color = if (!exactAlarmPermissionGranted) Color(0xFFB3261E) else if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                            color = if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) Color(0xFFB3261E) else if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {

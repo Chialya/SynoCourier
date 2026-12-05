@@ -105,7 +105,9 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 
 
 ## Startseite, Exaktzeit-Feld und Navigation – 05.12.2026
-- Auf der Startseite wird „Wecker und Erinnerungen“ separat im Berechtigungsblock angezeigt: fehlend orange bei WorkManager, fehlend rot bei ausgewählter Exaktzeit, erteilt grün.
+- Auf der Startseite wird „Wecker und Erinnerungen“ nicht separat angezeigt. Die Berechtigung fließt in die bestehende dreistufige Gesamtanzeige ein: fehlend orange bei WorkManager, fehlend rot bei ausgewählter Exaktzeit; grün nur bei vollständig erteilten Berechtigungen.
 - Die Auswahlkarte „Exaktzeit“ ist nur dann rot, wenn Exaktzeit ausgewählt ist UND die Berechtigung für exakte Alarme fehlt. Bei nicht ausgewählter Exaktzeit bleibt sie neutral, unabhängig vom Berechtigungsstatus.
 - Im Startseiten-Backupüberblick wird WhatsApp als deaktiviertes Modul mit rotem X angezeigt, solange kein WhatsApp-Backup verfügbar ist.
 - Im Navigationsmenü steht „Über“ an letzter Position. Die interne Seitenzuordnung bleibt unverändert.
+
+- Korrektur: Die Startseiten-Gesamtanzeige bewertet die Exaktalarm-Berechtigung mit. Eine fehlende Berechtigung ist im WorkManager-Modus nicht verpflichtend und führt daher zur orangefarbenen Stufe „Notwendige Berechtigungen vorhanden“; bei ausgewählter Exaktzeit ist sie verpflichtend und führt zu Rot („Berechtigungen fehlen“). Grün ist nur bei erteilten Berechtigungen einschließlich Exaktalarm-Berechtigung zulässig.

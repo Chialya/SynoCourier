@@ -44,7 +44,8 @@ Stand: 05.12.2026
 Keine dieser Prüfungen löst automatisch einen Commit oder Build aus. Änderungen sammeln und erst nach ausdrücklicher Freigabe gemeinsam committen und bauen.
 
 
-## UI-Änderungen – manuelle Geräteprüfung nach dem nächsten Build
+## Build 281 – manuelle Geräteprüfung
+Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721825` ist vorhanden. Die folgenden Punkte sind noch auf dem Android-Gerät zu prüfen.
 - [ ] Backup → Status: keine technische Protokollliste mehr unter dem Ergebnistext.
 - [ ] Backup → Status: kurze dynamische Zusammenfassung mit den jeweiligen SMS-/Anrufzahlen und Signalstatus.
 - [ ] Log: Datum und Uhrzeit der zugehörigen Sicherung stehen zwischen Buttons und Protokollfeld; Aktualisieren lädt Text und Zeitstempel gemeinsam.

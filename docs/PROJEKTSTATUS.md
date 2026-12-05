@@ -16,13 +16,13 @@ Stand: 05.12.2026
 - Build-Anzeige exakt: `Version 3 (Build N)`; keine zusätzlichen Unterversionen.
 
 ## Aktueller GitHub- und Build-Stand
-- Branch `main`, Commit: `27a1719ebfdc05615ecac15078f1f27fa520b6f0`.
-- Commit-Nachricht: `Implement backup settings and exact-alarm suspension`.
-- GitHub-Actions-Build 278, Run-ID `47540917581`: erfolgreich abgeschlossen.
-- Run: https://github.com/Chialya/SynoCourier/actions/runs/47540917581
-- APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15941432268`, Größe 2.274.824 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
-- Build und Artefakt wurden am 05.12.2026 live über GitHub geprüft.
-- Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung. Er ersetzt keine manuelle Prüfung auf dem Android-Gerät.
+- Quellcode-Commit auf `main`: `90ddefa15c69f7ee39a7ecd65a0d31672876cb71`.
+- Commit-Nachricht: `Refine backup status and permission UI`.
+- GitHub-Actions-Build 281, Run-ID `47550205347`: erfolgreich abgeschlossen.
+- Run: https://github.com/Chialya/SynoCourier/actions/runs/47550205347
+- APK-Artefakt `SynoCourier-APK` vorhanden, Artefakt-ID `15945721825`, Größe 2.274.760 Bytes; nicht abgelaufen, Ablaufdatum 04.01.2027.
+- Build, Signaturprüfung und Artefakt wurden am 05.12.2026 live über GitHub geprüft.
+- Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung. Die manuelle Prüfung auf dem Android-Gerät steht noch aus.
 
 ## Zuletzt umgesetzte Änderungen in Build 278
 - Uhrzeitfeld auf der Backup-Seite: bisheriger Textbutton „Ändern“ durch den kompakten Bearbeiten-Button ersetzt.

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,6 +81,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Folder
@@ -372,7 +374,7 @@ private fun BackupScreen() {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
-    var backupExecutionMode by remember { mutableStateOf("work") }
+    var backupExecutionMode by remember { mutableStateOf(modulePreferences.getString("backup_execution_mode", "work") ?: "work") }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
@@ -418,14 +420,29 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
-    LaunchedEffect(backupExecutionMode, exactAlarmPermissionGranted) {
-        if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted && dailyEnabled) {
-            dailyEnabled = false
-            scheduleBusy = true
-            try {
-                withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
-            } finally {
-                scheduleBusy = false
+    LaunchedEffect(backupExecutionMode, exactAlarmPermissionGranted, dailyEnabled) {
+        val exactAlarmUnavailable = backupExecutionMode == "exact" && !exactAlarmPermissionGranted
+        when {
+            dailyEnabled && exactAlarmUnavailable && !BackupRuntimeSettings.isAutoSuspended(context) -> {
+                scheduleBusy = true
+                try {
+                    withContext(Dispatchers.IO) { BackupScheduler.suspendForMissingExactAlarm(context) }
+                } finally {
+                    scheduleBusy = false
+                }
+            }
+            dailyEnabled && !exactAlarmUnavailable && BackupRuntimeSettings.isAutoSuspended(context) -> {
+                scheduleBusy = true
+                try {
+                    withContext(Dispatchers.IO) { BackupScheduler.resumeAfterExactAlarmPermission(context) }
+                } catch (_: Exception) {
+                    // Die Nutzereinstellung bleibt eingeschaltet; der Zeitplan bleibt bei Fehlern gesperrt.
+                } finally {
+                    scheduleBusy = false
+                }
+            }
+            !dailyEnabled && BackupRuntimeSettings.isAutoSuspended(context) -> {
+                BackupRuntimeSettings.setAutoSuspended(context, false)
             }
         }
     }
@@ -1137,7 +1154,9 @@ private fun BackupScreen() {
                     }
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().alpha(
+                        if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) 0.45f else 1f
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1174,36 +1193,46 @@ private fun BackupScreen() {
                 ) {
                     Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
                         style = MaterialTheme.typography.bodyMedium)
-                    TextButton(
-                        enabled = nasConfigValid,
-                        onClick = {
-                            val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
-                            val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
-                            TimePickerDialog(
-                                context,
-                                { _, selectedHour, selectedMinute ->
-                                    hourText = selectedHour.toString()
-                                    minuteText = selectedMinute.toString().padStart(2, '0')
-                                    if (dailyEnabled) {
-                                        scope.launch {
-                                            scheduleBusy = true
-                                            try {
-                                                saveScheduleConfig()
-                                                withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                            } catch (e: Exception) {
-                                            } finally {
-                                                scheduleBusy = false
+                    Box(
+                        modifier = Modifier
+                            .size(width = 56.dp, height = 34.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                            .background(Color(0xFF303030))
+                            .border(
+                                2.dp,
+                                Color(0xFF202020),
+                                androidx.compose.foundation.shape.RoundedCornerShape(17.dp)
+                            )
+                            .clickable(enabled = nasConfigValid) {
+                                val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
+                                val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                                TimePickerDialog(
+                                    context,
+                                    { _, selectedHour, selectedMinute ->
+                                        hourText = selectedHour.toString()
+                                        minuteText = selectedMinute.toString().padStart(2, '0')
+                                        if (dailyEnabled) {
+                                            scope.launch {
+                                                scheduleBusy = true
+                                                try {
+                                                    saveScheduleConfig()
+                                                    withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                                } catch (_: Exception) {
+                                                } finally {
+                                                    scheduleBusy = false
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                hour,
-                                minute,
-                                true
-                            ).show()
-                        },
-                        contentPadding = PaddingValues(0.dp)
-                    ) { Text("✎ Ändern") }
+                                    },
+                                    hour,
+                                    minute,
+                                    true
+                                ).show()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Uhrzeit ändern", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
                 }
 
                 Row(
@@ -1239,7 +1268,10 @@ private fun BackupScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Card(
-                        modifier = Modifier.weight(1f).clickable { backupExecutionMode = "work" },
+                        modifier = Modifier.weight(1f).clickable {
+                            backupExecutionMode = "work"
+                            modulePreferences.edit().putString("backup_execution_mode", "work").apply()
+                        },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == "work") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
@@ -1260,17 +1292,7 @@ private fun BackupScreen() {
                     Card(
                         modifier = Modifier.weight(1f).clickable {
                             backupExecutionMode = "exact"
-                            if (!exactAlarmPermissionGranted && dailyEnabled) {
-                                dailyEnabled = false
-                                scope.launch {
-                                    scheduleBusy = true
-                                    try {
-                                        withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
-                                    } finally {
-                                        scheduleBusy = false
-                                    }
-                                }
-                            }
+                            modulePreferences.edit().putString("backup_execution_mode", "exact").apply()
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
@@ -1286,7 +1308,6 @@ private fun BackupScreen() {
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(22.dp))
                             Text("AlarmManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

@@ -1,11 +1,14 @@
 package de.dasuku.synocourier.backup
 
+import android.app.AlarmManager
 import android.content.Context
+import android.os.Build
 
 /** Nicht geheime Laufzeitdaten: Zeitplan und Ergebnis des letzten Backups. */
 object BackupRuntimeSettings {
     private const val PREFS = "backup_runtime"
     private const val KEY_AUTO_ENABLED = "auto_enabled"
+    private const val KEY_AUTO_SUSPENDED = "auto_suspended"
     private const val KEY_SCHEDULE_TOGGLE = "schedule_toggle"
     private const val KEY_LAST_RUN_AT = "last_run_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
@@ -21,6 +24,26 @@ object BackupRuntimeSettings {
     fun setAutoEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_ENABLED, enabled).apply()
     }
+
+    fun isAutoSuspended(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_SUSPENDED, false)
+
+    fun setAutoSuspended(context: Context, suspended: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SUSPENDED, suspended).apply()
+    }
+
+    fun isExactAlarmPermissionAvailable(context: Context): Boolean {
+        val app = context.applicationContext
+        val executionMode = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+            .getString("backup_execution_mode", "work")
+        if (executionMode != "exact" || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        return alarmManager?.canScheduleExactAlarms() == true
+    }
+
+    fun isAutoRunnable(context: Context): Boolean =
+        isAutoEnabled(context) && !isAutoSuspended(context) &&
+            isExactAlarmPermissionAvailable(context)
 
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)

@@ -72,6 +72,10 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 
 ## Backup-Zeitplan und Signal-Pfad
 - Zeitplan über WorkManager.
+- Die Auswahl „Exaktzeit / AlarmManager“ besteht aus genau zwei Textzeilen und muss dieselbe Höhe wie „Energiesparend / WorkManager“ haben.
+- Fehlen bei ausgewählter Exaktzeit die Berechtigungen für Wecker und Erinnerungen, wird die Zeile „Automatisches Backup“ ausgegraut und nicht bedienbar.
+- Der gespeicherte Schalterzustand bleibt dabei unverändert; die automatische Ausführung wird technisch ausgesetzt und nach Erteilung der Berechtigung mit dem vorherigen Zustand fortgesetzt.
+- Diese Aussetzung muss auch die Ausführung bereits eingeplanter automatischer WorkManager-Aufträge verhindern.
 - Bei aktivem Zeitplan ohne Ladevorgang: Hinweis „Zeitplan: aktiviert – es wird nicht geladen“, wenn „Nur während des Ladens“ aktiv ist.
 - Signal-Schalter nur aktivierbar, wenn der ausgewählte Pfad im Ordner `SignalBackups` endet.
 - Vorgabetext zur Pfadauswahl: „Gib den Pfad für den Ordner SignalBackups an.“

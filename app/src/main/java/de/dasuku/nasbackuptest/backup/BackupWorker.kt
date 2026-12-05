@@ -12,6 +12,9 @@ class BackupWorker(
 
     override fun doWork(): Result {
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
+        if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
+            return Result.success()
+        }
         val config = runCatching { CredentialVault.load(applicationContext) }.getOrNull() ?: run {
             val message = "Zugangsdaten fehlen oder können nicht entschlüsselt werden. Bitte Einstellungen prüfen."
             BackupRuntimeSettings.recordRun(applicationContext, false, message)

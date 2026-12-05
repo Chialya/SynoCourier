@@ -31,6 +31,11 @@ object BackupScheduler {
         dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
         BackupRuntimeSettings.setAutoEnabled(app, true)
+        if (!BackupRuntimeSettings.isExactAlarmPermissionAvailable(app)) {
+            BackupRuntimeSettings.setAutoSuspended(app, true)
+            return
+        }
+        BackupRuntimeSettings.setAutoSuspended(app, false)
         scheduleNext(app, fromWorker = false)
         val scheduled = dailyNames.any { name ->
             runCatching {
@@ -48,9 +53,37 @@ object BackupScheduler {
     fun cancel(context: Context) {
         val app = context.applicationContext
         BackupRuntimeSettings.setAutoEnabled(app, false)
+        BackupRuntimeSettings.setAutoSuspended(app, false)
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
+    }
+
+    fun suspendForMissingExactAlarm(context: Context) {
+        val app = context.applicationContext
+        BackupRuntimeSettings.setAutoSuspended(app, true)
+        val manager = WorkManager.getInstance(app)
+        dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
+        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
+    }
+
+    fun resumeAfterExactAlarmPermission(context: Context) {
+        val app = context.applicationContext
+        if (!BackupRuntimeSettings.isAutoEnabled(app)) {
+            BackupRuntimeSettings.setAutoSuspended(app, false)
+            return
+        }
+        if (!BackupRuntimeSettings.isExactAlarmPermissionAvailable(app)) {
+            BackupRuntimeSettings.setAutoSuspended(app, true)
+            return
+        }
+        BackupRuntimeSettings.setAutoSuspended(app, false)
+        try {
+            scheduleNext(app, fromWorker = false)
+        } catch (error: Exception) {
+            BackupRuntimeSettings.setAutoSuspended(app, true)
+            throw error
+        }
     }
 
     fun ensureScheduled(context: Context) {
@@ -72,7 +105,7 @@ object BackupScheduler {
                 return@execute
             }
 
-            if (!BackupRuntimeSettings.isAutoEnabled(app)) return@execute
+            if (!BackupRuntimeSettings.isAutoRunnable(app)) return@execute
             val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return@execute
             if (runCatching { config.validate() }.isFailure) return@execute
 
@@ -95,7 +128,7 @@ object BackupScheduler {
 
     fun scheduleNext(context: Context, fromWorker: Boolean) {
         val app = context.applicationContext
-        if (!BackupRuntimeSettings.isAutoEnabled(app)) return
+        if (!BackupRuntimeSettings.isAutoRunnable(app)) return
         val config = CredentialVault.load(app)
             ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
         config.validate()

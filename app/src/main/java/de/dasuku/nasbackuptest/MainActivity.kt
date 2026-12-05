@@ -862,12 +862,12 @@ private fun BackupScreen() {
                         Spacer(Modifier.height(8.dp))
                         Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (dailyEnabled) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
+                            if (BackupRuntimeSettings.isAutoRunnable(context)) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
                             else "Deaktiviert",
-                            color = if (dailyEnabled) Color(0xFF2E7D32) else dashboardError,
+                            color = if (BackupRuntimeSettings.isAutoRunnable(context)) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        if (dailyEnabled && requireCharging) {
+                        if (BackupRuntimeSettings.isAutoRunnable(context) && requireCharging) {
                             Text(
                                 "Wird nur während des Ladens ausgeführt!",
                                 color = dashboardError,
@@ -1195,13 +1195,13 @@ private fun BackupScreen() {
                         style = MaterialTheme.typography.bodyMedium)
                     Box(
                         modifier = Modifier
-                            .size(width = 56.dp, height = 34.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                            .size(width = 52.dp, height = 32.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                             .background(Color(0xFF303030))
                             .border(
                                 2.dp,
                                 Color(0xFF202020),
-                                androidx.compose.foundation.shape.RoundedCornerShape(17.dp)
+                                androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
                             )
                             .clickable(enabled = nasConfigValid) {
                                 val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
@@ -1285,7 +1285,7 @@ private fun BackupScreen() {
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Energiesparend", style = MaterialTheme.typography.bodyMedium)
+                            Text("Energiesparend", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 22.sp))
                             Text("WorkManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -1307,7 +1307,7 @@ private fun BackupScreen() {
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium)
+                            Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 22.sp))
                             Text("AlarmManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

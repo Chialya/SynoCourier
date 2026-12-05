@@ -1,5 +1,7 @@
 package de.dasuku.synocourier
 
+private val appBarTitleFontSize = 24.sp
+
 import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
@@ -717,7 +719,7 @@ private fun BackupScreen() {
                 ) {
                     Text(
                         "SynoCourier",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = appBarTitleFontSize),
                         color = Color(0xFF173344),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

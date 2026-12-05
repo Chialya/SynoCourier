@@ -352,6 +352,12 @@ private fun BackupScreen() {
     var callLogPermissionGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
     }
+    var exactAlarmPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() == true
+        )
+    }
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 33 ||
@@ -400,6 +406,8 @@ private fun BackupScreen() {
             ContextCompat.checkSelfPermission(
                 context, "android.permission.ACCESS_LOCAL_NETWORK"
             ) == PackageManager.PERMISSION_GRANTED
+        exactAlarmPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() == true
         isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
     }
 
@@ -1246,7 +1254,7 @@ private fun BackupScreen() {
                                     softWrap = false
                                 )
                             }
-                            Text("WorkManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("WorkManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Card(
@@ -1266,7 +1274,7 @@ private fun BackupScreen() {
                         ) {
                             Text("Exaktzeit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(22.dp))
-                            Text("AlarmManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("AlarmManager", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1387,6 +1395,18 @@ private fun BackupScreen() {
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
+                PermissionStatusRow("Wecker und Erinnerungen", exactAlarmPermissionGranted, missingColor = Color(0xFFB26A00))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmPermissionGranted) {
+                    TextButton(
+                        onClick = {
+                            val exactAlarmIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                data = android.net.Uri.parse("package:${context.packageName}")
+                            }
+                            runCatching { context.startActivity(exactAlarmIntent) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Einstellungen für Wecker öffnen") }
+                }
                 Button(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth()

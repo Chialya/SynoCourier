@@ -79,3 +79,10 @@ Stand: 05.12.2026
 ## Korrektur der Berechtigungsanzeige auf der Startseite
 - Die zusätzliche Einzelzeile „Wecker und Erinnerungen“ wurde entfernt.
 - Die vorhandene Gesamtanzeige berücksichtigt die Exaktalarm-Berechtigung: Bei WorkManager führt eine fehlende Exaktalarm-Berechtigung zur orangefarbenen Stufe „Notwendige Berechtigungen vorhanden“; bei ausgewählter Exaktzeit zur roten Stufe „Berechtigungen fehlen“. Grün („Alle Berechtigungen vorhanden“) erscheint nur, wenn auch die Exaktalarm-Berechtigung erteilt ist.
+
+
+## Änderungen aus dem freigegebenen Auftrag vom 05.12.2026
+- App-Berechtigungen: „Wecker und Erinnerungen“ steht ausschließlich im Block „Manuell“, am Ende der Einträge. Die Statuszeile verwendet das bestehende Berechtigungsdesign.
+- Die vorhandene Statusprüfung bei Rückkehr in die App (ON_RESUME) aktualisiert auch den Status der Exaktalarm-Berechtigung; dafür war keine zusätzliche Lifecycle-Logik erforderlich.
+- Backup → Module → Signal-Ordner: Der Bearbeiten-Button wurde auf 52 × 32 dp mit 16 dp Radius angepasst, passend zum vorhandenen Bearbeiten-Button unter Einstellungen.
+- Codeänderungen sind vorbereitet für den nächsten Build; Build- und Geräteprüfung stehen noch aus.

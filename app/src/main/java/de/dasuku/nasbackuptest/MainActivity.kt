@@ -1443,10 +1443,10 @@ private fun BackupScreen() {
                         )
                         Box(
                             modifier = Modifier
-                                .size(width = 56.dp, height = 34.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                                .size(width = 52.dp, height = 32.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                                 .background(Color(0xFF303030))
-                                .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(17.dp))
+                                .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                                 .clickable { signalFolderPicker.launch(null) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1490,11 +1490,6 @@ private fun BackupScreen() {
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
-                PermissionStatusRow(
-                    "Wecker und Erinnerungen",
-                    exactAlarmPermissionGranted,
-                    missingColor = if (backupExecutionMode == "exact") Color(0xFFB3261E) else Color(0xFFB26A00)
-                )
                 Button(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth()
@@ -1544,6 +1539,7 @@ private fun BackupScreen() {
                 BackgroundSettingsSection(
                     onRequirementsChanged = { backgroundRequirementsGranted = it }
                 )
+                PermissionStatusRow("Wecker und Erinnerungen", exactAlarmPermissionGranted)
             }
         }
 

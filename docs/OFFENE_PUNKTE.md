@@ -40,8 +40,11 @@ Build-291-Referenzen:
 - Codeänderungen zunächst sammeln. Commit und Build erst nach ausdrücklicher Freigabe.
 - Status stets getrennt dokumentieren: Code implementiert, Build erfolgreich, manuelle Geräteprüfung abgeschlossen.
 
-## Wiederherstellung – Seite 4
-- [ ] Auf dem Android-Gerät prüfen, ob die aktuelle APK-Installationsquelle `WRITE_CALL_LOG` tatsächlich zur Laufzeit erteilen kann. Bei Ablehnung prüfen, ob Android die Berechtigung in App-Info überhaupt anbietet.
+## Wiederherstellung – Seite 4 und Berechtigungstest
+- [ ] Testseite öffnen und den angezeigten `WRITE_CALL_LOG`-Status mit Android abgleichen.
+- [ ] „Recht erteilen“ testen und prüfen, ob Android die Berechtigung durch die aktuelle APK-Installationsquelle freigibt.
+- [ ] „Recht entfernen“ testen, App-Prozess vollständig beenden und nach erneutem Start den Status `DENIED` prüfen.
+- [ ] Auf Seite 4 ausschließlich den farbigen Chip-Rahmen prüfen; alle übrigen Abläufe und Inhalte bleiben unverändert.
 - [ ] SMS-Rollenwechsel über den Android-Systemdialog testen und nach der Testwiederherstellung die ursprüngliche SMS-App manuell zurückstellen.
 - [ ] Signal-Prüfung mit gültigem, fehlendem und widerrufenem SAF-Ordnerzugriff testen.
 - [ ] Prüfen, dass Seite 4 bei bereits erfüllter Voraussetzung übersprungen wird und ausschließlich die Voraussetzung des ausgewählten Moduls bewertet.

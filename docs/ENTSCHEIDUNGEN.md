@@ -204,3 +204,12 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Fehlender Status: roter Chip „Erforderlich“; erfüllter Status: grüner Chip „Erteilt“. Der jeweilige Aktivierungsbutton ist nach erfolgreicher Erteilung deaktiviert. „Weiter“ ist nur bei erfüllter Voraussetzung aktiv.
 - Die Statusprüfung wird nach Rückkehr in die App erneut ausgeführt. Seite 5 und Seite 6 sowie deren bestehender Ablauf bleiben unverändert.
 - Seite 4 führt keine Wiederherstellung aus. Ein späterer Widerruf temporär benötigter Berechtigungen nach einer tatsächlich abgeschlossenen Wiederherstellung ist für die Implementierung der realen Wiederherstellung vorgesehen und wird nicht durch den Testschritt ausgelöst.
+
+
+## Wiederherstellung – Chip-Rahmen und separate Berechtigungstestseite – 06.12.2026
+- Auf der Wiederherstellungsseite werden ausschließlich die Statuschips um einen 1-dp-Rahmen ergänzt. Die Rahmenfarbe entspricht der jeweiligen Textfarbe. Alle sonstigen Inhalte, Abläufe, Zustände und Layouts bleiben unverändert.
+- Hinter „Über“ steht im Navigationsmenü eine separate „Testseite“.
+- Die Testseite zeigt den tatsächlichen Status von `android.permission.WRITE_CALL_LOG` (`GRANTED` / `DENIED`), Android-API-Level und `shouldShowRequestPermissionRationale`.
+- „Recht erteilen“ startet die Android-Runtime-Berechtigungsabfrage.
+- „Recht entfernen“ verwendet `PackageManager.revokeSelfPermissionOnKill`. Der Widerruf wird nach Ende des App-Prozesses wirksam; der angezeigte Status wird beim erneuten Öffnen der Testseite aktualisiert.
+- Die Testseite ist ausschließlich ein Prüfwerkzeug und verändert keine Wiederherstellungsabläufe.

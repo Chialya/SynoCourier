@@ -77,4 +77,7 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Signal prüft den gespeicherten SAF-Ordnerzugriff einschließlich persistierter Schreibfreigabe, Existenz, Beschreibbarkeit und Ordnername `SignalBackups`.
 - WhatsApp ist weiterhin als Wiederherstellungsmodul deaktiviert; die Prüfung ist auf den separaten Schlüssel `whatsapp_folder_uri` ausgelegt. Eine WhatsApp-Ordnerauswahl wurde nicht ergänzt.
 - Die Seite führt keine Wiederherstellung aus. Seiten 5 und 6 bleiben unverändert.
+- Die Statuschips auf Seite 4 erhalten einen 1-dp-Rahmen in derselben Farbe wie ihr Text; sonst wurde die Wiederherstellungsseite nicht verändert.
+- Eine separate Testseite für `WRITE_CALL_LOG` ist ergänzt: Status, Android-API und Rationale-Wert sowie die Aktionen „Recht erteilen“ und „Recht entfernen“.
+- Der Widerruf wird über `revokeSelfPermissionOnKill` vorgemerkt und greift erst nach Ende des App-Prozesses.
 - Build- und Geräteprüfung: nach dem aktuellen Commit/Workflow-Run ergänzen.

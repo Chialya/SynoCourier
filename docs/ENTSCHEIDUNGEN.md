@@ -251,3 +251,13 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die bisherige Toast-/Popup-Meldung entfällt.
 - Nach einem echten App-Prozessneustart wird der Widerrufszustand nicht wiederhergestellt; maßgeblich ist dann ausschließlich der erneut aus Android gelesene Berechtigungsstatus. Ist das Recht entzogen, verschwindet der Hinweis.
 - Unter Android-Versionen vor 13 bleibt das Öffnen der App-Info zum manuellen Widerruf unverändert.
+
+
+## Korrektur: Wiederherstellungsanzeige und Berechtigungsstatus – 06.12.2026
+- Im Wiederherstellungsschritt „Berechtigungen“ bleibt die dynamische Schrittüberschrift oberhalb der sechs Fortschrittsbalken erhalten. Die identische Überschrift direkt unter den Balken entfällt. Modul-Icon, Status-Chip, Berechtigungsaktion und Weiter-Ablauf bleiben unverändert.
+- Im Statusblock auf „App-Berechtigungen“ wird die Blocküberschrift von „Status“ in „Wiederherstellung“ geändert.
+- Der Eintrag heißt „Standard SMS-App“.
+- Unter der WRITE_CALL_LOG-Zeile ist dauerhaft eine 16-dp-Zeile reserviert. Der Hinweis „Wird nach App-Neustart wirksam.“ wird bei vorgemerktem Widerruf rot in dieser Zeile angezeigt; andernfalls bleibt sie leer.
+- Schriftgrößen, Schriftstärken, Farben und die übrige Gestaltung werden nicht geändert.
+- Die separate Testseite einschließlich Menüeintrag und ausschließlich dafür benötigtem UI-Zustand/Launcher ist entfernt. Die reguläre Statusanzeige und Widerrufsfunktion auf „App-Berechtigungen“ bleiben bestehen.
+- Diese Korrektur ersetzt die frühere Entscheidung, die Testseite bis zum finalen App-Abschluss beizubehalten.

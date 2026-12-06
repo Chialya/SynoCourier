@@ -62,3 +62,13 @@ Build-291-Referenzen:
 - [ ] Mülleimer-Button nur bei rotem `WRITE_CALL_LOG`-Status aktiv; Widerruf nach Prozessende und erneutem App-Start als „Nicht erteilt“ prüfen.
 - [ ] Beide Buttons bei grünem Status auf ausgegraute Darstellung und fehlende Bedienbarkeit prüfen.
 - [ ] Button-Maße (56 × 34 dp), Radius (17 dp), Rahmen (2 dp), Farben und Symbolgröße (18 dp) prüfen; übriges Statusblock-Design unverändert.
+
+
+## UI-Bereinigung – Wiederherstellung und Berechtigungsstatus
+- [ ] Auf dem Wiederherstellungsablauf prüfen, dass nur die obere Überschrift „Berechtigungen“ über den sechs grünen Fortschrittsbalken steht und die doppelte Überschrift darunter entfällt.
+- [ ] Prüfen, dass Modul-Icon, Status-Chip, Berechtigungsaktion und Weiter-Button unverändert funktionieren.
+- [ ] Auf „App-Berechtigungen“ die Blocküberschrift „Wiederherstellung“ und den Eintrag „Standard SMS-App“ prüfen.
+- [ ] Den reservierten 16-dp-Hinweisbereich bei ausgeblendetem und eingeblendetem Widerrufshinweis prüfen; der rote Text muss oberhalb der Systemnavigation sichtbar bleiben.
+- [ ] Prüfen, dass die Testseite nicht mehr im Menü erscheint und keine Testseiten-Inhalte mehr erreichbar sind.
+- [ ] Sicherstellen, dass die reguläre WRITE_CALL_LOG-Statusanzeige und der Widerrufsbutton weiterhin funktionieren.
+- Schriftgrößen und Schriftstärken bleiben unverändert.

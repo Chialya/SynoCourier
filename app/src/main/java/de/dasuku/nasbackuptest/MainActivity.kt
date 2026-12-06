@@ -217,24 +217,6 @@ private fun BackupScreen() {
     }
     var currentPage by remember { mutableStateOf(1) }
     var menuExpanded by remember { mutableStateOf(false) }
-    var testWriteCallPermissionGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
-    }
-    var testWriteCallPermissionMessage by remember { mutableStateOf("") }
-    val testWriteCallPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        testWriteCallPermissionGranted = granted
-        testWriteCallPermissionMessage = if (granted) "Berechtigung wurde erteilt." else "Berechtigung wurde nicht erteilt."
-    }
-    LaunchedEffect(currentPage) {
-        if (currentPage == 8) {
-            testWriteCallPermissionGranted = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.WRITE_CALL_LOG
-            ) == PackageManager.PERMISSION_GRANTED
-            testWriteCallPermissionMessage = ""
-        }
-    }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()
     var logText by remember { mutableStateOf(BackupLog.read(context)) }
@@ -867,8 +849,7 @@ private fun BackupScreen() {
                             "Backup" to 4,
                             "Wiederherstellung" to 5,
                             "Log" to 7,
-                            "Über" to 6,
-                            "Testseite" to 8
+                            "Über" to 6
                         ).forEach { (label, page) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
                         }
@@ -1684,7 +1665,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Status", style = MaterialTheme.typography.titleMedium)
+                Text("Wiederherstellung", style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
                         if (permissionDisplayDefaultSmsAppSelected) 1f else 0.45f
@@ -1695,7 +1676,7 @@ private fun BackupScreen() {
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text("Standard SMS App", style = MaterialTheme.typography.bodyMedium)
+                        Text("Standard SMS-App", style = MaterialTheme.typography.bodyMedium)
                         Text(
                             if (permissionDisplayDefaultSmsAppSelected) "Ausgewählt" else "Nicht ausgewählt",
                             color = if (permissionDisplayDefaultSmsAppSelected) Color(0xFFB3261E) else Color(0xFF2E7D32),
@@ -1784,12 +1765,17 @@ private fun BackupScreen() {
                         )
                     }
                 }
-                if (writeCallLogRevocationPending) {
-                    Text(
-                        "Wird nach App-Neustart wirksam.",
-                        color = Color(0xFFB3261E),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(16.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (writeCallLogRevocationPending) {
+                        Text(
+                            "Wird nach App-Neustart wirksam.",
+                            color = Color(0xFFB3261E),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
         }
@@ -1882,37 +1868,6 @@ private fun BackupScreen() {
                         color = Color(0xFF2B2418)
                     )
                 }
-            }
-        }
-
-        if (currentPage == 8) {
-            Text("Testseite", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-            Text("Berechtigung: android.permission.WRITE_CALL_LOG")
-            Text("Paket: ${context.packageName}")
-            Text("Android API: ${Build.VERSION.SDK_INT}")
-            Text("Status: ${if (testWriteCallPermissionGranted) "GRANTED" else "DENIED"}")
-            Text("shouldShowRequestPermissionRationale: ${(context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_CALL_LOG) ?: false}")
-            if (testWriteCallPermissionMessage.isNotBlank()) {
-                Text(testWriteCallPermissionMessage)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { testWriteCallPermissionLauncher.launch(Manifest.permission.WRITE_CALL_LOG) },
-                    enabled = !testWriteCallPermissionGranted,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Recht erteilen") }
-                Button(
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            context.revokeSelfPermissionOnKill(Manifest.permission.WRITE_CALL_LOG)
-                            testWriteCallPermissionMessage = "Widerruf vorgemerkt. Wirksam nach Beenden des App-Prozesses; danach App erneut starten."
-                        } else {
-                            testWriteCallPermissionMessage = "Der automatische Widerruf nach Prozessende wird ab Android 13 unterstützt."
-                        }
-                    },
-                    enabled = testWriteCallPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Recht entfernen") }
             }
         }
 
@@ -2511,7 +2466,6 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 3 -> {
-                    Text("Berechtigungen", style = MaterialTheme.typography.titleMedium)
                     val requirementTitle = when (selectedModule) {
                         "sms" -> "Standard-SMS-App"
                         "calls" -> "Anruflisten-Schreibzugriff"

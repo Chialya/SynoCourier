@@ -105,3 +105,12 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Im informativen Statusblock werden deaktivierte Zeilen vollständig mit Alpha 0,45 dargestellt; die Symbole bleiben weiß und die Buttons sind deaktiviert.
 - Nach dem Widerrufsantrag für `WRITE_CALL_LOG` wird die Zeile sofort blass und der Button deaktiviert. Darunter erscheint „Wird nach App-Neustart wirksam.“ in Rot und Schriftgröße 3. Die bisherige Toast-Meldung entfällt.
 - Status: Code auf `development/next` implementiert; Build nicht ausgeführt; manuelle Geräteprüfung offen.
+
+
+## UI-Bereinigung und Statusblock – 06.12.2026
+- Auf dem Wiederherstellungsablauf bleibt die obere dynamische Schrittüberschrift „Berechtigungen“ mit den sechs grünen Fortschrittsbalken erhalten. Die darunter doppelt angezeigte Überschrift „Berechtigungen“ wurde entfernt; Modul-Icon, Berechtigungsstatus und Ablauf bleiben unverändert.
+- Im Statusblock der Seite „App-Berechtigungen“ heißt die Überschrift jetzt „Wiederherstellung“. Der Eintrag lautet „Standard SMS-App“.
+- Unter der WRITE_CALL_LOG-Zeile bleibt dauerhaft eine 16-dp-Zeile reserviert. Bei vorgemerktem Widerruf erscheint darin der rote Hinweis „Wird nach App-Neustart wirksam.“; sonst bleibt die Fläche leer.
+- Die separate Testseite einschließlich Menüeintrag und ausschließlich dafür benötigtem Zustand/Launcher wurde entfernt. Die reguläre WRITE_CALL_LOG-Statusanzeige und ihre Widerrufsfunktion bleiben erhalten.
+- Schriftgrößen, Schriftstärken, Farben und übrige Abstände wurden nicht verändert.
+- Status: Code implementiert und gemeinsam committed; Build/Signaturprüfung läuft über den bestehenden Pull-Request-Workflow. Manuelle Geräteprüfung steht noch aus.

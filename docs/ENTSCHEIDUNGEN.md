@@ -1,6 +1,6 @@
 # SynoCourier – Festgehaltene Entscheidungen und Sollverhalten
 
-Stand: 06.12.2026
+Stand: 07.12.2026
 
 ## Versionierung und Veröffentlichung
 - App-Anzeige ausschließlich `Version 3 (Build N)`.
@@ -289,8 +289,8 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Der Informationsblock verwendet exakt den App-Hintergrundton `#FFF8F1`, nicht den Sandton `#ECE1CE`.
 - Alle drei Informationszeilen verwenden dasselbe Schema „Bezeichnung: Wert“: linksbündig, einzeilig und Schriftgröße 3 (12 sp).
 - Im roten Warntext wird ausschließlich „vollständig ersetzt“ fett dargestellt. Das Wort „die“ wird an der betreffenden Stelle durch „welche“ ersetzt; der übrige Warntext bleibt unverändert.
-- Die drei vertikalen Abstände Informationsblock → Warnsymbol, Warnsymbol → Warntext und Warntext → Swipe-Regler betragen jeweils 14 dp.
+- Die drei sichtbaren Abstände Informationsblock → Warnsymbol, Warnsymbol → Warntext und Warntext → Swipe-Regler betragen jeweils ungefähr 21 dp. Wegen der transparenten Zeichenfläche des 84-dp-Warnsymbols betragen die dafür verwendeten Compose-Abstände 14 dp, 12 dp und 21 dp.
 - Die ursprünglichen Swipe-Abmessungen aus der Sicherung vor der vorherigen Seite-5-Änderung werden wiederhergestellt: Reglerhöhe 62 dp, gelber Swipe-Kreis 54 dp.
-- Der Countdown beträgt zehn Sekunden. Währenddessen wird ausschließlich die Countdown-Zahl angezeigt; danach ausschließlich „Zum Starten wischen“.
+- Der Countdown beträgt zehn Sekunden. Währenddessen wird ausschließlich die Countdown-Zahl angezeigt; ihre Schriftgröße beträgt 24 sp. Danach erscheint ausschließlich „Zum Starten wischen“ mit unveränderter Schriftgröße 15 sp.
 - Diese Festlegung ersetzt für die genannten Eigenschaften die früheren Angaben zum Sandton im Informationsblock, zum 54-dp-Swipe-Regler und zum zusätzlichen Abstand vor dem Swipe-Regler.
 - Der Swipe führt weiterhin ausschließlich zum Testschritt „Ablauf simuliert“; eine echte Datenwiederherstellung ist nicht implementiert.

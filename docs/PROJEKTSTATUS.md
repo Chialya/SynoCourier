@@ -1,6 +1,6 @@
 # SynoCourier – Projektstatus
 
-Stand: 06.12.2026
+Stand: 07.12.2026
 
 ## Projektidentität
 - GitHub-Repository: `Chialya/SynoCourier`
@@ -20,7 +20,7 @@ Stand: 06.12.2026
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
 - `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
 - Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Vor der aktuellen Seite-5-Verfeinerung stand der Branch auf Commit `493b0a74f707601787b4a1065f136a8bd32edc68` (Build 301 erfolgreich).
+- `development/next` ist der aktive Entwicklungsbranch. Vor der aktuellen Seite-5-Korrektur stand der Branch auf Commit `3e2f2530c31f88048955b9e404d441d8f07bc88e` (Build 303 erfolgreich).
 - `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
 - Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
@@ -131,3 +131,11 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Die Aktion nach dem Wischen bleibt ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
 - Quellcode-Rückkehrpunkt vor der vorherigen Seite-5-Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
 - Status: Änderungen im Quellcode implementiert; Build wird durch den Commit ausgelöst; manuelle Geräteprüfung steht noch aus.
+
+
+## Wiederherstellungsseite 5 – sichtbare Abstände und Countdown – 07.12.2026
+- Der Informationsblock bleibt in #FFF8F1; Warnsymbol (84 dp), Swipe-Regler (62 dp) und Swipe-Kreis (54 dp) bleiben unverändert.
+- Die drei sichtbaren Abstände zwischen Informationsblock, Warnsymbol, Warntext und Swipe-Regler sind auf jeweils ungefähr 21 dp abgestimmt. Wegen der transparenten Zeichenfläche des Warnsymbols verwendet Compose dafür 14 dp nach dem Informationsblock, 12 dp nach dem Warnsymbol und 21 dp nach dem Warntext.
+- Ausschließlich die Countdown-Zahl wurde von 30 sp auf 24 sp verkleinert. „Zum Starten wischen“ bleibt bei 15 sp.
+- Countdown-Dauer bleibt zehn Sekunden.
+- Status: Quellcodeänderung implementiert und committet; Build ausstehend; manuelle Geräteprüfung ausstehend.

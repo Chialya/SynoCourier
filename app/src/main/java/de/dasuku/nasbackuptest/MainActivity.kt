@@ -2579,10 +2579,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
@@ -2600,11 +2600,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                         }
                         RestoreWarningIcon(
                             tint = warningColor,
-                            modifier = Modifier.size(84.dp)
+                            modifier = Modifier.padding(bottom = 12.dp).size(84.dp)
                         )
                         Text(
                             warningText,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 21.dp),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                             color = warningColor,
                             textAlign = TextAlign.Center
@@ -2897,7 +2897,7 @@ private fun RestoreSwipeControl(
                     MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }

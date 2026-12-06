@@ -1,6 +1,6 @@
 # SynoCourier – Offene Punkte und Prüfaufträge
 
-Stand: 06.12.2026
+Stand: 07.12.2026
 
 ## Priorität 1 – Build 291 dauerhaft absichern und prüfen
 - [ ] Die Build-291-APK vor dem 05.01.2027 zusätzlich dauerhaft außerhalb der zeitlich begrenzten GitHub-Actions-Artefaktablage sichern.
@@ -74,12 +74,14 @@ Build-291-Referenzen:
 - Schriftgrößen und Schriftstärken bleiben unverändert.
 
 
-## Wiederherstellungsseite 5 – Build 301
+## Wiederherstellungsseite 5 – Build 303 und Layoutkorrektur
 - [ ] Weißen Informationsblock direkt unter den sechs grünen Fortschrittsbalken prüfen: Modul, Backup-Datum mit Uhrzeit und Wiederherstellungsmethode müssen der Auswahl entsprechen.
 - [ ] Warndreieck mit abgerundeter, nicht ausgefüllter Kontur und mittigem Ausrufezeichen in 84 dp prüfen.
 - [ ] Warntext und Symbolfarbe beim vollständigen Ersatz rot (#B3261E), bei Zusammenführung orange (#B26A00) prüfen.
 - [ ] Beide Warntexte wortgetreu mit den freigegebenen Formulierungen vergleichen.
-- [ ] Countdown 5 bis 0 prüfen; währenddessen darf ausschließlich die Zahl sichtbar sein und der Wischregler erst danach bedienbar werden.
-- [ ] Nach Countdown-Ende ausschließlich „Zum Starten wischen“ anzeigen.
+- [ ] Countdown 10 bis 0 prüfen; währenddessen darf ausschließlich die 24-sp-Zahl sichtbar sein und der Wischregler erst danach bedienbar werden.
+- [ ] Nach Countdown-Ende ausschließlich „Zum Starten wischen“ mit unveränderter Schriftgröße 15 sp anzeigen.
+- [ ] Die drei sichtbaren Abstände Informationsblock → Warnsymbol, Warnsymbol → Warntext und Warntext → Swipe-Regler mit jeweils ungefähr 21 dp prüfen (Compose-Abstände: 14 / 12 / 21 dp).
 - [ ] Bestätigen, dass das Wischen weiterhin nur „Ablauf simuliert“ öffnet und keinerlei Daten auf dem Handy oder NAS verändert.
 - Quellcode vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
+- Status der Korrektur vom 07.12.2026: Code implementiert und committet; Build ausstehend; manuelle Geräteprüfung offen.

@@ -126,3 +126,12 @@ Stand: 06.12.2026
 - Bereits angefragte Runtime-Berechtigungen werden dauerhaft markiert. Zusammen mit Androids `shouldShowRequestPermissionRationale()` wird zwischen noch anfragbaren und endgültig abgelehnten Berechtigungen unterschieden. Der erste Antrag bleibt möglich.
 - SMS wird weiterhin nicht über diesen Button angefordert, sondern manuell über die Android-App-Einstellungen.
 - Codeänderung vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Einheitliche Freigabe des automatischen Backups – 06.12.2026
+- Die fachliche Verfügbarkeit des automatischen Backups wird zentral in `BackupRuntimeSettings.evaluateAutoBackupAvailability` ausgewertet.
+- Das Ergebnis berücksichtigt aktive Backup-Module und sämtliche verpflichtenden Voraussetzungen/Berechtigungen.
+- Die Backup-Oberfläche verwendet dasselbe Ergebnis für die ausgegraute Zeile und die Deaktivierung des Schalters. Fehlende Module und fehlende Berechtigungen werden dadurch identisch dargestellt.
+- Scheduler und Laufzeitschutz verwenden dieselbe zentrale Prüfung; getrennte Modul-/Berechtigungsentscheidungen an diesen Stellen entfallen.
+- Der gespeicherte Schalterzustand bleibt bei einer vorübergehenden Sperre unverändert. NAS-Verbindungsstatus und laufende UI-Vorgänge bleiben zusätzliche Bedienbedingungen.
+- Implementierung committed; Build und manuelle Geräteprüfung stehen noch aus.

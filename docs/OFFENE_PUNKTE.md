@@ -122,3 +122,13 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] SMS bleibt aus dem Runtime-Anforderungssatz ausgeschlossen und wird weiterhin manuell erteilt.
 - [ ] Übrige Statusfarben, Berechtigungsprüfungen und Backup-Abläufe bleiben unverändert.
 - [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## Einheitliche Freigabe des automatischen Backups – nächster Build
+- [ ] Fehlende verpflichtende Berechtigungen: Zeile „Automatisches Backup“ und Schalter sind ausgegraut/deaktiviert.
+- [ ] Alle Backup-Module deaktiviert: Zeile und Schalter sind optisch identisch ausgegraut/deaktiviert.
+- [ ] Mindestens ein Modul aktiv und alle Pflichtvoraussetzungen erfüllt: normale Darstellung und Bedienbarkeit (sofern NAS-Konfiguration gültig und kein Vorgang läuft).
+- [ ] Bei einer Sperre bleibt der gespeicherte Ein-/Aus-Zustand erhalten; nach Wegfall des Sperrgrunds wird ein zuvor aktivierter Zeitplan fortgesetzt.
+- [ ] Scheduler und Laufzeitschutz verwenden dieselbe zentrale Verfügbarkeitsprüfung.
+- [ ] Exaktzeit-, WorkManager-, NAS-Verbindungs- und Hintergrundvoraussetzungen bleiben unverändert.
+- [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.

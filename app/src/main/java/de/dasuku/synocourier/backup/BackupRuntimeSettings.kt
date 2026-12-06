@@ -12,6 +12,18 @@ import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import java.util.concurrent.TimeUnit
 
+/** Grund, aus dem ein automatisches Backup derzeit nicht freigegeben ist. */
+enum class AutoBackupUnavailableReason {
+    NO_ACTIVE_MODULES,
+    REQUIRED_PERMISSIONS_MISSING
+}
+
+/** Einheitliches Ergebnis der Freigabeprüfung für automatische Backups. */
+data class AutoBackupAvailability(
+    val isAvailable: Boolean,
+    val reason: AutoBackupUnavailableReason?
+)
+
 /** Nicht geheime Laufzeitdaten: Zeitplan und Ergebnis des letzten Backups. */
 object BackupRuntimeSettings {
     private const val PREFS = "backup_runtime"
@@ -101,9 +113,34 @@ object BackupRuntimeSettings {
             modulePreferences.getBoolean("signal_enabled", false)
     }
 
+    /**
+     * Zentrale fachliche Freigabe für automatische Backups.
+     * UI, Scheduler und Laufzeitschutz verwenden dieselbe Auswertung.
+     */
+    fun evaluateAutoBackupAvailability(
+        hasEnabledModules: Boolean,
+        requiredPermissionsGranted: Boolean
+    ): AutoBackupAvailability = when {
+        !hasEnabledModules -> AutoBackupAvailability(
+            isAvailable = false,
+            reason = AutoBackupUnavailableReason.NO_ACTIVE_MODULES
+        )
+        !requiredPermissionsGranted -> AutoBackupAvailability(
+            isAvailable = false,
+            reason = AutoBackupUnavailableReason.REQUIRED_PERMISSIONS_MISSING
+        )
+        else -> AutoBackupAvailability(isAvailable = true, reason = null)
+    }
+
+    fun getAutoBackupAvailability(context: Context): AutoBackupAvailability =
+        evaluateAutoBackupAvailability(
+            hasEnabledModules = hasEnabledBackupModules(context),
+            requiredPermissionsGranted = areRequiredPermissionsGranted(context)
+        )
+
     fun isAutoRunnable(context: Context): Boolean =
         isAutoEnabled(context) && !isAutoSuspended(context) &&
-            hasEnabledBackupModules(context) && areRequiredPermissionsGranted(context)
+            getAutoBackupAvailability(context).isAvailable
 
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)

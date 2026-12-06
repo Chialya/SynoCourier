@@ -150,3 +150,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Der Button „Berechtigungen anfordern“ ist nur aktiv, wenn mindestens eine fehlende Runtime-Berechtigung noch angefragt werden kann.
 - Zur Erkennung endgültiger Ablehnung wird je Runtime-Anforderung persistent gespeichert, dass der Antrag bereits gestellt wurde. Eine fehlende Berechtigung gilt als erneut anfragbar, wenn sie noch nie angefragt wurde oder Android `shouldShowRequestPermissionRationale()` meldet. Bei bereits angefragter Berechtigung ohne Rationale wird sie als nicht erneut anfragbar behandelt.
 - Der Button berücksichtigt ausschließlich den vorhandenen Runtime-Anforderungssatz (Anrufliste, Benachrichtigungen und lokale Netzwerkberechtigung ab Android 17). SMS bleibt ausdrücklich ausgenommen und wird manuell in den App-Einstellungen erteilt.
+
+
+## Zentrale Freigabeprüfung für automatische Backups – 06.12.2026
+- Die Verfügbarkeit des automatischen Backups wird durch eine zentrale fachliche Auswertung in `BackupRuntimeSettings.evaluateAutoBackupAvailability` bestimmt.
+- Eingangsbedingungen sind mindestens ein aktiviertes Backup-Modul sowie sämtliche für die gewählte Konfiguration verpflichtenden Berechtigungen und Hintergrundvoraussetzungen.
+- UI-Darstellung (ausgegraute Zeile und deaktivierter Schalter), Scheduler und Laufzeitschutz müssen dasselbe Freigabeergebnis verwenden. Keine parallelen, voneinander abweichenden Einzelentscheidungen.
+- Die Ursache einer Sperre wird im Ergebnis mitgeführt (keine aktiven Module oder fehlende Pflichtvoraussetzungen), damit spätere Statushinweise darauf aufbauen können.
+- Vorübergehende Sperren verändern den gespeicherten Schalterzustand nicht. Zusätzliche UI-Bedingungen wie ungültige NAS-Konfiguration oder laufende Vorgänge dürfen die Bedienbarkeit weiter einschränken, ändern aber nicht die fachliche Freigabe.

@@ -410,6 +410,10 @@ private fun BackupScreen() {
     val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
         (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
     val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
+    val autoBackupAvailability = BackupRuntimeSettings.evaluateAutoBackupAvailability(
+        hasEnabledModules = hasEnabledBackupModules,
+        requiredPermissionsGranted = requiredBackupPermissionsGranted
+    )
     val lifecycleOwner = context as? LifecycleOwner
     val hasRequestableRuntimePermissions = runtimePermissions.any { permission ->
         ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED &&
@@ -441,9 +445,9 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
-    LaunchedEffect(hasEnabledBackupModules, requiredBackupPermissionsGranted, dailyEnabled) {
+    LaunchedEffect(autoBackupAvailability.isAvailable, dailyEnabled) {
         when {
-            dailyEnabled && (!hasEnabledBackupModules || !requiredBackupPermissionsGranted) &&
+            dailyEnabled && !autoBackupAvailability.isAvailable &&
                 !BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
@@ -452,7 +456,7 @@ private fun BackupScreen() {
                     scheduleBusy = false
                 }
             }
-            dailyEnabled && hasEnabledBackupModules && requiredBackupPermissionsGranted &&
+            dailyEnabled && autoBackupAvailability.isAvailable &&
                 BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
@@ -1191,7 +1195,7 @@ private fun BackupScreen() {
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
-                        if (!requiredBackupPermissionsGranted) 0.45f else 1f
+                        if (!autoBackupAvailability.isAvailable) 0.45f else 1f
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1200,7 +1204,7 @@ private fun BackupScreen() {
                     Switch(
                         checked = dailyEnabled,
                         enabled = nasConfigValid && !busy && !scheduleBusy &&
-                            hasEnabledBackupModules && requiredBackupPermissionsGranted,
+                            autoBackupAvailability.isAvailable,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {

@@ -53,3 +53,8 @@ Build-291-Referenzen:
 
 - [ ] Neuen rein informativen Statusblock auf „App-Berechtigungen“ auf dem Gerät prüfen: Standard-SMS-Rolle und `WRITE_CALL_LOG` jeweils unabhängig und mit inverser Farbgebung.
 - [ ] Prüfen, dass diese Anzeigen weder die Startseiten-Gesamtanzeige noch die automatische Backup-Freigabe beeinflussen.
+
+- [ ] Statusblock auf „App-Berechtigungen“ prüfen: Bearbeiten-Button nur bei rotem SMS-Rollenstatus aktiv; Android-Auswahldialog öffnet sich.
+- [ ] Mülleimer-Button nur bei rotem `WRITE_CALL_LOG`-Status aktiv; Widerruf nach Prozessende und erneutem App-Start als „Nicht erteilt“ prüfen.
+- [ ] Beide Buttons bei grünem Status auf ausgegraute Darstellung und fehlende Bedienbarkeit prüfen.
+- [ ] Button-Maße (56 × 34 dp), Radius (17 dp), Rahmen (2 dp), Farben und Symbolgröße (18 dp) prüfen; übriges Statusblock-Design unverändert.

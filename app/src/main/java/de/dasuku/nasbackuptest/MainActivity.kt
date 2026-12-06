@@ -1668,33 +1668,104 @@ private fun BackupScreen() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Status", style = MaterialTheme.typography.titleMedium)
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Standard SMS App", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (permissionDisplayDefaultSmsAppSelected) "Ausgewählt" else "Nicht ausgewählt",
-                        color = if (permissionDisplayDefaultSmsAppSelected) Color(0xFFB3261E) else Color(0xFF2E7D32),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("Standard SMS App", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (permissionDisplayDefaultSmsAppSelected) "Ausgewählt" else "Nicht ausgewählt",
+                            color = if (permissionDisplayDefaultSmsAppSelected) Color(0xFFB3261E) else Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         )
-                    )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF303030))
+                            .border(2.dp, Color(0xFF202020), CircleShape)
+                            .alpha(if (permissionDisplayDefaultSmsAppSelected) 1f else 0.38f)
+                            .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
+                                val manager = roleManager
+                                if (manager?.isRoleAvailable(RoleManager.ROLE_SMS) == true) {
+                                    roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_SMS))
+                                } else {
+                                    context.startActivity(
+                                        Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = "Standard-SMS-App auswählen",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("WRITE_CALL_LOG", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (permissionDisplayWriteCallLogGranted) "Erteilt" else "Nicht erteilt",
-                        color = if (permissionDisplayWriteCallLogGranted) Color(0xFFB3261E) else Color(0xFF2E7D32),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("WRITE_CALL_LOG", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (permissionDisplayWriteCallLogGranted) "Erteilt" else "Nicht erteilt",
+                            color = if (permissionDisplayWriteCallLogGranted) Color(0xFFB3261E) else Color(0xFF2E7D32),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         )
-                    )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF303030))
+                            .border(2.dp, Color(0xFF202020), CircleShape)
+                            .alpha(if (permissionDisplayWriteCallLogGranted) 1f else 0.38f)
+                            .clickable(enabled = permissionDisplayWriteCallLogGranted) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    context.revokeSelfPermissionOnKill(Manifest.permission.WRITE_CALL_LOG)
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Widerruf vorgemerkt. Wirksam nach Beenden des App-Prozesses.",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    context.startActivity(
+                                        Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.fromParts("package", context.packageName, null)
+                                        )
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "WRITE_CALL_LOG-Berechtigung entfernen",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

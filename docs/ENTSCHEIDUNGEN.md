@@ -223,3 +223,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Anzeige ist rein informativ. Sie darf keinerlei Einfluss auf die Startseiten-Gesamtanzeige, `PermissionStatusManager`, die Freigabe automatischer Backups, `BackupRuntimeSettings`, Scheduler oder Worker haben.
 - Die beiden Statuswerte dürfen nicht voneinander abgeleitet oder miteinander verknüpft werden.
 - Die separate `WRITE_CALL_LOG`-Testseite bleibt bis zum finalen App-Abschluss Bestandteil der App.
+
+
+## Aktionsbuttons im informativen Statusblock – 06.12.2026
+- Jeder der beiden Statuswerte erhält rechtsbündig einen Button, vertikal mittig zum zweizeiligen Status.
+- Standard-SMS-App: Bearbeiten-Button mit 56 × 34 dp, Radius 17 dp, 2-dp-Rahmen #202020, Hintergrund #303030 und weißem Stiftsymbol 18 dp. Er ist nur bei „Ausgewählt“ (rot) aktiv und öffnet den Android-Rollendialog zur Auswahl der Standard-SMS-App.
+- WRITE_CALL_LOG: Mülleimer-Button mit denselben Maßen, Farben und Symbolgröße. Er ist nur bei „Erteilt“ (rot) aktiv. Ab Android 13 wird `revokeSelfPermissionOnKill` verwendet; der Widerruf wird nach Ende des App-Prozesses wirksam. Unter Android 12 und älter öffnet der Button die App-Info, damit die Berechtigung dort manuell widerrufen werden kann.
+- Bei jeweils grünem Status ist der zugehörige Button ausgegraut und deaktiviert.
+- Das bestehende Karten-, Text- und Abstandsdesign des Statusblocks bleibt unverändert.

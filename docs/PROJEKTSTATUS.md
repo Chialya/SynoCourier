@@ -87,3 +87,11 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Auf „App-Berechtigungen“ wird unterhalb von „Manuell“ ein zusätzlicher, rein informativer Statusblock ergänzt. Er zeigt die Standard-SMS-Rolle und `WRITE_CALL_LOG` unabhängig voneinander an.
 - Diese beiden Anzeigezustände sind ausdrücklich von `PermissionStatusManager`, `BackupRuntimeSettings`, Scheduler und Worker entkoppelt und beeinflussen weder die Backup-Freigabe noch die Startseiten-Gesamtanzeige.
 - Umsetzung auf `development/next`; Build für diese Änderung steht noch aus.
+
+
+## Statusblock auf „App-Berechtigungen“ – Aktionsbuttons
+- Der Statusblock enthält rechtsbündig je einen Button auf Höhe des zugehörigen zweizeiligen Status.
+- „Standard SMS App“: Bearbeiten-Button (56 × 34 dp, Radius 17 dp, Rahmen 2 dp #202020, Hintergrund #303030, weißes Stiftsymbol 18 dp). Aktiv nur bei „Ausgewählt“ (rot); öffnet den Android-Dialog zur Auswahl der Standard-SMS-App.
+- „WRITE_CALL_LOG“: Mülleimer-Button mit identischen Maßen und Farben. Aktiv nur bei „Erteilt“ (rot); ab Android 13 wird der Widerruf mit `revokeSelfPermissionOnKill` vorgemerkt und nach Ende des App-Prozesses wirksam. Unter Android-Versionen vor 13 öffnet der Button die App-Info zum manuellen Widerruf.
+- Bei grünem Status sind die jeweiligen Buttons ausgegraut und nicht bedienbar.
+- Umsetzung im Quellcode committed; Build und manuelle Geräteprüfung stehen noch aus.

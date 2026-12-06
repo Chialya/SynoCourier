@@ -213,3 +213,13 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - „Recht erteilen“ startet die Android-Runtime-Berechtigungsabfrage.
 - „Recht entfernen“ verwendet `PackageManager.revokeSelfPermissionOnKill`. Der Widerruf wird nach Ende des App-Prozesses wirksam; der angezeigte Status wird beim erneuten Öffnen der Testseite aktualisiert.
 - Die Testseite ist ausschließlich ein Prüfwerkzeug und verändert keine Wiederherstellungsabläufe.
+
+
+## Rein informative Statusanzeige auf „App-Berechtigungen“ – 06.12.2026
+- Direkt unterhalb des bestehenden Blocks „Manuell“ wird ein eigener Statusblock angezeigt.
+- Eintrag „Standard SMS App“: Status „Ausgewählt“ in Rot (#B3261E), „Nicht ausgewählt“ in Grün (#2E7D32).
+- Eintrag „WRITE_CALL_LOG“: Status „Erteilt“ in Rot (#B3261E), „Nicht erteilt“ in Grün (#2E7D32).
+- Beide Werte werden jeweils direkt und unabhängig aus dem Android-System gelesen. Sie werden bei der initialen Statusaktualisierung und nach Rückkehr in die App (ON_RESUME) aktualisiert.
+- Die Anzeige ist rein informativ. Sie darf keinerlei Einfluss auf die Startseiten-Gesamtanzeige, `PermissionStatusManager`, die Freigabe automatischer Backups, `BackupRuntimeSettings`, Scheduler oder Worker haben.
+- Die beiden Statuswerte dürfen nicht voneinander abgeleitet oder miteinander verknüpft werden.
+- Die separate `WRITE_CALL_LOG`-Testseite bleibt bis zum finalen App-Abschluss Bestandteil der App.

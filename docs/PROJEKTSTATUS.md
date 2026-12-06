@@ -82,4 +82,8 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Der Widerruf wird über `revokeSelfPermissionOnKill` vorgemerkt und greift erst nach Ende des App-Prozesses.
 - Build- und Geräteprüfung: nach dem aktuellen Commit/Workflow-Run ergänzen.
 
-- Build 293: Kotlin-Kompilierung fehlgeschlagen, weil `revokeSelfPermissionOnKill` irrtümlich auf `PackageManager` statt auf `Context` aufgerufen wurde. Korrektur im Folgecommit; erneuter Build ausstehend.
+- Build 294 auf Commit `c0aaf0f`: erfolgreich abgeschlossen; der Nutzer hat den Berechtigungsverlauf von `WRITE_CALL_LOG` auf dem Gerät bestätigt.
+- Die Testseite für `WRITE_CALL_LOG` bleibt bis zum finalen App-Abschluss enthalten.
+- Auf „App-Berechtigungen“ wird unterhalb von „Manuell“ ein zusätzlicher, rein informativer Statusblock ergänzt. Er zeigt die Standard-SMS-Rolle und `WRITE_CALL_LOG` unabhängig voneinander an.
+- Diese beiden Anzeigezustände sind ausdrücklich von `PermissionStatusManager`, `BackupRuntimeSettings`, Scheduler und Worker entkoppelt und beeinflussen weder die Backup-Freigabe noch die Startseiten-Gesamtanzeige.
+- Umsetzung auf `development/next`; Build für diese Änderung steht noch aus.

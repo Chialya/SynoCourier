@@ -51,4 +51,5 @@ Build-291-Referenzen:
 - [ ] Nach Implementierung der echten Wiederherstellung prüfen, ob temporär benötigte Runtime-Berechtigungen nach erfolgreichem Abschluss sicher widerrufen werden können.
 - [ ] WhatsApp-Ordnerprüfung erst aktivieren, wenn das WhatsApp-Modul samt separater Ordnerauswahl freigegeben wird.
 
-- Build 293: Kotlin-Kompilierung fehlgeschlagen, weil `revokeSelfPermissionOnKill` irrtümlich auf `PackageManager` statt auf `Context` aufgerufen wurde. Korrektur im Folgecommit; erneuter Build ausstehend.
+- [ ] Neuen rein informativen Statusblock auf „App-Berechtigungen“ auf dem Gerät prüfen: Standard-SMS-Rolle und `WRITE_CALL_LOG` jeweils unabhängig und mit inverser Farbgebung.
+- [ ] Prüfen, dass diese Anzeigen weder die Startseiten-Gesamtanzeige noch die automatische Backup-Freigabe beeinflussen.

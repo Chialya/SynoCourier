@@ -403,6 +403,17 @@ private fun BackupScreen() {
     var isDefaultSmsApp by remember {
         mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
+    // Rein informative Statuswerte für den Berechtigungsbildschirm.
+    // Sie werden nicht für Freigabe- oder Pflichtprüfungen verwendet.
+    var permissionDisplayDefaultSmsAppSelected by remember {
+        mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
+    }
+    var permissionDisplayWriteCallLogGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var backupExecutionMode by remember { mutableStateOf(modulePreferences.getString("backup_execution_mode", "work") ?: "work") }
     var busy by remember { mutableStateOf(false) }
@@ -469,6 +480,12 @@ private fun BackupScreen() {
         exactAlarmPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() == true
         isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        permissionDisplayDefaultSmsAppSelected =
+            roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        permissionDisplayWriteCallLogGranted =
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.WRITE_CALL_LOG
+            ) == PackageManager.PERMISSION_GRANTED
     }
 
     LaunchedEffect(Unit) {
@@ -560,6 +577,11 @@ private fun BackupScreen() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        permissionDisplayDefaultSmsAppSelected = isDefaultSmsApp
+        permissionDisplayWriteCallLogGranted =
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.WRITE_CALL_LOG
+            ) == PackageManager.PERMISSION_GRANTED
         status = if (result.resultCode == Activity.RESULT_OK && isDefaultSmsApp) {
             "SynoCourier ist jetzt als Standard-SMS-App ausgewählt."
         } else {
@@ -1632,6 +1654,48 @@ private fun BackupScreen() {
                         }
                     }
                 )
+            }
+        }
+
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Status", style = MaterialTheme.typography.titleMedium)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("Standard SMS App", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (permissionDisplayDefaultSmsAppSelected) "Ausgewählt" else "Nicht ausgewählt",
+                        color = if (permissionDisplayDefaultSmsAppSelected) Color(0xFFB3261E) else Color(0xFF2E7D32),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("WRITE_CALL_LOG", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (permissionDisplayWriteCallLogGranted) "Erteilt" else "Nicht erteilt",
+                        color = if (permissionDisplayWriteCallLogGranted) Color(0xFFB3261E) else Color(0xFF2E7D32),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
             }
         }
 

@@ -145,3 +145,11 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Startseite stellt ausschließlich das Ergebnis von `PermissionStatusManager` dar.
 - [ ] `BackupRuntimeSettings`, Scheduler und Worker bleiben unverändert.
 - [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## Meilenstein Baseline 1 – Build 291
+- [x] Build 291 erfolgreich abgeschlossen.
+- [x] Release-APK erstellt, Signaturprüfung erfolgreich und GitHub-Artefakt vorhanden.
+- [x] Wiederherstellungsbranch `milestone/v3-build-291` auf Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` angelegt.
+- [ ] Build-291-APK auf dem Android-Gerät manuell prüfen.
+- [ ] APK-Artefakt vor dem 05.01.2027 zusätzlich dauerhaft außerhalb der zeitlich begrenzten GitHub-Actions-Artefaktablage sichern.

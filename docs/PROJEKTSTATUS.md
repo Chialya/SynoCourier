@@ -145,3 +145,12 @@ Stand: 06.12.2026
 - Die Startseite enthält keine eigene Berechtigungs- oder Modulprüfung mehr, sondern bildet das Ergebnis nur auf Text und Farbe ab.
 - Die Freigabeprüfung für automatische Backups in `BackupRuntimeSettings` bleibt davon getrennt und unverändert.
 - Codeänderung committed; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Meilenstein Baseline 1 – Version 3 (Build 291) – 06.12.2026
+- Gesicherter Quellcode-Stand: Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` (`Centralize dashboard permission status`).
+- GitHub-Actions-Build 291, Run-ID `47640347863`: erfolgreich; Release-APK erstellt, Signatur und Dateigröße erfolgreich geprüft und Artefakt hochgeladen.
+- APK-Artefakt: `SynoCourier-APK`, ID `15983449748`, SHA-256 `6ca0fa2a50cc5ff6c253c854a19aa83fd8aefe5f9e99ce76ef228c94a5c3ae36`; GitHub-Artefaktablauf am 05.01.2027.
+- Wiederherstellungsreferenz: Branch `milestone/v3-build-291`, angelegt direkt auf dem genannten Commit. Dieser Branch ist ausschließlich als Rückkehrpunkt vorgesehen und wird nicht für die laufende Entwicklung verwendet.
+- Die laufende Entwicklung wird auf `main` fortgesetzt. Der Meilenstein-Branch bleibt davon getrennt.
+- Eine gesonderte manuelle Geräteprüfung genau dieser Build-291-APK ist in diesem Eintrag nicht bestätigt.

@@ -169,3 +169,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Das Ergebnis ist einer von drei Statuswerten: `ALL_GRANTED`, `OPTIONAL_MISSING` oder `REQUIRED_MISSING`.
 - Die Startseite prüft keine Einzelberechtigungen und Modulbedingungen. Sie zeigt ausschließlich den gelieferten Status mit dem festgelegten Text und der zugehörigen Farbe.
 - Diese Statusübersicht ist unabhängig von der Freigabe automatischer Backups. `BackupRuntimeSettings`, Scheduler und Worker werden dadurch nicht verändert.
+
+
+## Rückkehrpunkt Baseline 1 – Version 3 (Build 291) – 06.12.2026
+- Der Entwicklungsstand Build 291 ist über den Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` festgelegt.
+- Der Branch `milestone/v3-build-291` dient als separater Wiederherstellungspunkt und darf nicht für normale Weiterentwicklung verwendet oder verschoben werden.
+- Die laufende Entwicklung erfolgt weiterhin auf `main`; spätere Änderungen überschreiben den Meilenstein nicht.
+- Bei fehlgeschlagener Folgeentwicklung wird der Meilenstein-Branch als Basis für die Wiederaufnahme verwendet. Ein Rücksetzen von `main` erfolgt nicht automatisch; spätere Commits bleiben in der Git-Historie erhalten.
+- Das zugehörige GitHub-Actions-Artefakt ist zeitlich begrenzt und ersetzt keine zusätzliche dauerhafte APK-Sicherung.

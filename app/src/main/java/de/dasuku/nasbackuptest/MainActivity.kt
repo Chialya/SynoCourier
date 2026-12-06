@@ -1745,7 +1745,7 @@ private fun BackupScreen() {
                 Button(
                     onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            context.packageManager.revokeSelfPermissionOnKill(Manifest.permission.WRITE_CALL_LOG)
+                            context.revokeSelfPermissionOnKill(Manifest.permission.WRITE_CALL_LOG)
                             testWriteCallPermissionMessage = "Widerruf vorgemerkt. Wirksam nach Beenden des App-Prozesses; danach App erneut starten."
                         } else {
                             testWriteCallPermissionMessage = "Der automatische Widerruf nach Prozessende wird ab Android 13 unterstützt."

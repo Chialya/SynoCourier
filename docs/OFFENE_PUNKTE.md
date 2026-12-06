@@ -50,3 +50,5 @@ Build-291-Referenzen:
 - [ ] Prüfen, dass Seite 4 bei bereits erfüllter Voraussetzung übersprungen wird und ausschließlich die Voraussetzung des ausgewählten Moduls bewertet.
 - [ ] Nach Implementierung der echten Wiederherstellung prüfen, ob temporär benötigte Runtime-Berechtigungen nach erfolgreichem Abschluss sicher widerrufen werden können.
 - [ ] WhatsApp-Ordnerprüfung erst aktivieren, wenn das WhatsApp-Modul samt separater Ordnerauswahl freigegeben wird.
+
+- Build 293: Kotlin-Kompilierung fehlgeschlagen, weil `revokeSelfPermissionOnKill` irrtümlich auf `PackageManager` statt auf `Context` aufgerufen wurde. Korrektur im Folgecommit; erneuter Build ausstehend.

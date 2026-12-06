@@ -81,3 +81,5 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Eine separate Testseite für `WRITE_CALL_LOG` ist ergänzt: Status, Android-API und Rationale-Wert sowie die Aktionen „Recht erteilen“ und „Recht entfernen“.
 - Der Widerruf wird über `revokeSelfPermissionOnKill` vorgemerkt und greift erst nach Ende des App-Prozesses.
 - Build- und Geräteprüfung: nach dem aktuellen Commit/Workflow-Run ergänzen.
+
+- Build 293: Kotlin-Kompilierung fehlgeschlagen, weil `revokeSelfPermissionOnKill` irrtümlich auf `PackageManager` statt auf `Context` aufgerufen wurde. Korrektur im Folgecommit; erneuter Build ausstehend.

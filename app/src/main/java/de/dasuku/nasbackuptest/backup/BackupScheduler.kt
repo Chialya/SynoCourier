@@ -31,6 +31,10 @@ object BackupScheduler {
         dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
         BackupRuntimeSettings.setAutoEnabled(app, true)
+        if (!BackupRuntimeSettings.hasEnabledBackupModules(app)) {
+            BackupRuntimeSettings.setAutoSuspended(app, true)
+            return
+        }
         if (!BackupRuntimeSettings.areRequiredPermissionsGranted(app)) {
             BackupRuntimeSettings.setAutoSuspended(app, true)
             return
@@ -73,7 +77,9 @@ object BackupScheduler {
             BackupRuntimeSettings.setAutoSuspended(app, false)
             return
         }
-        if (!BackupRuntimeSettings.areRequiredPermissionsGranted(app)) {
+        if (!BackupRuntimeSettings.hasEnabledBackupModules(app) ||
+            !BackupRuntimeSettings.areRequiredPermissionsGranted(app)
+        ) {
             BackupRuntimeSettings.setAutoSuspended(app, true)
             return
         }

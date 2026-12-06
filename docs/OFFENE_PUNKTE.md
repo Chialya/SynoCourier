@@ -97,3 +97,12 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Backup → Module: Anrufliste an, Anruflistenberechtigung fehlt – automatischer Zeitplan wird ausgesetzt und nach Berechtigungserteilung fortgesetzt.
 - [ ] Prüfen, dass lokale Netzwerk- und Hintergrundvoraussetzungen sowie die Exaktzeit-Berechtigung weiterhin unverändert verpflichtend bleiben.
 - [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## Automatisches Backup ohne aktive Module – nächster Build
+- [ ] Alle drei Module (Anrufliste, SMS, Signal) deaktiviert: Schalter „Automatisches Backup“ ist ausgegraut und nicht bedienbar.
+- [ ] Der zuvor gespeicherte Schalterstatus bleibt beim Deaktivieren des letzten Moduls erhalten.
+- [ ] Ein bereits eingeplanter automatischer Auftrag wird ausgesetzt und ohne aktive Module nicht ausgeführt.
+- [ ] Nach Aktivierung mindestens eines Moduls wird ein zuvor eingeschalteter Zeitplan bei erfüllten Voraussetzungen fortgesetzt.
+- [ ] Die bestehende Berechtigungsprüfung und sämtliche Berechtigungsanzeigen bleiben unverändert.
+- [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.

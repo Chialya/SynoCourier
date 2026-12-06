@@ -401,6 +401,7 @@ private fun BackupScreen() {
     val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
     val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
         (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
+    val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
     val lifecycleOwner = context as? LifecycleOwner
 
     fun refreshPermissionStatus() {
@@ -427,9 +428,9 @@ private fun BackupScreen() {
         refreshPermissionStatus()
     }
 
-    LaunchedEffect(requiredBackupPermissionsGranted, dailyEnabled) {
+    LaunchedEffect(hasEnabledBackupModules, requiredBackupPermissionsGranted, dailyEnabled) {
         when {
-            dailyEnabled && !requiredBackupPermissionsGranted &&
+            dailyEnabled && (!hasEnabledBackupModules || !requiredBackupPermissionsGranted) &&
                 !BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
@@ -438,7 +439,7 @@ private fun BackupScreen() {
                     scheduleBusy = false
                 }
             }
-            dailyEnabled && requiredBackupPermissionsGranted &&
+            dailyEnabled && hasEnabledBackupModules && requiredBackupPermissionsGranted &&
                 BackupRuntimeSettings.isAutoSuspended(context) -> {
                 scheduleBusy = true
                 try {
@@ -1180,7 +1181,8 @@ private fun BackupScreen() {
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && !busy && !scheduleBusy && requiredBackupPermissionsGranted,
+                        enabled = nasConfigValid && !busy && !scheduleBusy &&
+                            hasEnabledBackupModules && requiredBackupPermissionsGranted,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             scope.launch {

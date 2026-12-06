@@ -94,9 +94,16 @@ object BackupRuntimeSettings {
         return isExactAlarmPermissionAvailable(app)
     }
 
+    fun hasEnabledBackupModules(context: Context): Boolean {
+        val modulePreferences = context.applicationContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+        return modulePreferences.getBoolean("call_log_enabled", false) ||
+            modulePreferences.getBoolean("sms_enabled", false) ||
+            modulePreferences.getBoolean("signal_enabled", false)
+    }
+
     fun isAutoRunnable(context: Context): Boolean =
         isAutoEnabled(context) && !isAutoSuspended(context) &&
-            areRequiredPermissionsGranted(context)
+            hasEnabledBackupModules(context) && areRequiredPermissionsGranted(context)
 
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)

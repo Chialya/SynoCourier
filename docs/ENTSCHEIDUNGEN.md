@@ -135,3 +135,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Modulschalter steuern die Pflichtprüfung unmittelbar. Bei fehlender Berechtigung eines aktivierten Moduls wird ein bereits aktivierter automatischer Zeitplan ausgesetzt; der gespeicherte Schalterzustand bleibt erhalten und der Zeitplan wird nach Wiederherstellung der Voraussetzungen fortgesetzt.
 - Alle anderen Pflichtvoraussetzungen, insbesondere lokale Netzwerkberechtigung, Hintergrundbedingungen und die zusätzliche Exaktzeit-Berechtigung, bleiben unverändert.
 - Auf „App-Berechtigungen“ haben sämtliche Statusmeldungen 15 sp und FontWeight.Medium (500). Farben: Grün #2E7D32, Rot #B3261E, Orange #B26A00; unbekannte Zustände orange, „Nicht verfügbar – keine Einschränkung“ grün.
+
+
+## Automatisches Backup bei deaktivierten Modulen – 06.12.2026
+- Sind Anrufliste, SMS und Signal gleichzeitig deaktiviert, darf kein automatisches Backup ausgeführt werden.
+- Der Schalter „Automatisches Backup“ ist dann deaktiviert und ausgegraut. Der gespeicherte Schalterzustand wird nicht verändert.
+- Beim Deaktivieren des letzten Moduls wird der Zeitplan technisch ausgesetzt; bei erneut aktiviertem Modul wird ein zuvor eingeschalteter Zeitplan nach Erfüllung der bestehenden Voraussetzungen fortgesetzt.
+- Diese Regel ergänzt ausschließlich die Ausführungsfreigabe. Die Pflichtberechtigungen, ihre Prüfung, Statusanzeige und Fehlermeldungen werden dadurch nicht verändert.
+- Scheduler und Worker müssen die Modulaktivität zusätzlich zur bestehenden Berechtigungsprüfung berücksichtigen.

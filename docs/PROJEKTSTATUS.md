@@ -108,3 +108,12 @@ Stand: 06.12.2026
 - Auf „App-Berechtigungen“ verwenden sämtliche Statusmeldungen einheitlich 15 sp und FontWeight.Medium (500).
 - Statusfarben: Grün #2E7D32, Rot #B3261E, Orange #B26A00. Unbekannte oder noch geprüfte Zustände sind orange; „Nicht verfügbar – keine Einschränkung“ ist grün.
 - Die Codeänderung ist committed; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Automatisches Backup bei vollständig deaktivierten Modulen – 06.12.2026
+- Sind Anrufliste, SMS und Signal deaktiviert, ist das automatische Backup nicht ausführbar.
+- Der Schalter „Automatisches Backup“ wird in diesem Zustand ausgegraut und deaktiviert; sein gespeicherter Ein-/Aus-Zustand bleibt unverändert.
+- Beim Deaktivieren des letzten Moduls wird ein bereits eingeplanter automatischer Auftrag ausgesetzt und entfernt. Wird wieder mindestens ein Modul aktiviert, kann ein zuvor eingeschalteter Zeitplan bei erfüllten Voraussetzungen fortgesetzt werden.
+- Die Berechtigungsprüfung und die Berechtigungsanzeige bleiben von dieser Regel unberührt.
+- Die Laufzeitprüfung verhindert zusätzlich, dass ein bereits gestarteter/geplanter Worker ohne aktiviertes Backup-Modul eine Sicherung ausführt.
+- Codeänderung vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.

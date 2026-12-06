@@ -68,3 +68,13 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Die nächste reguläre Entwicklungsphase soll auf `development/next` stattfinden. Der Branch wird erst beim ausdrücklichen Start dieser Arbeiten angelegt.
 - Nach abgeschlossener Entwicklung, erfolgreichem Build und Prüfung werden freigegebene Änderungen gesammelt in `main` integriert.
 - Ein Fehlschlag führt nicht zu einem automatischen Reset von `main`; bei Bedarf dient der Meilensteinbranch als Basis für eine Wiederaufnahme.
+
+## Wiederherstellungsseite 4 – Berechtigungsprüfung
+- Die dynamische Berechtigungsseite ist auf `development/next` implementiert.
+- Die Seite wird nur bei fehlender Voraussetzung des einzeln ausgewählten Moduls angezeigt; andernfalls wird sie übersprungen.
+- SMS prüft die Standard-SMS-Rolle und kann den Android-Rollendialog öffnen.
+- Anrufliste fordert `WRITE_CALL_LOG` zur Laufzeit an. Die Manifestdeklaration ist ergänzt; die tatsächliche Erteilbarkeit durch die aktuelle APK-Installationsquelle muss am Gerät geprüft werden.
+- Signal prüft den gespeicherten SAF-Ordnerzugriff einschließlich persistierter Schreibfreigabe, Existenz, Beschreibbarkeit und Ordnername `SignalBackups`.
+- WhatsApp ist weiterhin als Wiederherstellungsmodul deaktiviert; die Prüfung ist auf den separaten Schlüssel `whatsapp_folder_uri` ausgelegt. Eine WhatsApp-Ordnerauswahl wurde nicht ergänzt.
+- Die Seite führt keine Wiederherstellung aus. Seiten 5 und 6 bleiben unverändert.
+- Build- und Geräteprüfung: nach dem aktuellen Commit/Workflow-Run ergänzen.

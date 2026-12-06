@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -1964,6 +1965,25 @@ private fun formatRestoreBackupSize(size: Long): String = when {
     else -> "${size} Byte"
 }
 
+private fun hasWritableRestoreFolder(context: Context, module: String): Boolean {
+    val preferences = context.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+    val key = when (module) {
+        "signal" -> "signal_folder_uri"
+        "whatsapp" -> "whatsapp_folder_uri"
+        else -> return false
+    }
+    val rawUri = preferences.getString(key, null) ?: return false
+    val uri = runCatching { android.net.Uri.parse(rawUri) }.getOrNull() ?: return false
+    val persistedWriteGrant = context.contentResolver.persistedUriPermissions.any {
+        it.uri == uri && it.isWritePermission
+    }
+    if (!persistedWriteGrant) return false
+    val folder = runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull() ?: return false
+    if (!folder.exists() || !folder.isDirectory || !folder.canWrite()) return false
+    if (module == "signal" && folder.name != "SignalBackups") return false
+    return true
+}
+
 @Composable
 private fun RestoreWizard(config: BackupConfig?) {
     val context = LocalContext.current
@@ -1977,6 +1997,46 @@ private fun RestoreWizard(config: BackupConfig?) {
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(5) }
     var swipeProgress by remember { mutableStateOf(0f) }
+    val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
+    var restoreSmsRoleGranted by remember {
+        mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
+    }
+    var restoreCallWriteGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+    }
+    var restoreCallWriteDenied by remember { mutableStateOf(false) }
+    var restoreSignalFolderValid by remember { mutableStateOf(hasWritableRestoreFolder(context, "signal")) }
+    val restoreLifecycleOwner = context as? LifecycleOwner
+    fun refreshRestoreRequirement() {
+        restoreSmsRoleGranted = restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        restoreCallWriteGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.WRITE_CALL_LOG
+        ) == PackageManager.PERMISSION_GRANTED
+        restoreSignalFolderValid = hasWritableRestoreFolder(context, "signal")
+    }
+    val restoreSmsRoleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { refreshRestoreRequirement() }
+    val restoreCallWriteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        restoreCallWriteGranted = granted
+        restoreCallWriteDenied = !granted
+    }
+    DisposableEffect(restoreLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshRestoreRequirement()
+        }
+        restoreLifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { restoreLifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+    val restoreRequirementGranted = when (selectedModule) {
+        "sms" -> restoreSmsRoleGranted
+        "calls" -> restoreCallWriteGranted
+        "signal" -> restoreSignalFolderValid
+        "whatsapp" -> hasWritableRestoreFolder(context, "whatsapp")
+        else -> false
+    }
 
     val moduleLabel = when (selectedModule) {
         "sms" -> "SMS"
@@ -1989,7 +2049,7 @@ private fun RestoreWizard(config: BackupConfig?) {
         0 -> "Modul auswählen"
         1 -> "Backup auswählen"
         2 -> "Wiederherstellungsmodus"
-        3 -> "SMS vorbereiten"
+        3 -> "Berechtigungen"
         4 -> "Wiederherstellung starten"
         else -> "Ablauf simuliert"
     }
@@ -2227,11 +2287,14 @@ private fun RestoreWizard(config: BackupConfig?) {
                     )
                     Button(
                         onClick = {
-                            if (selectedModule == "sms") step = 3 else {
+                            refreshRestoreRequirement()
+                            if (restoreRequirementGranted) {
                                 countdownDone = false
                                 countdownValue = 5
                                 swipeProgress = 0f
                                 step = 4
+                            } else {
+                                step = 3
                             }
                         },
                         enabled = selectedBackup != null,
@@ -2239,43 +2302,94 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 3 -> {
+                    Text("Berechtigungen", style = MaterialTheme.typography.titleMedium)
+                    val requirementTitle = when (selectedModule) {
+                        "sms" -> "Standard-SMS-App"
+                        "calls" -> "Anruflisten-Schreibzugriff"
+                        "signal" -> "Signal-Ordnerzugriff"
+                        else -> "WhatsApp-Ordnerzugriff"
+                    }
+                    val requirementGranted = restoreRequirementGranted
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("SMS vorbereiten", style = MaterialTheme.typography.titleMedium)
-                        RestoreStatusChip("Systemeinstellung erforderlich", Color(0xFFFCE4E4), Color(0xFFB3261E))
-                    }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.Sms, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
-                                Text("Standard-SMS-App", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            when (selectedModule) {
+                                "sms" -> Icon(Icons.Filled.Sms, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
+                                "calls" -> Icon(Icons.Filled.Call, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
+                                else -> Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(20.dp))
                             }
-                            Text(
-                                "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "In dieser Testversion wird die Systemrolle nicht geändert.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text(requirementTitle, style = MaterialTheme.typography.titleMedium)
+                        }
+                        RestoreStatusChip(
+                            if (requirementGranted) "Erteilt" else "Erforderlich",
+                            if (requirementGranted) Color(0xFFE4F3E6) else Color(0xFFFCE4E4),
+                            if (requirementGranted) Color(0xFF236B35) else Color(0xFFB3261E)
+                        )
+                    }
+                    val requirementDescription = when (selectedModule) {
+                        "sms" -> "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen."
+                        "calls" -> if (restoreCallWriteDenied) {
+                            "Android hat WRITE_CALL_LOG nicht freigegeben. Prüfe unter App-Info → Berechtigungen, ob Anrufliste zugelassen werden kann. Ist die Berechtigung dort nicht verfügbar, wurde sie vom Installer nicht freigegeben."
+                        } else {
+                            "Zum Wiederherstellen der Anrufliste benötigt SynoCourier die Berechtigung WRITE_CALL_LOG. Es werden hier nur die Berechtigung und ihre Erteilbarkeit getestet."
+                        }
+                        "signal" -> "Der unter Backup ausgewählte SignalBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
+                        else -> "Der unter Backup ausgewählte WhatsApp-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
+                    }
+                    Text(
+                        requirementDescription,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when (selectedModule) {
+                        "sms" -> Button(
+                            onClick = {
+                                if (restoreRoleManager?.isRoleAvailable(RoleManager.ROLE_SMS) == true) {
+                                    restoreSmsRoleLauncher.launch(
+                                        restoreRoleManager.createRequestRoleIntent(RoleManager.ROLE_SMS)
+                                    )
+                                }
+                            },
+                            enabled = !requirementGranted && restoreRoleManager?.isRoleAvailable(RoleManager.ROLE_SMS) == true,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Als Standard-SMS-App festlegen") }
+                        "calls" -> {
+                            if (restoreCallWriteDenied) {
+                                Button(
+                                    onClick = {
+                                        context.startActivity(
+                                            Intent(
+                                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                android.net.Uri.fromParts("package", context.packageName, null)
+                                            )
+                                        )
+                                    },
+                                    enabled = !requirementGranted,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("App-Info öffnen") }
+                            } else {
+                                Button(
+                                    onClick = { restoreCallWriteLauncher.launch(Manifest.permission.WRITE_CALL_LOG) },
+                                    enabled = !requirementGranted,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Berechtigung testen") }
+                            }
                         }
                     }
                     Button(
                         onClick = {
-                            countdownDone = false
-                            countdownValue = 5
-                            swipeProgress = 0f
-                            step = 4
+                            refreshRestoreRequirement()
+                            if (restoreRequirementGranted) {
+                                countdownDone = false
+                                countdownValue = 5
+                                swipeProgress = 0f
+                                step = 4
+                            }
                         },
+                        enabled = requirementGranted,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
                 }

@@ -192,3 +192,15 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Build 291 ist als Build erfolgreich und als Quellcode-Meilenstein gesichert.
 - Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung, nicht automatisch die vollständige manuelle Geräteprüfung.
 - Das GitHub-Actions-Artefakt ist zeitlich begrenzt. Eine zusätzliche dauerhafte APK-Sicherung ist erforderlich und bleibt offen.
+
+## Wiederherstellung – dynamische Berechtigungsprüfung auf Seite 4 – 06.12.2026
+- Seite 4 heißt „Berechtigungen“ und wird nur angezeigt, wenn die für das einzeln ausgewählte Wiederherstellungsmodul erforderliche Voraussetzung fehlt. Sind die zutreffenden Voraussetzungen erfüllt, wird Seite 4 übersprungen.
+- Es wird immer nur die Voraussetzung des aktuell ausgewählten Moduls geprüft; fehlende Berechtigungen anderer Module sind für diesen Wiederherstellungsvorgang irrelevant.
+- SMS: Prüfung der Rolle `ROLE_SMS`; bei fehlender Rolle kann der Android-Systemdialog zur Auswahl als Standard-SMS-App geöffnet werden.
+- Anrufliste: `WRITE_CALL_LOG` wird im Manifest deklariert und auf Seite 4 zur Laufzeit angefordert. Die tatsächliche Erteilbarkeit muss insbesondere wegen der Hard-Restricted-Eigenschaft auf dem Gerät getestet werden. Eine fehlgeschlagene Anforderung führt zur Anleitung und zum Button „App-Info öffnen“.
+- Signal: Der gespeicherte `signal_folder_uri` muss eine persistierte Schreibfreigabe besitzen; der Ordner muss existieren, beschreibbar sein und `SignalBackups` heißen.
+- WhatsApp: Die Prüfung verwendet ausschließlich den für WhatsApp gespeicherten Ordnerzugriff (`whatsapp_folder_uri`); der Signal-Pfad darf nicht ersatzweise verwendet werden.
+- Die Seite zeigt den Titel „Berechtigungen“, den sechsstelligen Fortschrittsbalken, den modulbezogenen Berechtigungsnamen mit Status-Chip, eine Beschreibung in Schriftgröße 2 und den Weiter-Button.
+- Fehlender Status: roter Chip „Erforderlich“; erfüllter Status: grüner Chip „Erteilt“. Der jeweilige Aktivierungsbutton ist nach erfolgreicher Erteilung deaktiviert. „Weiter“ ist nur bei erfüllter Voraussetzung aktiv.
+- Die Statusprüfung wird nach Rückkehr in die App erneut ausgeführt. Seite 5 und Seite 6 sowie deren bestehender Ablauf bleiben unverändert.
+- Seite 4 führt keine Wiederherstellung aus. Ein späterer Widerruf temporär benötigter Berechtigungen nach einer tatsächlich abgeschlossenen Wiederherstellung ist für die Implementierung der realen Wiederherstellung vorgesehen und wird nicht durch den Testschritt ausgelöst.

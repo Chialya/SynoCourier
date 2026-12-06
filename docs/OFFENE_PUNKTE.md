@@ -39,3 +39,11 @@ Build-291-Referenzen:
 - Offene Prüfpunkte lösen weder automatisch einen Commit noch einen Build aus.
 - Codeänderungen zunächst sammeln. Commit und Build erst nach ausdrücklicher Freigabe.
 - Status stets getrennt dokumentieren: Code implementiert, Build erfolgreich, manuelle Geräteprüfung abgeschlossen.
+
+## Wiederherstellung – Seite 4
+- [ ] Auf dem Android-Gerät prüfen, ob die aktuelle APK-Installationsquelle `WRITE_CALL_LOG` tatsächlich zur Laufzeit erteilen kann. Bei Ablehnung prüfen, ob Android die Berechtigung in App-Info überhaupt anbietet.
+- [ ] SMS-Rollenwechsel über den Android-Systemdialog testen und nach der Testwiederherstellung die ursprüngliche SMS-App manuell zurückstellen.
+- [ ] Signal-Prüfung mit gültigem, fehlendem und widerrufenem SAF-Ordnerzugriff testen.
+- [ ] Prüfen, dass Seite 4 bei bereits erfüllter Voraussetzung übersprungen wird und ausschließlich die Voraussetzung des ausgewählten Moduls bewertet.
+- [ ] Nach Implementierung der echten Wiederherstellung prüfen, ob temporär benötigte Runtime-Berechtigungen nach erfolgreichem Abschluss sicher widerrufen werden können.
+- [ ] WhatsApp-Ordnerprüfung erst aktivieren, wenn das WhatsApp-Modul samt separater Ordnerauswahl freigegeben wird.

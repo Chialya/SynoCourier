@@ -117,3 +117,12 @@ Stand: 06.12.2026
 - Die Berechtigungsprüfung und die Berechtigungsanzeige bleiben von dieser Regel unberührt.
 - Die Laufzeitprüfung verhindert zusätzlich, dass ein bereits gestarteter/geplanter Worker ohne aktiviertes Backup-Modul eine Sicherung ausführt.
 - Codeänderung vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## App-Berechtigungen: optionale Statusfarben und Anforderungsbutton – 06.12.2026
+- Auf der Seite „App-Berechtigungen“ wird eine fehlende Anruflistenberechtigung orange angezeigt, wenn das Anruflisten-Modul deaktiviert ist; bei aktiviertem Modul bleibt sie rot. Erteilte Berechtigungen bleiben grün.
+- Die SMS-Berechtigung wird entsprechend orange angezeigt, wenn das SMS-Modul deaktiviert ist, und rot, wenn das Modul aktiviert ist; erteilte Berechtigungen bleiben grün.
+- Der Button „Berechtigungen anfordern“ ist deaktiviert, wenn alle Runtime-Berechtigungen erteilt sind oder keine der noch fehlenden Berechtigungen erneut angefragt werden kann.
+- Bereits angefragte Runtime-Berechtigungen werden dauerhaft markiert. Zusammen mit Androids `shouldShowRequestPermissionRationale()` wird zwischen noch anfragbaren und endgültig abgelehnten Berechtigungen unterschieden. Der erste Antrag bleibt möglich.
+- SMS wird weiterhin nicht über diesen Button angefordert, sondern manuell über die Android-App-Einstellungen.
+- Codeänderung vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.

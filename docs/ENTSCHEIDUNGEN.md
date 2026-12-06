@@ -143,3 +143,10 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Beim Deaktivieren des letzten Moduls wird der Zeitplan technisch ausgesetzt; bei erneut aktiviertem Modul wird ein zuvor eingeschalteter Zeitplan nach Erfüllung der bestehenden Voraussetzungen fortgesetzt.
 - Diese Regel ergänzt ausschließlich die Ausführungsfreigabe. Die Pflichtberechtigungen, ihre Prüfung, Statusanzeige und Fehlermeldungen werden dadurch nicht verändert.
 - Scheduler und Worker müssen die Modulaktivität zusätzlich zur bestehenden Berechtigungsprüfung berücksichtigen.
+
+
+## Statusfarben optionaler Berechtigungen und Runtime-Anforderungsbutton – 06.12.2026
+- Auf „App-Berechtigungen“ wird eine fehlende SMS- bzw. Anruflistenberechtigung orange dargestellt, wenn das zugehörige Modul deaktiviert und die Berechtigung damit optional ist. Ist das Modul aktiviert, bleibt der fehlende Status rot; erteilte Berechtigungen sind grün.
+- Der Button „Berechtigungen anfordern“ ist nur aktiv, wenn mindestens eine fehlende Runtime-Berechtigung noch angefragt werden kann.
+- Zur Erkennung endgültiger Ablehnung wird je Runtime-Anforderung persistent gespeichert, dass der Antrag bereits gestellt wurde. Eine fehlende Berechtigung gilt als erneut anfragbar, wenn sie noch nie angefragt wurde oder Android `shouldShowRequestPermissionRationale()` meldet. Bei bereits angefragter Berechtigung ohne Rationale wird sie als nicht erneut anfragbar behandelt.
+- Der Button berücksichtigt ausschließlich den vorhandenen Runtime-Anforderungssatz (Anrufliste, Benachrichtigungen und lokale Netzwerkberechtigung ab Android 17). SMS bleibt ausdrücklich ausgenommen und wird manuell in den App-Einstellungen erteilt.

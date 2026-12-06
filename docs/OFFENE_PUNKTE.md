@@ -106,3 +106,19 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Nach Aktivierung mindestens eines Moduls wird ein zuvor eingeschalteter Zeitplan bei erfüllten Voraussetzungen fortgesetzt.
 - [ ] Die bestehende Berechtigungsprüfung und sämtliche Berechtigungsanzeigen bleiben unverändert.
 - [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## App-Berechtigungen – nächster Build
+- [ ] Anrufliste erteilt: Status grün.
+- [ ] Anrufliste nicht erteilt und Modul deaktiviert: Status orange.
+- [ ] Anrufliste nicht erteilt und Modul aktiviert: Status rot.
+- [ ] SMS erteilt: Status grün.
+- [ ] SMS nicht erteilt und Modul deaktiviert: Status orange.
+- [ ] SMS nicht erteilt und Modul aktiviert: Status rot.
+- [ ] „Berechtigungen anfordern“ ist aktiv, solange mindestens eine fehlende Runtime-Berechtigung noch angefragt werden kann.
+- [ ] Nach erstmaliger Ablehnung bleibt der Button aktiv, sofern Android einen weiteren Antrag zulässt.
+- [ ] Nach endgültiger Ablehnung aller fehlenden Runtime-Berechtigungen ist der Button deaktiviert.
+- [ ] Sind alle Runtime-Berechtigungen erteilt, ist der Button deaktiviert.
+- [ ] SMS bleibt aus dem Runtime-Anforderungssatz ausgeschlossen und wird weiterhin manuell erteilt.
+- [ ] Übrige Statusfarben, Berechtigungsprüfungen und Backup-Abläufe bleiben unverändert.
+- [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.

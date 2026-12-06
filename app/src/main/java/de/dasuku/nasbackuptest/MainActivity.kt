@@ -255,6 +255,14 @@ private fun BackupScreen() {
             if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
         }.toTypedArray()
     }
+    val permissionPreferences = remember {
+        context.getSharedPreferences("permission_state", Context.MODE_PRIVATE)
+    }
+    var requestedRuntimePermissions by remember {
+        mutableStateOf(
+            permissionPreferences.getStringSet("requested_runtime_permissions", mutableSetOf()).orEmpty()
+        )
+    }
 
     val initialConfig = remember {
         runCatching { CredentialVault.load(context) }.getOrNull()
@@ -403,6 +411,11 @@ private fun BackupScreen() {
         (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
     val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
     val lifecycleOwner = context as? LifecycleOwner
+    val hasRequestableRuntimePermissions = runtimePermissions.any { permission ->
+        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED &&
+            (permission !in requestedRuntimePermissions ||
+                (context as? Activity)?.shouldShowRequestPermissionRationale(permission) == true)
+    }
 
     fun refreshPermissionStatus() {
         smsPermissionGranted = ContextCompat.checkSelfPermission(
@@ -638,6 +651,11 @@ private fun BackupScreen() {
     }
 
     fun requestRuntimePermissions() {
+        val updatedRequestedPermissions = (requestedRuntimePermissions + runtimePermissions.toSet()).toMutableSet()
+        permissionPreferences.edit()
+            .putStringSet("requested_runtime_permissions", updatedRequestedPermissions)
+            .apply()
+        requestedRuntimePermissions = updatedRequestedPermissions
         permissionLauncher.launch(runtimePermissions)
     }
 
@@ -1494,12 +1512,17 @@ private fun BackupScreen() {
             ) {
                 Text("Automatisch", style = MaterialTheme.typography.titleMedium)
 
-                PermissionStatusRow("Anrufliste", callLogPermissionGranted)
+                PermissionStatusRow(
+                    "Anrufliste",
+                    callLogPermissionGranted,
+                    missingColor = if (callLogModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00)
+                )
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
                 Button(
                     onClick = { requestRuntimePermissions() },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = hasRequestableRuntimePermissions
                 ) { Text("Berechtigungen anfordern") }
             }
         }
@@ -1539,7 +1562,11 @@ private fun BackupScreen() {
                     Text("Berechtigungen → SMS", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         if (smsPermissionGranted) "Erteilt" else "Nicht erteilt",
-                        color = if (smsPermissionGranted) Color(0xFF2E7D32) else Color(0xFFB3261E),
+                        color = when {
+                            smsPermissionGranted -> Color(0xFF2E7D32)
+                            smsModuleEnabled -> Color(0xFFB3261E)
+                            else -> Color(0xFFB26A00)
+                        },
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium

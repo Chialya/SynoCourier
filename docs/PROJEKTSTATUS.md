@@ -114,3 +114,16 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Die separate Testseite einschließlich Menüeintrag und ausschließlich dafür benötigtem Zustand/Launcher wurde entfernt. Die reguläre WRITE_CALL_LOG-Statusanzeige und ihre Widerrufsfunktion bleiben erhalten.
 - Schriftgrößen, Schriftstärken, Farben und übrige Abstände wurden nicht verändert.
 - Status: Code implementiert und gemeinsam committed; Build/Signaturprüfung läuft über den bestehenden Pull-Request-Workflow. Manuelle Geräteprüfung steht noch aus.
+
+
+## Wiederherstellungsseite 5 – Warn- und Startansicht
+- Die fünfte Seite behält die Überschrift „Wiederherstellung starten“ und die sechs grünen Fortschrittsbalken.
+- Die bisherige Wartezeit-Karte entfällt vollständig.
+- Darunter steht mittig ein deutlich vergrößertes gelbes Warnsymbol (84 dp) und ein zentrierter roter Warntext in Schriftgröße 2 (15 sp).
+- Der Warntext unterscheidet den Modus „Vollständiger Ersatz“ von der „Zusammenführung“ und beschreibt entsprechend Datenersatz bzw. das Erhalten vorhandener Daten.
+- Die bisherige weiße Erklärungskarte um den Wischregler entfällt. Der Wischregler steht allein.
+- Im Wischregler erscheint während des fünfsekündigen Countdowns eine große weiße Zahl; nach Ablauf steht darunter „Zum Starten wischen“.
+- Der vorhandene „Zurück“-Eintrag bleibt unverändert.
+- Die Aktion nach dem Wischen bleibt weiterhin ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
+- Quellcode-Rückkehrpunkt vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
+- Status: Code auf `development/next` implementiert; Build 300 wird durch den Commit ausgelöst. Manuelle Geräteprüfung steht aus.

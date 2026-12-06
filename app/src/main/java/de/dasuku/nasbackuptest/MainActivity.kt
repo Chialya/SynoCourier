@@ -81,6 +81,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
@@ -121,6 +122,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -2557,44 +2559,40 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 4 -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Color(0xFF8A5A00), modifier = Modifier.size(20.dp))
-                                    Text("Wartezeit", style = MaterialTheme.typography.titleMedium)
-                                }
-                                RestoreStatusChip(
-                                    if (countdownDone) "Abgeschlossen" else "${countdownValue} Sekunden",
-                                    if (countdownDone) Color(0xFFE1F1E4) else Color(0xFFFFE9BD),
-                                    if (countdownDone) Color(0xFF236B35) else Color(0xFF805400)
-                                )
-                            }
-                            Text(
-                                if (countdownDone) "Du kannst jetzt mit der Wischbewegung fortfahren." else "Bitte warte, bis der Countdown abgelaufen ist.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    val warningText = if (restoreMode == "replace") {
+                        if (selectedModule == "signal") {
+                            "Achtung! Der vorhandene SignalBackups-Ordner auf deinem Handy wird vollständig durch den Inhalt des ausgewählten Backups ersetzt. Daten, die nicht in der Sicherung enthalten sind, gehen dabei verloren. Dieser Vorgang lässt sich nach dem Start nicht automatisch rückgängig machen."
+                        } else {
+                            "Achtung! Die vorhandenen Daten des ausgewählten Moduls auf deinem Handy werden durch den Inhalt des ausgewählten Backups ersetzt. Daten, die nicht in der Sicherung enthalten sind, gehen dabei verloren. Dieser Vorgang lässt sich nach dem Start nicht automatisch rückgängig machen."
                         }
+                    } else {
+                        "Achtung! Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Bereits vorhandene Daten bleiben erhalten. Prüfe vor dem Start trotzdem noch einmal das ausgewählte Backup und den Wiederherstellungsmodus."
                     }
-                    Card(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Ziehe den Pfeil vollständig nach rechts, um fortzufahren.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            RestoreSwipeControl(
-                                enabled = countdownDone,
-                                progress = swipeProgress,
-                                onProgressChange = { swipeProgress = it },
-                                onComplete = { step = 5 }
-                            )
-                        }
+                        Icon(
+                            Icons.Filled.Warning,
+                            contentDescription = "Achtung",
+                            tint = Color(0xFFFFC107),
+                            modifier = Modifier.size(84.dp)
+                        )
+                        Text(
+                            warningText,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = Color(0xFFB3261E),
+                            textAlign = TextAlign.Center
+                        )
+                        RestoreSwipeControl(
+                            enabled = countdownDone,
+                            countdownValue = countdownValue,
+                            progress = swipeProgress,
+                            onProgressChange = { swipeProgress = it },
+                            onComplete = { step = 5 }
+                        )
                     }
                 }
                 5 -> {
@@ -2799,6 +2797,7 @@ private fun RestoreStatusChip(
 @Composable
 private fun RestoreSwipeControl(
     enabled: Boolean,
+    countdownValue: Int,
     progress: Float,
     onProgressChange: (Float) -> Unit,
     onComplete: () -> Unit
@@ -2806,7 +2805,7 @@ private fun RestoreSwipeControl(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(62.dp)
+            .height(88.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(Color(0xFF2B2418)),
         contentAlignment = Alignment.Center
@@ -2815,12 +2814,26 @@ private fun RestoreSwipeControl(
         val travel = maxWidth - thumbSize - 8.dp
         val travelPx = with(LocalDensity.current) { travel.toPx() }
 
-        Text(
-            if (enabled) "Zum Starten wischen" else "Wartezeit läuft …",
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.align(Alignment.Center)
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (!enabled) {
+                Text(
+                    countdownValue.toString(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+            Text(
+                if (enabled) "Zum Starten wischen" else "Bitte warten …",
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+            )
+        }
 
         Box(
             modifier = Modifier

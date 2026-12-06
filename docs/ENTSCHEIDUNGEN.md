@@ -261,3 +261,15 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Schriftgrößen, Schriftstärken, Farben und die übrige Gestaltung werden nicht geändert.
 - Die separate Testseite einschließlich Menüeintrag und ausschließlich dafür benötigtem UI-Zustand/Launcher ist entfernt. Die reguläre Statusanzeige und Widerrufsfunktion auf „App-Berechtigungen“ bleiben bestehen.
 - Diese Korrektur ersetzt die frühere Entscheidung, die Testseite bis zum finalen App-Abschluss beizubehalten.
+
+
+## Wiederherstellungsseite 5 – Warn- und Startansicht – 06.12.2026
+- Die dynamische Überschrift „Wiederherstellung starten“ und die sechs Fortschrittsbalken bleiben unverändert.
+- Die Wartezeit-Karte wird vollständig entfernt. An ihrer Stelle steht ein mittig ausgerichtetes gelbes Warnsymbol mit 84 dp Größe.
+- Der Warntext steht mittig, rot (#B3261E) und in Schriftgröße 2 (15 sp).
+- Bei „Vollständiger Ersatz“ weist der Text ausdrücklich auf den Ersatz der vorhandenen Daten des ausgewählten Moduls bzw. des SignalBackups-Ordners und den möglichen Datenverlust hin. Bei „Zusammenführung“ wird klargestellt, dass vorhandene Daten erhalten bleiben und nur fehlende Einträge ergänzt werden.
+- Die bisherige weiße Erklärungskarte um den Wischregler entfällt vollständig. Der Wischregler bleibt als alleinstehendes Element bestehen.
+- Während des fünfsekündigen Countdowns wird im Wischregler eine große weiße Zahl angezeigt. Nach Ablauf erscheint „Zum Starten wischen“.
+- Der bestehende „Zurück“-Eintrag bleibt unverändert.
+- Das Wischen führt weiterhin nur zum bestehenden Testschritt „Ablauf simuliert“. Eine echte Datenwiederherstellung ist damit nicht implementiert.
+- Der vorherige Quellcode ist in `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md` unverändert gesichert.

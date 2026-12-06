@@ -72,3 +72,12 @@ Build-291-Referenzen:
 - [ ] Prüfen, dass die Testseite nicht mehr im Menü erscheint und keine Testseiten-Inhalte mehr erreichbar sind.
 - [ ] Sicherstellen, dass die reguläre WRITE_CALL_LOG-Statusanzeige und der Widerrufsbutton weiterhin funktionieren.
 - Schriftgrößen und Schriftstärken bleiben unverändert.
+
+
+## Wiederherstellungsseite 5 – Build 300
+- [ ] Warnsymbolgröße und zentrierten roten Warntext auf dem Gerät prüfen.
+- [ ] Warntext für „Vollständiger Ersatz“ und „Zusammenführung“ jeweils auf inhaltliche Richtigkeit prüfen.
+- [ ] Countdown 5 bis 0 prüfen; der Wischregler darf erst danach bedienbar werden.
+- [ ] Nach Ablauf muss „Zum Starten wischen“ erscheinen; Wischbewegung und unveränderter „Zurück“-Ablauf prüfen.
+- [ ] Bestätigen, dass der Schritt weiterhin nur „Ablauf simuliert“ ausführt und keine Gerätedaten verändert.
+- Quellcode vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.

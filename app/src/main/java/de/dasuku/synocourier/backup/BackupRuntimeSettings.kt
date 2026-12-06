@@ -85,25 +85,37 @@ object BackupRuntimeSettings {
             PackageManager.PERMISSION_GRANTED
         ) return false
 
-        val activityManager = app.getSystemService(ActivityManager::class.java) ?: return false
-        if (runCatching { activityManager.isBackgroundRestricted }.getOrNull() != false) return false
+        if (areBackgroundRequirementsGranted(app) != true) return false
 
-        val connectivityManager = app.getSystemService(ConnectivityManager::class.java) ?: return false
+        return isExactAlarmPermissionAvailable(app)
+    }
+
+    /**
+     * Prüft die drei verpflichtenden Hintergrundvoraussetzungen.
+     * null bedeutet, dass mindestens ein Status nicht zuverlässig ermittelt werden konnte.
+     */
+    fun areBackgroundRequirementsGranted(context: Context): Boolean? {
+        val app = context.applicationContext
+
+        val activityManager = app.getSystemService(ActivityManager::class.java) ?: return null
+        val backgroundRestricted = runCatching {
+            activityManager.isBackgroundRestricted
+        }.getOrNull() ?: return null
+        if (backgroundRestricted) return false
+
+        val connectivityManager = app.getSystemService(ConnectivityManager::class.java) ?: return null
         val backgroundDataStatus = runCatching {
             connectivityManager.restrictBackgroundStatus
-        }.getOrNull() ?: return false
+        }.getOrNull() ?: return null
         if (backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED &&
             backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
         ) return false
 
         val unusedRestrictionsStatus = runCatching {
             PackageManagerCompat.getUnusedAppRestrictionsStatus(app).get(5, TimeUnit.SECONDS)
-        }.getOrNull() ?: return false
-        if (unusedRestrictionsStatus != UnusedAppRestrictionsConstants.DISABLED &&
-            unusedRestrictionsStatus != UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
-        ) return false
-
-        return isExactAlarmPermissionAvailable(app)
+        }.getOrNull() ?: return null
+        return unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
+            unusedRestrictionsStatus == UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
     }
 
     fun hasEnabledBackupModules(context: Context): Boolean {

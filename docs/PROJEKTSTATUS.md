@@ -20,8 +20,9 @@ Stand: 06.12.2026
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
 - `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
 - Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- Für die nächste Entwicklungsphase ist `development/next` vorgesehen. Dieser Branch ist noch nicht angelegt; bis zum ausdrücklichen Start der nächsten Entwicklungsarbeiten bleibt `main` unverändert.
-- Es wurden mit dieser Dokumentationsbereinigung keine Anwendungscode-Dateien geändert.
+- `development/next` ist der aktive Entwicklungsbranch. Ausgangsstand vor dieser Änderung: Commit `9e5a56014f7ec4b26bbc39d0de29b1d8334a2a30` (Build 297).
+- `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
+- Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
 ## Build 291 – Baseline 1
 - GitHub-Actions-Workflow: `SynoCourier Android APK`
@@ -95,3 +96,12 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - „WRITE_CALL_LOG“: Mülleimer-Button mit identischen Maßen und Farben. Aktiv nur bei „Erteilt“ (rot); ab Android 13 wird der Widerruf mit `revokeSelfPermissionOnKill` vorgemerkt und nach Ende des App-Prozesses wirksam. Unter Android-Versionen vor 13 öffnet der Button die App-Info zum manuellen Widerruf.
 - Bei grünem Status sind die jeweiligen Buttons ausgegraut und nicht bedienbar.
 - Umsetzung im Quellcode committed; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Berechtigungsinitialisierung und Statusblock – 06.12.2026
+- Die drei verpflichtenden Hintergrundvoraussetzungen (Hintergrundnutzung, Hintergrunddatennutzung und automatische Pausierung bei Nichtnutzung) werden bereits beim App-Start unabhängig von der geöffneten Seite ermittelt.
+- Die Startseiten- und Backup-Freigabe wartet auf den Abschluss dieser ersten Prüfung. Ein anfänglicher unbekannter Status löst deshalb nicht mehr voreilig die technische Aussetzung des Zeitplans aus.
+- Bei `ON_RESUME` werden die Hintergrundvoraussetzungen erneut im IO-Kontext geprüft. Die zentrale Laufzeitprüfung für Scheduler und Worker bleibt unabhängig bestehen.
+- Im informativen Statusblock werden deaktivierte Zeilen vollständig mit Alpha 0,45 dargestellt; die Symbole bleiben weiß und die Buttons sind deaktiviert.
+- Nach dem Widerrufsantrag für `WRITE_CALL_LOG` wird die Zeile sofort blass und der Button deaktiviert. Darunter erscheint „Wird nach App-Neustart wirksam.“ in Rot und Schriftgröße 3. Die bisherige Toast-Meldung entfällt.
+- Status: Code auf `development/next` implementiert; Build nicht ausgeführt; manuelle Geräteprüfung offen.

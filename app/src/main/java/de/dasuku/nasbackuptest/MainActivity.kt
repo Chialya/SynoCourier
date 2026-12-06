@@ -432,6 +432,8 @@ private fun BackupScreen() {
         )
     }
     var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
+    var backgroundRequirementsInitialized by remember { mutableStateOf(false) }
+    var writeCallLogRevocationPending by remember { mutableStateOf(false) }
     val modulePermissionsGranted =
         (!smsModuleEnabled || smsPermissionGranted) &&
             (!callLogModuleEnabled || callLogPermissionGranted)
@@ -488,11 +490,24 @@ private fun BackupScreen() {
             ) == PackageManager.PERMISSION_GRANTED
     }
 
-    LaunchedEffect(Unit) {
-        refreshPermissionStatus()
+    suspend fun refreshBackgroundRequirements() {
+        backgroundRequirementsGranted = withContext(Dispatchers.IO) {
+            BackupRuntimeSettings.areBackgroundRequirementsGranted(context)
+        }
+        backgroundRequirementsInitialized = true
     }
 
-    LaunchedEffect(autoBackupAvailability.isAvailable, dailyEnabled) {
+    LaunchedEffect(Unit) {
+        refreshPermissionStatus()
+        refreshBackgroundRequirements()
+    }
+
+    LaunchedEffect(
+        autoBackupAvailability.isAvailable,
+        dailyEnabled,
+        backgroundRequirementsInitialized
+    ) {
+        if (!backgroundRequirementsInitialized) return@LaunchedEffect
         when {
             dailyEnabled && !autoBackupAvailability.isAvailable &&
                 !BackupRuntimeSettings.isAutoSuspended(context) -> {
@@ -549,6 +564,8 @@ private fun BackupScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
             refreshPermissionStatus()
+            backgroundRequirementsInitialized = false
+            scope.launch { refreshBackgroundRequirements() }
             connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
             connectionTestAt = CredentialVault.connectionTestAt(context)
             dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
@@ -1669,7 +1686,9 @@ private fun BackupScreen() {
             ) {
                 Text("Status", style = MaterialTheme.typography.titleMedium)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().alpha(
+                        if (permissionDisplayDefaultSmsAppSelected) 1f else 0.45f
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
@@ -1693,7 +1712,6 @@ private fun BackupScreen() {
                             .clip(CircleShape)
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
-                            .alpha(if (permissionDisplayDefaultSmsAppSelected) 1f else 0.38f)
                             .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
                                 val manager = roleManager
                                 if (manager?.isRoleAvailable(RoleManager.ROLE_SMS) == true) {
@@ -1715,7 +1733,9 @@ private fun BackupScreen() {
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().alpha(
+                        if (permissionDisplayWriteCallLogGranted && !writeCallLogRevocationPending) 1f else 0.45f
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
@@ -1739,15 +1759,12 @@ private fun BackupScreen() {
                             .clip(CircleShape)
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
-                            .alpha(if (permissionDisplayWriteCallLogGranted) 1f else 0.38f)
-                            .clickable(enabled = permissionDisplayWriteCallLogGranted) {
+                            .clickable(
+                                enabled = permissionDisplayWriteCallLogGranted && !writeCallLogRevocationPending
+                            ) {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     context.revokeSelfPermissionOnKill(Manifest.permission.WRITE_CALL_LOG)
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Widerruf vorgemerkt. Wirksam nach Beenden des App-Prozesses.",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
+                                    writeCallLogRevocationPending = true
                                 } else {
                                     context.startActivity(
                                         Intent(
@@ -1766,6 +1783,13 @@ private fun BackupScreen() {
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+                if (writeCallLogRevocationPending) {
+                    Text(
+                        "Wird nach App-Neustart wirksam.",
+                        color = Color(0xFFB3261E),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }

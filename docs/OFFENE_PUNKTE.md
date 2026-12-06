@@ -29,15 +29,19 @@ Build-291-Referenzen:
 - [ ] `BackupManager.kt`: SMS-/Anruflisten-Retention gegen die Regel „zwei jüngste tatsächlich vorhandene Backup-Tage“ prüfen.
 - [ ] Wiederherstellung sowohl mit alten date-only-Dateinamen als auch mit neuen Datum-Uhrzeit-Dateinamen prüfen.
 
-## Nächste Entwicklungsphase
-- [ ] Beim ausdrücklichen Start der nächsten Entwicklungsarbeiten den Branch `development/next` vom dann aktuellen stabilen `main` anlegen.
+## Entwicklungsbranch
+- [ ] Die aktuellen Änderungen auf `development/next` bauen und das Ergebnis prüfen.
+- [ ] Startprüfung der Hintergrundvoraussetzungen nach App-Neustart und Rückkehr aus den Android-Einstellungen auf dem Gerät testen.
+- [ ] Prüfen, dass ein bereits aktivierter Zeitplan bei vollständig erfüllten Voraussetzungen nicht voreilig ausgesetzt wird und bei tatsächlich fehlenden Voraussetzungen gesperrt bleibt.
+- [ ] Beide Statuszeilen auf vollständige Alpha-Darstellung (0,45), weiße Symbole und deaktivierte Buttons prüfen.
+- [ ] `WRITE_CALL_LOG`-Widerrufsantrag testen: Hinweis erscheint sofort, Zeile und Button werden blass/deaktiviert, Hinweis verschwindet nach App-Neustart bei tatsächlich entzogenem Recht.
 - [ ] Den Meilensteinbranch `milestone/v3-build-291` unverändert lassen.
-- [ ] Änderungen sammeln und erst nach ausdrücklicher Freigabe gemeinsam committen und bauen.
-- [ ] Nach erfolgreicher Prüfung die freigegebenen Änderungen in `main` integrieren.
+- [ ] Nach erfolgreicher Prüfung und ausdrücklicher Freigabe die Änderungen in `main` integrieren.
 
 ## Prozessregeln
 - Offene Prüfpunkte lösen weder automatisch einen Commit noch einen Build aus.
 - Codeänderungen zunächst sammeln. Commit und Build erst nach ausdrücklicher Freigabe.
+- Für den aktuellen Berechtigungs-/Statusblock-Stand ist der gemeinsame Commit erstellt; Build und manuelle Geräteprüfung sind weiterhin offen.
 - Status stets getrennt dokumentieren: Code implementiert, Build erfolgreich, manuelle Geräteprüfung abgeschlossen.
 
 ## Wiederherstellung – Seite 4 und Berechtigungstest

@@ -231,3 +231,23 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - WRITE_CALL_LOG: Mülleimer-Button mit denselben Maßen, Farben und Symbolgröße. Er ist nur bei „Erteilt“ (rot) aktiv. Ab Android 13 wird `revokeSelfPermissionOnKill` verwendet; der Widerruf wird nach Ende des App-Prozesses wirksam. Unter Android 12 und älter öffnet der Button die App-Info, damit die Berechtigung dort manuell widerrufen werden kann.
 - Bei jeweils grünem Status ist der zugehörige Button ausgegraut und deaktiviert.
 - Das bestehende Karten-, Text- und Abstandsdesign des Statusblocks bleibt unverändert.
+
+
+## Hintergrundvoraussetzungen beim App-Start und Statusblock – 06.12.2026
+- Die Hintergrundvoraussetzungen werden unabhängig von der Berechtigungsseite bereits beim App-Start ermittelt und bei `ON_RESUME` erneut geprüft.
+- Die Prüfung erfolgt über eine gemeinsame Funktion in `BackupRuntimeSettings`. Ein nicht zuverlässig ermittelbarer Wert bleibt `null` und gilt für die fachliche Freigabe weiterhin als nicht erfüllt.
+- Die UI darf den automatischen Zeitplan während der ersten Prüfung nicht allein wegen des anfänglichen `null`-Werts voreilig aussetzen. Erst nach Abschluss der Prüfung wird die gemeinsame Freigabelogik angewendet.
+- Scheduler und Worker behalten ihre unabhängige tatsächliche Laufzeitprüfung; die fachlichen Pflichtvoraussetzungen werden nicht gelockert.
+
+## Deaktivierte Zeilen im informativen Statusblock – 06.12.2026
+- Bei deaktiviertem Statusbutton wird die gesamte zugehörige Zeile mit Alpha 0,45 dargestellt, analog zur Zeile „Automatisches Backup“.
+- Die Symbole bleiben weiß. Der Button ist technisch deaktiviert; eine separate Graufärbung des Symbols findet nicht statt.
+- Dies gilt für „Standard SMS App“ und „WRITE_CALL_LOG“.
+
+## Vorgemerkter Widerruf von WRITE_CALL_LOG – 06.12.2026
+- Nach erfolgreichem Aufruf von `revokeSelfPermissionOnKill` wird der Widerruf als vorgemerkt im UI-Zustand gehalten.
+- Die gesamte `WRITE_CALL_LOG`-Zeile wird sofort mit Alpha 0,45 dargestellt und der Mülleimer-Button deaktiviert.
+- Direkt unter der Zeile erscheint in Rot (#B3261E) und Schriftgröße 3 der Hinweis „Wird nach App-Neustart wirksam.“
+- Die bisherige Toast-/Popup-Meldung entfällt.
+- Nach einem echten App-Prozessneustart wird der Widerrufszustand nicht wiederhergestellt; maßgeblich ist dann ausschließlich der erneut aus Android gelesene Berechtigungsstatus. Ist das Recht entzogen, verschwindet der Hinweis.
+- Unter Android-Versionen vor 13 bleibt das Öffnen der App-Info zum manuellen Widerruf unverändert.

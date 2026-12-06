@@ -20,7 +20,7 @@ Stand: 06.12.2026
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
 - `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
 - Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Ausgangsstand vor dieser Änderung: Commit `9e5a56014f7ec4b26bbc39d0de29b1d8334a2a30` (Build 297).
+- `development/next` ist der aktive Entwicklungsbranch. Ausgangsstand vor der aktuellen Seite-5-Änderung: Commit `7d44c22a53b049da9e69d2b10836d3fea5cf2b38` (Build 300; GitHub-Actions-Build erfolgreich).
 - `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
 - Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
@@ -118,12 +118,14 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 
 ## Wiederherstellungsseite 5 – Warn- und Startansicht
 - Die fünfte Seite behält die Überschrift „Wiederherstellung starten“ und die sechs grünen Fortschrittsbalken.
+- Direkt unter den Fortschrittsbalken zeigt ein weißer Informationsblock das ausgewählte Modul, das Backup-Datum mit Uhrzeit und die Wiederherstellungsmethode.
+- Die Methodenbezeichnungen lauten „Vollständiger Ersatz“ oder „Zusammenführung“.
+- Unter dem Informationsblock steht ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen (84 dp).
+- Beim vollständigen Ersatz sind Dreieck und Warntext rot (#B3261E); bei Zusammenführung sind beide orange (#B26A00).
+- Die Warntexte entsprechen wortgetreu den freigegebenen Formulierungen.
 - Die bisherige Wartezeit-Karte entfällt vollständig.
-- Darunter steht mittig ein deutlich vergrößertes gelbes Warnsymbol (84 dp) und ein zentrierter roter Warntext in Schriftgröße 2 (15 sp).
-- Der Warntext unterscheidet den Modus „Vollständiger Ersatz“ von der „Zusammenführung“ und beschreibt entsprechend Datenersatz bzw. das Erhalten vorhandener Daten.
-- Die bisherige weiße Erklärungskarte um den Wischregler entfällt. Der Wischregler steht allein.
-- Im Wischregler erscheint während des fünfsekündigen Countdowns eine große weiße Zahl; nach Ablauf steht darunter „Zum Starten wischen“.
+- Der alleinstehende Wischregler bleibt 88 dp hoch. Während des fünfsekündigen Countdowns zeigt er ausschließlich die weiße Countdown-Zahl; nach Ablauf ausschließlich „Zum Starten wischen“. Ein zusätzlicher Wartetext wird nicht angezeigt.
 - Der vorhandene „Zurück“-Eintrag bleibt unverändert.
-- Die Aktion nach dem Wischen bleibt weiterhin ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
-- Quellcode-Rückkehrpunkt vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
-- Status: Code auf `development/next` implementiert; Build 300 wird durch den Commit ausgelöst. Manuelle Geräteprüfung steht aus.
+- Die Aktion nach dem Wischen bleibt ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
+- Quellcode-Rückkehrpunkt vor der vorherigen Seite-5-Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
+- Status: Umsetzung auf `development/next`; der vorherige Stand (Build 300) wurde erfolgreich gebaut. Der neue Build 301 wird durch diesen Commit ausgelöst; manuelle Geräteprüfung steht aus.

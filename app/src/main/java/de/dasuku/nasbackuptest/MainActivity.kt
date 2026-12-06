@@ -81,7 +81,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
@@ -2559,31 +2558,47 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 4 -> {
-                    val warningText = if (restoreMode == "replace") {
-                        if (selectedModule == "signal") {
-                            "Achtung! Der vorhandene SignalBackups-Ordner auf deinem Handy wird vollständig durch den Inhalt des ausgewählten Backups ersetzt. Daten, die nicht in der Sicherung enthalten sind, gehen dabei verloren. Dieser Vorgang lässt sich nach dem Start nicht automatisch rückgängig machen."
-                        } else {
-                            "Achtung! Die vorhandenen Daten des ausgewählten Moduls auf deinem Handy werden durch den Inhalt des ausgewählten Backups ersetzt. Daten, die nicht in der Sicherung enthalten sind, gehen dabei verloren. Dieser Vorgang lässt sich nach dem Start nicht automatisch rückgängig machen."
-                        }
+                    val warningColor = if (restoreMode == "replace") {
+                        Color(0xFFB3261E)
                     } else {
-                        "Achtung! Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Bereits vorhandene Daten bleiben erhalten. Prüfe vor dem Start trotzdem noch einmal das ausgewählte Backup und den Wiederherstellungsmodus."
+                        Color(0xFFB26A00)
+                    }
+                    val warningText = if (restoreMode == "replace") {
+                        "Beim Start der Wiederherstellung werden vorhandene Daten auf deinem Handy überschrieben und durch die zuvor ausgewählten Sicherungsdaten vollständig ersetzt. Dabei können aktuelle Daten verloren gehen, die nicht in der Sicherung enthalten sind. Möchtest du die Wiederherstellung wirklich starten?"
+                    } else {
+                        "Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?"
                     }
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(
-                            Icons.Filled.Warning,
-                            contentDescription = "Achtung",
-                            tint = Color(0xFFFFC107),
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow(
+                                    "Wiederherstellungsmethode",
+                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Zusammenführung"
+                                )
+                            }
+                        }
+                        RestoreWarningIcon(
+                            tint = warningColor,
                             modifier = Modifier.size(84.dp)
                         )
                         Text(
                             warningText,
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                            color = Color(0xFFB3261E),
+                            color = warningColor,
                             textAlign = TextAlign.Center
                         )
                         RestoreSwipeControl(
@@ -2795,6 +2810,68 @@ private fun RestoreStatusChip(
 }
 
 @Composable
+private fun RestoreInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFF2B2418),
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End
+        )
+    }
+}
+
+@Composable
+private fun RestoreWarningIcon(tint: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val unit = size.minDimension
+        val outline = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.50f, size.height * 0.12f)
+            quadraticTo(size.width * 0.54f, size.height * 0.12f, size.width * 0.56f, size.height * 0.16f)
+            lineTo(size.width * 0.88f, size.height * 0.78f)
+            quadraticTo(size.width * 0.92f, size.height * 0.86f, size.width * 0.83f, size.height * 0.86f)
+            lineTo(size.width * 0.17f, size.height * 0.86f)
+            quadraticTo(size.width * 0.08f, size.height * 0.86f, size.width * 0.12f, size.height * 0.78f)
+            lineTo(size.width * 0.44f, size.height * 0.16f)
+            quadraticTo(size.width * 0.46f, size.height * 0.12f, size.width * 0.50f, size.height * 0.12f)
+            close()
+        }
+        drawPath(
+            path = outline,
+            color = tint,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = unit * 0.065f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
+        drawLine(
+            color = tint,
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.50f, size.height * 0.36f),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.50f, size.height * 0.60f),
+            strokeWidth = unit * 0.075f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawCircle(
+            color = tint,
+            radius = unit * 0.045f,
+            center = androidx.compose.ui.geometry.Offset(size.width * 0.50f, size.height * 0.73f)
+        )
+    }
+}
+
+@Composable
 private fun RestoreSwipeControl(
     enabled: Boolean,
     countdownValue: Int,
@@ -2818,20 +2895,17 @@ private fun RestoreSwipeControl(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            if (!enabled) {
-                Text(
-                    countdownValue.toString(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium.copy(
+            Text(
+                if (enabled) "Zum Starten wischen" else countdownValue.toString(),
+                color = Color.White,
+                style = if (enabled) {
+                    MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                } else {
+                    MaterialTheme.typography.headlineMedium.copy(
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold
                     )
-                )
-            }
-            Text(
-                if (enabled) "Zum Starten wischen" else "Bitte warten …",
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                }
             )
         }
 

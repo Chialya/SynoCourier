@@ -74,10 +74,12 @@ Build-291-Referenzen:
 - Schriftgrößen und Schriftstärken bleiben unverändert.
 
 
-## Wiederherstellungsseite 5 – Build 300
-- [ ] Warnsymbolgröße und zentrierten roten Warntext auf dem Gerät prüfen.
-- [ ] Warntext für „Vollständiger Ersatz“ und „Zusammenführung“ jeweils auf inhaltliche Richtigkeit prüfen.
-- [ ] Countdown 5 bis 0 prüfen; der Wischregler darf erst danach bedienbar werden.
-- [ ] Nach Ablauf muss „Zum Starten wischen“ erscheinen; Wischbewegung und unveränderter „Zurück“-Ablauf prüfen.
-- [ ] Bestätigen, dass der Schritt weiterhin nur „Ablauf simuliert“ ausführt und keine Gerätedaten verändert.
+## Wiederherstellungsseite 5 – Build 301
+- [ ] Weißen Informationsblock direkt unter den sechs grünen Fortschrittsbalken prüfen: Modul, Backup-Datum mit Uhrzeit und Wiederherstellungsmethode müssen der Auswahl entsprechen.
+- [ ] Warndreieck mit abgerundeter, nicht ausgefüllter Kontur und mittigem Ausrufezeichen in 84 dp prüfen.
+- [ ] Warntext und Symbolfarbe beim vollständigen Ersatz rot (#B3261E), bei Zusammenführung orange (#B26A00) prüfen.
+- [ ] Beide Warntexte wortgetreu mit den freigegebenen Formulierungen vergleichen.
+- [ ] Countdown 5 bis 0 prüfen; währenddessen darf ausschließlich die Zahl sichtbar sein und der Wischregler erst danach bedienbar werden.
+- [ ] Nach Countdown-Ende ausschließlich „Zum Starten wischen“ anzeigen.
+- [ ] Bestätigen, dass das Wischen weiterhin nur „Ablauf simuliert“ öffnet und keinerlei Daten auf dem Handy oder NAS verändert.
 - Quellcode vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.

@@ -273,3 +273,13 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Der bestehende „Zurück“-Eintrag bleibt unverändert.
 - Das Wischen führt weiterhin nur zum bestehenden Testschritt „Ablauf simuliert“. Eine echte Datenwiederherstellung ist damit nicht implementiert.
 - Der vorherige Quellcode ist in `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md` unverändert gesichert.
+
+## Wiederherstellungsseite 5 – Informations- und Warnansicht – 06.12.2026
+- Direkt unter den sechs grünen Fortschrittsbalken und oberhalb des Warnsymbols steht ein weißer Informationsblock.
+- Der Block zeigt das ausgewählte Modul, das Datum und die Uhrzeit des ausgewählten Backups sowie die Wiederherstellungsmethode.
+- Die Methodenbezeichnungen lauten „Vollständiger Ersatz“ und „Zusammenführung“.
+- Das Warnsymbol ist ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen, Größe 84 dp.
+- Beim vollständigen Ersatz sind Symbol und Warntext rot (#B3261E); bei Zusammenführung sind Symbol und Warntext orange (#B26A00).
+- Die Warntexte werden wortgetreu gemäß den freigegebenen Formulierungen verwendet.
+- Der Wischregler bleibt 88 dp hoch. Während des Countdowns wird ausschließlich die Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“. Kein zusätzlicher Wartetext.
+- Das Wischen führt weiterhin nur zur Testseite „Ablauf simuliert“. Eine tatsächliche Wiederherstellung, Überschreibung, Ergänzung oder Löschung von Daten ist nicht implementiert.

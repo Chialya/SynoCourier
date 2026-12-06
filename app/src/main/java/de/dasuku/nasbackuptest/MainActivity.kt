@@ -2160,7 +2160,7 @@ private fun RestoreWizard(config: BackupConfig?) {
     var restoreError by remember { mutableStateOf("") }
     var restoreMode by remember { mutableStateOf("merge") }
     var countdownDone by remember { mutableStateOf(false) }
-    var countdownValue by remember { mutableStateOf(5) }
+    var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
@@ -2245,8 +2245,8 @@ private fun RestoreWizard(config: BackupConfig?) {
 
     LaunchedEffect(step) {
         if (step == 4 && !countdownDone) {
-            countdownValue = 5
-            repeat(5) {
+            countdownValue = 10
+            repeat(10) {
                 kotlinx.coroutines.delay(1000)
                 countdownValue = (countdownValue - 1).coerceAtLeast(0)
             }
@@ -2455,7 +2455,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             refreshRestoreRequirement()
                             if (restoreRequirementGranted) {
                                 countdownDone = false
-                                countdownValue = 5
+                                countdownValue = 10
                                 swipeProgress = 0f
                                 step = 4
                             } else {
@@ -2548,7 +2548,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             refreshRestoreRequirement()
                             if (restoreRequirementGranted) {
                                 countdownDone = false
-                                countdownValue = 5
+                                countdownValue = 10
                                 swipeProgress = 0f
                                 step = 4
                             }
@@ -2564,9 +2564,17 @@ private fun RestoreWizard(config: BackupConfig?) {
                         Color(0xFFB26A00)
                     }
                     val warningText = if (restoreMode == "replace") {
-                        "Beim Start der Wiederherstellung werden vorhandene Daten auf deinem Handy überschrieben und durch die zuvor ausgewählten Sicherungsdaten vollständig ersetzt. Dabei können aktuelle Daten verloren gehen, die nicht in der Sicherung enthalten sind. Möchtest du die Wiederherstellung wirklich starten?"
+                        buildAnnotatedString {
+                            append("Beim Start der Wiederherstellung werden vorhandene Daten auf deinem Handy überschrieben und durch die zuvor ausgewählten Sicherungsdaten ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append("vollständig ersetzt")
+                            }
+                            append(". Dabei können aktuelle Daten verloren gehen, welche nicht in der Sicherung enthalten sind. Möchtest du die Wiederherstellung wirklich starten?")
+                        }
                     } else {
-                        "Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?"
+                        buildAnnotatedString {
+                            append("Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                        }
                     }
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -2575,7 +2583,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(
@@ -2601,6 +2609,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             color = warningColor,
                             textAlign = TextAlign.Center
                         )
+                        Spacer(Modifier.height(14.dp))
                         RestoreSwipeControl(
                             enabled = countdownDone,
                             countdownValue = countdownValue,
@@ -2647,7 +2656,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             selectedBackupPath = ""
                             restoreMode = "merge"
                             countdownDone = false
-                            countdownValue = 5
+                            countdownValue = 10
                             swipeProgress = 0f
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -2811,25 +2820,12 @@ private fun RestoreStatusChip(
 
 @Composable
 private fun RestoreInfoRow(label: String, value: String) {
-    Row(
+    Text(
+        "$label: $value",
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            value,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF2B2418),
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.End
-        )
-    }
+        style = MaterialTheme.typography.bodySmall,
+        color = Color(0xFF2B2418)
+    )
 }
 
 @Composable
@@ -2882,7 +2878,7 @@ private fun RestoreSwipeControl(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(88.dp)
+            .height(54.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(Color(0xFF2B2418)),
         contentAlignment = Alignment.Center

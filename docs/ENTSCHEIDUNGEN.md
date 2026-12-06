@@ -283,3 +283,14 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Warntexte werden wortgetreu gemäß den freigegebenen Formulierungen verwendet.
 - Der Wischregler bleibt 88 dp hoch. Während des Countdowns wird ausschließlich die Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“. Kein zusätzlicher Wartetext.
 - Das Wischen führt weiterhin nur zur Testseite „Ablauf simuliert“. Eine tatsächliche Wiederherstellung, Überschreibung, Ergänzung oder Löschung von Daten ist nicht implementiert.
+
+
+## Wiederherstellungsseite 5 – Layoutkorrektur und Countdown – 06.12.2026
+- Der Informationsblock verwendet den App-Hintergrundton Sand `#ECE1CE`, nicht Weiß.
+- Alle drei Informationszeilen verwenden dasselbe Schema „Bezeichnung: Wert“: linksbündig, einzeilig und Schriftgröße 3 (12 sp). Es gibt keine getrennte Links-/Rechtsausrichtung.
+- Im roten Warntext wird ausschließlich „vollständig ersetzt“ fett dargestellt. Das Wort „die“ wird an der betreffenden Stelle durch „welche“ ersetzt; der übrige Warntext bleibt unverändert.
+- Der zusätzliche Zeilenumbruch/Abstand steht erst am Ende des vollständigen Warntexts, direkt vor dem Swipe-Regler.
+- Der Swipe-Balken ist 54 dp hoch und damit exakt so hoch wie der gelbe Swipe-Kreis.
+- Der Countdown beträgt zehn Sekunden. Währenddessen wird ausschließlich die Countdown-Zahl angezeigt; danach ausschließlich „Zum Starten wischen“.
+- Diese Festlegung ersetzt für die genannten Eigenschaften die früheren Angaben zum weißen Informationsblock, zum 88-dp-Swipe-Regler und zum fünfsekündigen Countdown.
+- Der Swipe führt weiterhin ausschließlich zum Testschritt „Ablauf simuliert“; eine echte Datenwiederherstellung ist nicht implementiert.

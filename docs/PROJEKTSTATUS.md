@@ -20,7 +20,7 @@ Stand: 06.12.2026
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
 - `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
 - Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Ausgangsstand vor der aktuellen Seite-5-Änderung: Commit `7d44c22a53b049da9e69d2b10836d3fea5cf2b38` (Build 300; GitHub-Actions-Build erfolgreich).
+- `development/next` ist der aktive Entwicklungsbranch. Vor der aktuellen Seite-5-Verfeinerung stand der Branch auf Commit `493b0a74f707601787b4a1065f136a8bd32edc68` (Build 301 erfolgreich).
 - `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
 - Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
@@ -118,14 +118,15 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 
 ## Wiederherstellungsseite 5 – Warn- und Startansicht
 - Die fünfte Seite behält die Überschrift „Wiederherstellung starten“ und die sechs grünen Fortschrittsbalken.
-- Direkt unter den Fortschrittsbalken zeigt ein weißer Informationsblock das ausgewählte Modul, das Backup-Datum mit Uhrzeit und die Wiederherstellungsmethode.
-- Die Methodenbezeichnungen lauten „Vollständiger Ersatz“ oder „Zusammenführung“.
+- Der Informationsblock verwendet den App-Hintergrundton Sand `#ECE1CE`.
+- Modul, Backup-Datum und Wiederherstellungsmethode werden jeweils als eine linksbündige Zeile im Schema „Bezeichnung: Wert“ und in Schriftgröße 3 (12 sp) angezeigt.
 - Unter dem Informationsblock steht ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen (84 dp).
 - Beim vollständigen Ersatz sind Dreieck und Warntext rot (#B3261E); bei Zusammenführung sind beide orange (#B26A00).
-- Die Warntexte entsprechen wortgetreu den freigegebenen Formulierungen.
-- Die bisherige Wartezeit-Karte entfällt vollständig.
-- Der alleinstehende Wischregler bleibt 88 dp hoch. Während des fünfsekündigen Countdowns zeigt er ausschließlich die weiße Countdown-Zahl; nach Ablauf ausschließlich „Zum Starten wischen“. Ein zusätzlicher Wartetext wird nicht angezeigt.
+- Im roten Warntext wird ausschließlich die Formulierung „vollständig ersetzt“ fett dargestellt. An der festgelegten Stelle steht „welche“ statt „die“.
+- Der zusätzliche Abstand/Zeilenumbruch befindet sich ausschließlich nach dem vollständigen Warntext und vor dem Swipe-Regler.
+- Der alleinstehende Swipe-Regler ist 54 dp hoch, entsprechend dem Durchmesser des gelben Swipe-Kreises.
+- Der Countdown dauert zehn Sekunden. Währenddessen wird ausschließlich die weiße Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“. Ein zusätzlicher Wartetext wird nicht angezeigt.
 - Der vorhandene „Zurück“-Eintrag bleibt unverändert.
 - Die Aktion nach dem Wischen bleibt ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
 - Quellcode-Rückkehrpunkt vor der vorherigen Seite-5-Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
-- Status: Umsetzung auf `development/next`; der vorherige Stand (Build 300) wurde erfolgreich gebaut. Der neue Build 301 wird durch diesen Commit ausgelöst; manuelle Geräteprüfung steht aus.
+- Status: Änderungen im Quellcode vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.

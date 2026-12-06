@@ -286,11 +286,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 
 
 ## Wiederherstellungsseite 5 – Layoutkorrektur und Countdown – 06.12.2026
-- Der Informationsblock verwendet den App-Hintergrundton Sand `#ECE1CE`, nicht Weiß.
-- Alle drei Informationszeilen verwenden dasselbe Schema „Bezeichnung: Wert“: linksbündig, einzeilig und Schriftgröße 3 (12 sp). Es gibt keine getrennte Links-/Rechtsausrichtung.
+- Der Informationsblock verwendet exakt den App-Hintergrundton `#FFF8F1`, nicht den Sandton `#ECE1CE`.
+- Alle drei Informationszeilen verwenden dasselbe Schema „Bezeichnung: Wert“: linksbündig, einzeilig und Schriftgröße 3 (12 sp).
 - Im roten Warntext wird ausschließlich „vollständig ersetzt“ fett dargestellt. Das Wort „die“ wird an der betreffenden Stelle durch „welche“ ersetzt; der übrige Warntext bleibt unverändert.
-- Der zusätzliche Zeilenumbruch/Abstand steht erst am Ende des vollständigen Warntexts, direkt vor dem Swipe-Regler.
-- Der Swipe-Balken ist 54 dp hoch und damit exakt so hoch wie der gelbe Swipe-Kreis.
+- Die drei vertikalen Abstände Informationsblock → Warnsymbol, Warnsymbol → Warntext und Warntext → Swipe-Regler betragen jeweils 14 dp.
+- Die ursprünglichen Swipe-Abmessungen aus der Sicherung vor der vorherigen Seite-5-Änderung werden wiederhergestellt: Reglerhöhe 62 dp, gelber Swipe-Kreis 54 dp.
 - Der Countdown beträgt zehn Sekunden. Währenddessen wird ausschließlich die Countdown-Zahl angezeigt; danach ausschließlich „Zum Starten wischen“.
-- Diese Festlegung ersetzt für die genannten Eigenschaften die früheren Angaben zum weißen Informationsblock, zum 88-dp-Swipe-Regler und zum fünfsekündigen Countdown.
+- Diese Festlegung ersetzt für die genannten Eigenschaften die früheren Angaben zum Sandton im Informationsblock, zum 54-dp-Swipe-Regler und zum zusätzlichen Abstand vor dem Swipe-Regler.
 - Der Swipe führt weiterhin ausschließlich zum Testschritt „Ablauf simuliert“; eine echte Datenwiederherstellung ist nicht implementiert.

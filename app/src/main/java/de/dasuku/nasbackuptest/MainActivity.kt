@@ -2583,7 +2583,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(
@@ -2609,7 +2609,6 @@ private fun RestoreWizard(config: BackupConfig?) {
                             color = warningColor,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(14.dp))
                         RestoreSwipeControl(
                             enabled = countdownDone,
                             countdownValue = countdownValue,
@@ -2878,7 +2877,7 @@ private fun RestoreSwipeControl(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(62.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(Color(0xFF2B2418)),
         contentAlignment = Alignment.Center

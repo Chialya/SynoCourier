@@ -116,17 +116,18 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Status: Code implementiert und gemeinsam committed; Build/Signaturprüfung läuft über den bestehenden Pull-Request-Workflow. Manuelle Geräteprüfung steht noch aus.
 
 
-## Wiederherstellungsseite 5 – Warn- und Startansicht
+## Wiederherstellungsseite 5 – Informations- und Warnansicht
+
 - Die fünfte Seite behält die Überschrift „Wiederherstellung starten“ und die sechs grünen Fortschrittsbalken.
-- Der Informationsblock verwendet den App-Hintergrundton Sand `#ECE1CE`.
-- Modul, Backup-Datum und Wiederherstellungsmethode werden jeweils als eine linksbündige Zeile im Schema „Bezeichnung: Wert“ und in Schriftgröße 3 (12 sp) angezeigt.
+- Der Informationsblock zeigt Modul, Backup-Datum und Wiederherstellungsmethode in drei linksbündigen Zeilen im Schema „Bezeichnung: Wert“ und Schriftgröße 3 (12 sp).
+- Der Informationsblock verwendet exakt den App-Hintergrundton `#FFF8F1`, nicht den Sandton der übrigen Boxen `#ECE1CE`.
 - Unter dem Informationsblock steht ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen (84 dp).
 - Beim vollständigen Ersatz sind Dreieck und Warntext rot (#B3261E); bei Zusammenführung sind beide orange (#B26A00).
-- Im roten Warntext wird ausschließlich die Formulierung „vollständig ersetzt“ fett dargestellt. An der festgelegten Stelle steht „welche“ statt „die“.
-- Der zusätzliche Abstand/Zeilenumbruch befindet sich ausschließlich nach dem vollständigen Warntext und vor dem Swipe-Regler.
-- Der alleinstehende Swipe-Regler ist 54 dp hoch, entsprechend dem Durchmesser des gelben Swipe-Kreises.
-- Der Countdown dauert zehn Sekunden. Währenddessen wird ausschließlich die weiße Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“. Ein zusätzlicher Wartetext wird nicht angezeigt.
+- Im roten Warntext wird ausschließlich „vollständig ersetzt“ fett dargestellt; an der festgelegten Stelle steht „welche“ statt „die“.
+- Zwischen Informationsblock und Warnsymbol, Warnsymbol und Warntext sowie Warntext und Swipe-Regler liegen jeweils exakt 14 dp.
+- Der Swipe-Regler ist 62 dp hoch; der gelbe Swipe-Kreis bleibt 54 dp groß. Die Abmessungen entsprechen damit wieder der gesicherten Ausführung vor der vorherigen Seite-5-Änderung.
+- Der Countdown dauert zehn Sekunden. Währenddessen wird ausschließlich die weiße Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“.
 - Der vorhandene „Zurück“-Eintrag bleibt unverändert.
 - Die Aktion nach dem Wischen bleibt ausdrücklich im Testmodus: Es werden noch keine Daten wiederhergestellt oder verändert.
 - Quellcode-Rückkehrpunkt vor der vorherigen Seite-5-Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
-- Status: Änderungen im Quellcode vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.
+- Status: Änderungen im Quellcode implementiert; Build wird durch den Commit ausgelöst; manuelle Geräteprüfung steht noch aus.

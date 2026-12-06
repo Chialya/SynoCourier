@@ -40,7 +40,7 @@ Stand: 06.12.2026
 - Vollständig halbrunde Enden, Radius = halbe Höhe (17 dp).
 - Umrandung 2 dp, dunkel `#202020`.
 - Hintergrund dunkel `#303030`.
-- Helles/weißes Stiftsymbol `#FFFFFF`, Symbolgröße 20 dp.
+- Helles/weißes Stiftsymbol `#FFFFFF`, Symbolgröße 18 dp.
 - Kein Textlabel.
 - Button-Abmessungen, Radius und Rahmen bleiben konstant, auch wenn die Symbolgröße verändert wird.
 
@@ -97,7 +97,7 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Log-Seite zeigt zwischen Aktionsbuttons und Protokollfeld Datum und Uhrzeit des Starts genau des Backuplaufs, dessen Protokoll angezeigt wird. Quelle ist der im Log gespeicherte Startzeitstempel.
 
 ## Exaktzeit-Berechtigung und zugehörige UI
-- Fehlt die Berechtigung für exakte Alarme, wird die Auswahlkarte „Exaktzeit“ rot dargestellt: Hintergrund #FCE4E4, Rahmen #B3261E. Bei vorhandener Berechtigung gelten die bisherigen Auswahlfarben.
+- Die Auswahlkarte „Exaktzeit“ wird nur dann rot dargestellt (Hintergrund #FCE4E4, Rahmen #B3261E), wenn Exaktzeit ausgewählt UND die Berechtigung für exakte Alarme nicht erteilt ist. Ist Exaktzeit nicht ausgewählt, bleibt die Karte neutral.
 - Auf „App-Berechtigungen → Automatisch“ bleibt „Wecker und Erinnerungen“ bei fehlender Berechtigung orange, solange WorkManager gewählt ist. Bei ausgewählter Exaktzeit ist „Nicht erteilt“ rot. „Erteilt“ bleibt grün.
 - Kein zusätzlicher Button zum direkten Öffnen der Wecker-Einstellungen im Berechtigungsblock.
 - Die Bezeichnungen „WorkManager“ und „AlarmManager“ verwenden Schriftgröße 3.
@@ -174,6 +174,21 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 ## Rückkehrpunkt Baseline 1 – Version 3 (Build 291) – 06.12.2026
 - Der Entwicklungsstand Build 291 ist über den Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` festgelegt.
 - Der Branch `milestone/v3-build-291` dient als separater Wiederherstellungspunkt und darf nicht für normale Weiterentwicklung verwendet oder verschoben werden.
-- Die laufende Entwicklung erfolgt weiterhin auf `main`; spätere Änderungen überschreiben den Meilenstein nicht.
+- `main` bleibt der stabile Integrationsstand. Die nächste reguläre Entwicklungsphase erfolgt auf `development/next`; dieser Branch wird erst beim ausdrücklichen Start der nächsten Entwicklungsarbeiten angelegt.
 - Bei fehlgeschlagener Folgeentwicklung wird der Meilenstein-Branch als Basis für die Wiederaufnahme verwendet. Ein Rücksetzen von `main` erfolgt nicht automatisch; spätere Commits bleiben in der Git-Historie erhalten.
 - Das zugehörige GitHub-Actions-Artefakt ist zeitlich begrenzt und ersetzt keine zusätzliche dauerhafte APK-Sicherung.
+
+
+## Branch-Strategie nach Baseline 1 – 06.12.2026
+- `main` bleibt der stabile Integrationsstand und enthält den zuletzt freigegebenen Stand.
+- `milestone/v3-build-291` ist der unveränderliche Rückkehrpunkt für Baseline 1 und darf nicht für normale Entwicklungsarbeit verwendet oder verschoben werden.
+- Für die nächste reguläre Entwicklungsphase ist `development/next` vorgesehen. Der Branch wird erst angelegt, wenn die nächste Entwicklungsphase ausdrücklich gestartet wird.
+- Neue Quellcodeänderungen werden zunächst auf dem Entwicklungsbranch gesammelt. Commit und Build erfolgen erst nach ausdrücklicher Freigabe.
+- Nach erfolgreicher Prüfung und ausdrücklicher Freigabe werden die Änderungen in `main` integriert.
+- Bei Problemen erfolgt kein automatisches Zurücksetzen von `main`. Der Meilensteinbranch bleibt als Basis für eine Wiederaufnahme erhalten.
+- Dokumentationskorrekturen können bei ausdrücklichem Auftrag direkt auf `main` erfolgen; reine Dokumentationscommits sollen `[skip ci]` verwenden.
+
+## Baseline 1 – Statusabgrenzung
+- Build 291 ist als Build erfolgreich und als Quellcode-Meilenstein gesichert.
+- Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung, nicht automatisch die vollständige manuelle Geräteprüfung.
+- Das GitHub-Actions-Artefakt ist zeitlich begrenzt. Eine zusätzliche dauerhafte APK-Sicherung ist erforderlich und bleibt offen.

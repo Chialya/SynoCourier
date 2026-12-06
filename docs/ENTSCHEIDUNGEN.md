@@ -158,3 +158,14 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - UI-Darstellung (ausgegraute Zeile und deaktivierter Schalter), Scheduler und Laufzeitschutz müssen dasselbe Freigabeergebnis verwenden. Keine parallelen, voneinander abweichenden Einzelentscheidungen.
 - Die Ursache einer Sperre wird im Ergebnis mitgeführt (keine aktiven Module oder fehlende Pflichtvoraussetzungen), damit spätere Statushinweise darauf aufbauen können.
 - Vorübergehende Sperren verändern den gespeicherten Schalterzustand nicht. Zusätzliche UI-Bedingungen wie ungültige NAS-Konfiguration oder laufende Vorgänge dürfen die Bedienbarkeit weiter einschränken, ändern aber nicht die fachliche Freigabe.
+
+
+## Zentrale Berechtigungsübersicht der Startseite – 06.12.2026
+- Die Klassifizierung und Gesamtbewertung der Berechtigungen erfolgt ausschließlich in `PermissionStatusManager`.
+- SMS ist nur bei aktiviertem SMS-Modul verpflichtend; die Anruflistenberechtigung nur bei aktiviertem Anruflisten-Modul.
+- Die Berechtigung für exakte Alarme ist nur im Ausführungsmodus Exaktzeit verpflichtend.
+- Lokale Netzwerkberechtigung und sämtliche Hintergrundvoraussetzungen sind verpflichtend; Benachrichtigungen sind immer optional.
+- Eine noch nicht zuverlässig ermittelte verpflichtende Hintergrundvoraussetzung gilt als nicht erfüllt.
+- Das Ergebnis ist einer von drei Statuswerten: `ALL_GRANTED`, `OPTIONAL_MISSING` oder `REQUIRED_MISSING`.
+- Die Startseite prüft keine Einzelberechtigungen und Modulbedingungen. Sie zeigt ausschließlich den gelieferten Status mit dem festgelegten Text und der zugehörigen Farbe.
+- Diese Statusübersicht ist unabhängig von der Freigabe automatischer Backups. `BackupRuntimeSettings`, Scheduler und Worker werden dadurch nicht verändert.

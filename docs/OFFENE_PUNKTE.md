@@ -132,3 +132,16 @@ Build 281 ist mit Quellcode-Commit `90ddefa` erfolgreich; APK-Artefakt `15945721
 - [ ] Scheduler und Laufzeitschutz verwenden dieselbe zentrale Verfügbarkeitsprüfung.
 - [ ] Exaktzeit-, WorkManager-, NAS-Verbindungs- und Hintergrundvoraussetzungen bleiben unverändert.
 - [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.
+
+
+## Startseiten-Berechtigungsübersicht – nächster Build
+- [ ] Alle Berechtigungen erteilt: Grün, „Alle Berechtigungen vorhanden“.
+- [ ] Alle verpflichtenden Berechtigungen erteilt, mindestens eine optionale fehlt: Orange, „Notwendige Berechtigungen vorhanden“.
+- [ ] Mindestens eine verpflichtende Berechtigung fehlt oder ist noch nicht zuverlässig ermittelt: Rot, „Berechtigungen fehlen“.
+- [ ] SMS und Anrufliste sind abhängig vom jeweiligen Modul optional/verpflichtend.
+- [ ] Exaktalarm ist nur bei ausgewählter Exaktzeit verpflichtend.
+- [ ] Benachrichtigungen bleiben immer optional.
+- [ ] Lokale Netzwerk- und Hintergrundvoraussetzungen bleiben verpflichtend.
+- [ ] Startseite stellt ausschließlich das Ergebnis von `PermissionStatusManager` dar.
+- [ ] `BackupRuntimeSettings`, Scheduler und Worker bleiben unverändert.
+- [ ] Build erfolgreich abschließen und Verhalten auf dem Android-Gerät manuell prüfen.

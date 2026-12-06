@@ -135,3 +135,13 @@ Stand: 06.12.2026
 - Scheduler und Laufzeitschutz verwenden dieselbe zentrale Prüfung; getrennte Modul-/Berechtigungsentscheidungen an diesen Stellen entfallen.
 - Der gespeicherte Schalterzustand bleibt bei einer vorübergehenden Sperre unverändert. NAS-Verbindungsstatus und laufende UI-Vorgänge bleiben zusätzliche Bedienbedingungen.
 - Implementierung committed; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Zentrale Berechtigungsübersicht auf der Startseite – 06.12.2026
+- Die Einstufung verpflichtender und optionaler Berechtigungen erfolgt zentral in `PermissionStatusManager`.
+- SMS und Anrufliste sind nur bei aktiviertem jeweiligem Modul verpflichtend; die Exaktalarm-Berechtigung nur bei ausgewählter Exaktzeit.
+- Lokale Netzwerkberechtigung und Hintergrundvoraussetzungen sind verpflichtend. Benachrichtigungen sind immer optional.
+- Der Manager liefert ausschließlich `ALL_GRANTED`, `OPTIONAL_MISSING` oder `REQUIRED_MISSING`.
+- Die Startseite enthält keine eigene Berechtigungs- oder Modulprüfung mehr, sondern bildet das Ergebnis nur auf Text und Farbe ab.
+- Die Freigabeprüfung für automatische Backups in `BackupRuntimeSettings` bleibt davon getrennt und unverändert.
+- Codeänderung committed; Build und manuelle Geräteprüfung stehen noch aus.

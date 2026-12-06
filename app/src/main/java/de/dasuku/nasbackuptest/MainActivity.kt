@@ -129,6 +129,7 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.permissions.PermissionStatusManager
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.security.CredentialVault
 import android.app.TimePickerDialog
@@ -406,7 +407,17 @@ private fun BackupScreen() {
             (!callLogModuleEnabled || callLogPermissionGranted)
     val necessaryPermissionsGranted = modulePermissionsGranted &&
         localNetworkGranted && backgroundRequirementsGranted == true
-    val allPermissionsGranted = necessaryPermissionsGranted && notificationPermissionGranted
+    val dashboardPermissionStatus = PermissionStatusManager.evaluate(
+        smsModuleEnabled = smsModuleEnabled,
+        smsPermissionGranted = smsPermissionGranted,
+        callLogModuleEnabled = callLogModuleEnabled,
+        callLogPermissionGranted = callLogPermissionGranted,
+        exactTimeModeSelected = backupExecutionMode == "exact",
+        exactAlarmPermissionGranted = exactAlarmPermissionGranted,
+        notificationPermissionGranted = notificationPermissionGranted,
+        localNetworkGranted = localNetworkGranted,
+        backgroundRequirementsGranted = backgroundRequirementsGranted
+    )
     val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
         (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
     val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
@@ -842,19 +853,16 @@ private fun BackupScreen() {
                             "Berechtigungen",
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                         )
-                        val dashboardRequiredPermissionsMissing = !requiredBackupPermissionsGranted
-                        val dashboardAllPermissionsGranted =
-                            allPermissionsGranted && (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
-                        val permissionStatusColor = when {
-                            dashboardRequiredPermissionsMissing -> dashboardError
-                            dashboardAllPermissionsGranted -> Color(0xFF2E7D32)
-                            else -> Color(0xFFB26A00)
+                        val permissionStatusColor = when (dashboardPermissionStatus) {
+                            PermissionStatusManager.Status.REQUIRED_MISSING -> dashboardError
+                            PermissionStatusManager.Status.ALL_GRANTED -> Color(0xFF2E7D32)
+                            PermissionStatusManager.Status.OPTIONAL_MISSING -> Color(0xFFB26A00)
                         }
                         Text(
-                            when {
-                                dashboardRequiredPermissionsMissing -> "Berechtigungen fehlen"
-                                dashboardAllPermissionsGranted -> "Alle Berechtigungen vorhanden"
-                                else -> "Notwendige Berechtigungen vorhanden"
+                            when (dashboardPermissionStatus) {
+                                PermissionStatusManager.Status.REQUIRED_MISSING -> "Berechtigungen fehlen"
+                                PermissionStatusManager.Status.ALL_GRANTED -> "Alle Berechtigungen vorhanden"
+                                PermissionStatusManager.Status.OPTIONAL_MISSING -> "Notwendige Berechtigungen vorhanden"
                             },
                             color = permissionStatusColor,
                             style = MaterialTheme.typography.bodyMedium

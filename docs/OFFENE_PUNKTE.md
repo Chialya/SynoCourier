@@ -128,3 +128,14 @@ Build-291-Referenzen:
 - [ ] Fehlende Signal-Dateien werden ergänzt; vorhandene Dateien bleiben unverändert.
 - [ ] Bei unterbrochener Verbindung bleiben bereits ergänzte Dateien erhalten; erneuter Lauf ergänzt nur fehlende Dateien.
 - Status: lokale SAF-Prüfung und kompakte NAS-Protokollierung auf `main` committet; APK-Build und Geräteprüfung offen.
+
+
+## Signal-Wiederherstellung – vollständiger Ersatz
+- [ ] Seite 3 prüfen: Überschrift „Wiederherstellungsmethode“ und erste Auswahl „Nur fehlende Einträge“.
+- [ ] Bei Signal „Vollständiger Ersatz“ auswählen und prüfen, dass alle NAS-Dateien des ausgewählten Backups übertragen werden.
+- [ ] Eine bereits lokal vorhandene Datei mit abweichendem NAS-Inhalt ersetzen; Inhalt und Dateigröße nach dem Lauf prüfen.
+- [ ] Eine lokal fehlende Datei ergänzen.
+- [ ] Eine zusätzliche lokale Datei im Ordner `files`, die nicht auf dem NAS liegt, muss erhalten bleiben.
+- [ ] Andere lokale `signal-backup-*`-Ordner und deren Inhalte müssen unverändert bleiben.
+- [ ] Bei einem Übertragungs- oder Schreibfehler prüfen, dass die vorherige lokale Datei erhalten bleibt bzw. zurückgeschrieben wird.
+- Status: Code auf `main` implementiert; Build und Geräteprüfung ausstehend.

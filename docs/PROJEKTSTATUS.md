@@ -182,3 +182,12 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - NAS-Ordnerprüfungen werden im Log nur noch in Sammelmeldungen alle 25 Ordner protokolliert. Der aktuelle NAS-Ordner bleibt als Fortschrittsstatus sichtbar.
 - Die lokale Prüfung meldet zusammengefasste Fortschritte und Dauer für Ordner- und Dateikonflikte.
 - Status: Quellcode auf `main` committet; APK-Build und Geräteprüfung stehen noch aus.
+
+
+## Signal-Wiederherstellung – Methodenbezeichnung und vollständiger Ersatz – 07.12.2026
+- Seite 3 verwendet als Überschrift „Wiederherstellungsmethode“; die erste Auswahl heißt „Nur fehlende Einträge“ statt „Zusammenführung“.
+- Für Signal sind beide Methoden aktiv: „Nur fehlende Einträge“ überspringt vorhandene lokale Dateien; „Vollständiger Ersatz“ lädt jede Datei des ausgewählten NAS-Backupstands herunter und ersetzt vorhandene lokale Dateien nach erfolgreicher Downloadprüfung.
+- Vor dem Überschreiben wird der bisherige lokale Dateiinhalt im App-Zwischenspeicher gesichert. Nach dem Schreiben wird die Dateigröße geprüft; bei einem Schreibfehler wird die vorherige Datei zurückgeschrieben. Scheitert auch die Rücksicherung, bleibt die temporäre Sicherung im App-Zwischenspeicher erhalten und der Fehler wird protokolliert.
+- Dateien, die ausschließlich lokal vorhanden sind, werden nicht gelöscht. Andere datierte `signal-backup-*`-Ordner bleiben unangetastet. Es wird kein Ordner `files` gelöscht.
+- Ergebnis und Protokoll unterscheiden ergänzte, ersetzte und unverändert gelassene Dateien.
+- Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.

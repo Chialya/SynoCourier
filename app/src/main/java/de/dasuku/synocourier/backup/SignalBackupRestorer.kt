@@ -7,6 +7,7 @@ import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
@@ -26,7 +27,9 @@ data class SignalRestoreResult(
     val filesAdded: Int,
     val filesAlreadyPresent: Int,
     val bytesAdded: Long,
-    val totalFiles: Int
+    val totalFiles: Int,
+    val filesReplaced: Int = 0,
+    val bytesReplaced: Long = 0L
 )
 
 object SignalBackupRestorer {
@@ -36,6 +39,7 @@ object SignalBackupRestorer {
         context: Context,
         config: BackupConfig,
         selectedBackupPath: String,
+        replaceExisting: Boolean = false,
         onProgress: suspend (SignalRestoreProgress) -> Unit
     ): SignalRestoreResult {
         val app = context.applicationContext
@@ -283,6 +287,27 @@ object SignalBackupRestorer {
             var added = 0
             var skipped = 0
             var addedBytes = 0L
+            var replaced = 0
+            var replacedBytes = 0L
+
+            fun copyCacheFileToDocument(source: File, target: DocumentFile): Long {
+                val output = app.contentResolver.openOutputStream(target.uri, "wt")
+                    ?: throw IOException("Schreibstream konnte nicht geöffnet werden.")
+                var copied = 0L
+                FileInputStream(source).use { input ->
+                    output.use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            destination.write(buffer, 0, count)
+                            copied += count
+                        }
+                        destination.flush()
+                    }
+                }
+                return copied
+            }
 
             files.toSortedMap().forEach { (relativePath, remoteFile) ->
                 if (completed == 0 || completed % 25 == 0) {
@@ -292,8 +317,10 @@ object SignalBackupRestorer {
                 val parent = if (parentPath.isBlank()) localRoot else ensureDirectory(parentPath)
                 val name = relativePath.substringAfterLast('/')
                 val existing = childrenOf(parentPath)[name]
-                if (existing != null) {
-                    if (!existing.isFile) throw IOException("Der lokale Eintrag '$relativePath' ist keine Datei.")
+                if (existing != null && !existing.isFile) {
+                    throw IOException("Der lokale Eintrag '$relativePath' ist keine Datei.")
+                }
+                if (existing != null && !replaceExisting) {
                     skipped++
                     completed++
                     completedBytes += remoteFile.size
@@ -302,10 +329,66 @@ object SignalBackupRestorer {
                 }
 
                 val temp = File(app.cacheDir, "signal-restore-${UUID.randomUUID()}.tmp")
+                val previousContent = if (existing != null) {
+                    File(app.cacheDir, "signal-restore-previous-${UUID.randomUUID()}.tmp")
+                } else null
+                var preservePreviousContent = false
                 try {
-                    onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei wird geladen: $relativePath"))
+                    onProgress(SignalRestoreProgress(
+                        completed, totalFiles, completedBytes, totalBytes,
+                        if (existing != null) "Datei wird ersetzt: $relativePath" else "Datei wird geladen: $relativePath"
+                    ))
                     client.downloadToFile(remoteFile.remotePath, temp, remoteFile.size)
                     if (!temp.isFile || temp.length() != remoteFile.size) throw IOException("Download von '$relativePath' ist unvollständig.")
+
+                    if (existing != null) {
+                        val backupFile = previousContent
+                            ?: throw IOException("Temporäre Sicherung des bisherigen Dateiinhalts konnte nicht angelegt werden.")
+                        val originalLength = existing.length()
+                        val backupInput = app.contentResolver.openInputStream(existing.uri)
+                            ?: throw IOException("Vorhandene lokale Datei '$relativePath' kann vor dem Ersetzen nicht gesichert werden.")
+                        backupInput.use { input ->
+                            FileOutputStream(backupFile).use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    output.write(buffer, 0, count)
+                                }
+                                output.flush()
+                            }
+                        }
+                        if (originalLength >= 0L && backupFile.length() != originalLength) {
+                            throw IOException("Sicherung der bisherigen lokalen Datei '$relativePath' ist unvollständig.")
+                        }
+                        try {
+                            val copied = copyCacheFileToDocument(temp, existing)
+                            if (copied != remoteFile.size || existing.length() != remoteFile.size) {
+                                throw IOException("Größenprüfung der ersetzten Datei '$relativePath' fehlgeschlagen.")
+                            }
+                        } catch (writeError: Exception) {
+                            try {
+                                val restored = copyCacheFileToDocument(backupFile, existing)
+                                if (restored != backupFile.length() || existing.length() != backupFile.length()) {
+                                    throw IOException("Größenprüfung der wiederhergestellten Originaldatei fehlgeschlagen.")
+                                }
+                            } catch (rollbackError: Exception) {
+                                preservePreviousContent = true
+                                BackupLog.failure(app, "RESTORE_ROLLBACK", rollbackError)
+                                throw IOException(
+                                    "Datei '$relativePath' konnte nicht ersetzt werden; auch die Wiederherstellung des vorherigen Inhalts ist fehlgeschlagen. Die lokale Sicherung bleibt im App-Zwischenspeicher erhalten.",
+                                    rollbackError
+                                )
+                            }
+                            throw writeError
+                        }
+                        replaced++
+                        replacedBytes += remoteFile.size
+                        completed++
+                        completedBytes += remoteFile.size
+                        onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ersetzt: $relativePath"))
+                        return@forEach
+                    }
 
                     val created = parent.createFile("application/octet-stream", name)
                     if (created == null) {
@@ -368,12 +451,17 @@ object SignalBackupRestorer {
                     onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ergänzt: $relativePath"))
                 } finally {
                     temp.delete()
+                    if (!preservePreviousContent) previousContent?.delete()
                 }
             }
 
-            BackupLog.event(app, "RESTORE_SIGNAL", "Wiederherstellung abgeschlossen: $added Dateien ergänzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte übertragen; $totalFiles Dateien insgesamt.")
+            BackupLog.event(
+                app,
+                "RESTORE_SIGNAL",
+                "Wiederherstellung abgeschlossen: $added Dateien ergänzt; $replaced vorhandene Dateien ersetzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte ergänzt, $replacedBytes Byte ersetzt; $totalFiles Dateien insgesamt."
+            )
             onProgress(SignalRestoreProgress(totalFiles, totalFiles, totalBytes, totalBytes, "Signal-Dateien erfolgreich bereitgestellt."))
-            return SignalRestoreResult(added, skipped, addedBytes, totalFiles)
+            return SignalRestoreResult(added, skipped, addedBytes, totalFiles, replaced, replacedBytes)
         } catch (e: Exception) {
             BackupLog.failure(app, "RESTORE_SIGNAL", e)
             throw e

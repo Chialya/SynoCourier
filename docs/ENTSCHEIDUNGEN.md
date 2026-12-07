@@ -334,3 +334,12 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die lokale SAF-Bestandsaufnahme liest jeden lokalen Ordnerinhalt pro Wiederherstellungslauf höchstens einmal ein und verwendet einen Zwischenspeicher für weitere Konfliktprüfungen sowie das Anlegen fehlender Ordner.
 - NAS-Ordnerprüfungen werden im Log in Sammelmeldungen je 25 Ordner zusammengefasst. Der aktuelle NAS-Ordner bleibt in der Fortschrittsanzeige sichtbar.
 - Die lokale Prüfung meldet zusammengefasste Fortschritte und die Dauer der Ordner- und Dateikonfliktprüfung. Einzelne lokale Ordner müssen nicht jeweils als Log-Eintrag erscheinen.
+
+
+## Signal-Wiederherstellung – Methode „Vollständiger Ersatz“ – 07.12.2026
+- Die erste Auswahl auf Seite 3 heißt „Nur fehlende Einträge“; die Seitenüberschrift lautet „Wiederherstellungsmethode“.
+- „Nur fehlende Einträge“ bleibt unverändert: lokal vorhandene Dateien werden nicht überschrieben; fehlende Dateien werden ergänzt.
+- „Vollständiger Ersatz“ bezieht sich bei Signal auf den Inhalt des ausgewählten NAS-Backupstands: Jede dort vorhandene Datei wird lokal angelegt oder überschreibt die gleichnamige lokale Datei.
+- Vorhandene lokale Dateien werden erst überschrieben, nachdem der NAS-Download vollständig und anhand der erwarteten Größe geprüft wurde. Der bisherige lokale Dateiinhalt wird vor dem Schreiben temporär gesichert; bei einem Schreibfehler wird eine Rücksicherung versucht.
+- Lokale Dateien, die nicht im ausgewählten NAS-Backup enthalten sind, werden nicht gelöscht. Das gilt insbesondere für zusätzliche Dateien im gemeinsamen Ordner `files` und für andere datierte `signal-backup-*`-Ordner. Kein vollständiges Löschen oder Ersetzen des Ordners `SignalBackups`.
+- Diese Methode ist ausschließlich für Signal implementiert; andere Module behalten ihren bisherigen Ablauf.

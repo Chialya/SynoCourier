@@ -2225,7 +2225,7 @@ private fun RestoreWizard(config: BackupConfig?) {
     val stepTitle = when (step) {
         0 -> "Modul auswählen"
         1 -> "Backup auswählen"
-        2 -> "Wiederherstellungsmodus"
+        2 -> "Wiederherstellungsmethode"
         3 -> "Berechtigungen"
         4 -> "Wiederherstellung starten"
         5 -> "Wiederherstellung läuft"
@@ -2276,14 +2276,19 @@ private fun RestoreWizard(config: BackupConfig?) {
         actualRestoreResult = null
         actualRestoreError = ""
 
-        if (selectedModule == "signal" && restoreMode == "merge") {
+        if (selectedModule == "signal") {
             actualSignalRestore = true
             simulatedRestoreStage = "NAS-Verbindung wird aufgebaut …"
             try {
                 val restoreConfig = config
                     ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
                 val result = withContext(Dispatchers.IO) {
-                    SignalBackupRestorer.restore(context.applicationContext, restoreConfig, selectedBackupPath) { progress ->
+                    SignalBackupRestorer.restore(
+                        context.applicationContext,
+                        restoreConfig,
+                        selectedBackupPath,
+                        replaceExisting = restoreMode == "replace"
+                    ) { progress ->
                         withContext(Dispatchers.Main) {
                             restoreCompletedFiles = progress.completedFiles
                             restoreTotalFiles = progress.totalFiles
@@ -2496,7 +2501,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 2 -> {
                     RestoreModeCard(
                         selected = restoreMode == "merge",
-                        title = if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge",
+                        title = "Nur fehlende Einträge",
                         description = if (selectedModule == "signal") {
                             "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten."
                         } else {
@@ -2510,7 +2515,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                         selected = restoreMode == "replace",
                         title = "Vollständiger Ersatz",
                         description = if (selectedModule == "signal") {
-                            "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen."
+                            "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
                         } else {
                             "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
                         },
@@ -2631,7 +2636,15 @@ private fun RestoreWizard(config: BackupConfig?) {
                     } else {
                         Color(0xFFB26A00)
                     }
-                    val warningText = if (restoreMode == "replace") {
+                    val warningText = if (restoreMode == "replace" && selectedModule == "signal") {
+                        buildAnnotatedString {
+                            append("Alle Dateien des ausgewählten NAS-Backups werden auf dem Handy ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append("vollständig ersetzt")
+                            }
+                            append(". Zusätzliche lokale Dateien und andere Signal-Backup-Ordner bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                        }
+                    } else if (restoreMode == "replace") {
                         buildAnnotatedString {
                             append("Beim Start der Wiederherstellung werden vorhandene Daten auf deinem Handy überschrieben und durch die zuvor ausgewählten Sicherungsdaten ")
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
@@ -2641,7 +2654,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                         }
                     } else {
                         buildAnnotatedString {
-                            append("Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            append("Bei der Methode „Nur fehlende Einträge“ werden ausschließlich fehlende Einträge ergänzt. Vorhandene Daten bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
                         }
                     }
                     Column(
@@ -2735,7 +2748,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                         }
                         Text(
                             if (actualSignalRestore) {
-                                "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
+                                if (restoreMode == "replace") {
+                                    "Dateien des ausgewählten Backups werden lokal ersetzt oder ergänzt; zusätzliche lokale Dateien bleiben erhalten."
+                                } else {
+                                    "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
+                                }
                             } else {
                                 "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
                             },
@@ -2750,9 +2767,17 @@ private fun RestoreWizard(config: BackupConfig?) {
                     val resultText = if (actualSignalRestore) {
                         if (simulatedRestoreSuccess) {
                             val result = actualRestoreResult
-                            "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
+                            if (restoreMode == "replace") {
+                                "${result?.filesAdded ?: 0} Dateien wurden ergänzt und ${result?.filesReplaced ?: 0} vorhandene Dateien ersetzt. Zusätzliche lokale Dateien blieben erhalten. Öffne anschließend Signal und starte dort den Import."
+                            } else {
+                                "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
+                            }
                         } else {
-                            "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Versuch ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
+                            if (restoreMode == "replace") {
+                                "Die Signal-Dateien konnten nicht vollständig ersetzt werden: $actualRestoreError. Bereits erfolgreich verarbeitete Dateien bleiben erhalten; zusätzliche lokale Dateien werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller."
+                            } else {
+                                "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Versuch ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
+                            }
                         }
                     } else if (simulatedRestoreSuccess) {
                         when (selectedModule) {

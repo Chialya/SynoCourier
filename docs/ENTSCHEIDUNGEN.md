@@ -420,3 +420,20 @@ Diese Festlegung aktualisiert die vorherigen Dateinamen- und Retention-Regeln f�
 - SMS- und Anruflisten-Jahresdateien werden zunächst unter einem temporären NAS-Namen übertragen und anhand der Dateigröße geprüft. Erst danach wird die bisherige Jahresdatei umbenannt und die geprüfte neue Datei veröffentlicht. Die vorherige Datei wird erst nach erfolgreicher Prüfung der veröffentlichten Datei entfernt. Bei Fehlern bleibt eine vorherige Version erhalten.
 
 **Umsetzungsstatus:** Quellcode auf `main` vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.
+
+## Fortlaufender Jahresabgleich – NAS-basierte Jahresauswahl – 08.12.2026
+
+Die Auswahl der zu verarbeitenden Kalenderjahre richtet sich im fortlaufenden Modus nach dem NAS-Bestand und nicht nach einer festen Anzahl zurückliegender Jahre.
+
+1. **Aktuelles Jahresfile vorhanden:** Existiert im Modulordner bereits die Jahresdatei des aktuellen Kalenderjahres (z. B. `calls_2027.json`), wird davon ausgegangen, dass die Sicherung im laufenden Jahr bereits begonnen hat. Es wird nur das aktuelle Jahr fortlaufend abgeglichen.
+2. **Aktuelles Jahresfile fehlt:** Die jüngste vorhandene Jahresdatei des Moduls wird ermittelt. Ab diesem Jahr werden lokale Jahresbestände bis einschließlich des aktuellen Jahres geprüft und fortgeschrieben. Dadurch werden auch verspätete Einträge des Vorjahres erfasst.
+3. **Keine NAS-Jahresdatei vorhanden:** Der lokale Bestand ist der Ausgangspunkt; alle lokal vorhandenen Jahre werden verarbeitet.
+4. **Jahresgrenze:** Bei einer Sicherung am 02.01.2027 ohne `calls_2027.json` wird beispielsweise `calls_2026.json` geprüft und ein noch fehlender Anruf vom 31.12.2026 ergänzt. Der Anruf vom 01.01.2027 wird in `calls_2027.json` geführt.
+5. **Vollständiger Jahresabgleich:** Die bisherige Verarbeitung aller lokal vorhandenen Jahre bleibt unverändert.
+
+Die Auswahl gilt unabhängig für SMS und Anrufliste anhand des jeweiligen Modulordners. Der Datensatzabgleich, die mengenbasierte Duplikaterkennung und die sichere Veröffentlichung der Jahresdateien bleiben bestehen.
+
+### Normalisierung optionaler Anruflistenfelder
+- `subscription_id` und `block_reason` sind optionale numerische JSON-Felder.
+- Werden diese Werte vom Android-Anruflistenanbieter oder in einer vorhandenen NAS-Datei als numerischer Text geliefert, werden sie vor Validierung und Datensatzvergleich in JSON-Zahlen umgewandelt.
+- Nichtnumerische Textwerte bleiben ungültig und führen weiterhin zum sicheren Abbruch; vorhandene NAS-Dateien werden nicht überschrieben.

@@ -2106,7 +2106,8 @@ private fun loadRestoreBackups(
                     val legacyTimestamp = if (filenameTimestamp == null) entry.creationTimeMillis?.let { Date(it) } else null
                     val sortTime = filenameTimestamp?.time ?: legacyTimestamp?.time ?: backupDate?.time ?: 0L
                     val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
-                        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(it)
+                        val timestampPattern = if (module == "calls") "dd.MM.yyyy HH:mm" else "dd.MM.yyyy HH:mm:ss"
+                        java.text.SimpleDateFormat(timestampPattern, Locale.GERMANY).format(it)
                     } ?: backupDate?.let {
                         if (module == "calls") {
                             "Datum nicht verfügbar"
@@ -2586,7 +2587,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                         onClick = {
                             if (selectedModule == "calls") {
                                 refreshRestoreRequirement()
-                                if (restoreRequirementGranted) {
+                                val callsRestoreRequirementGranted =
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+                                if (callsRestoreRequirementGranted) {
                                     countdownDone = false
                                     countdownValue = 10
                                     swipeProgress = 0f

@@ -88,6 +88,7 @@ object SignalBackupRestorer {
             directories += "files"
             val visited = hashSetOf<String>()
             var scannedDirectories = 0
+            var scanBatchMillis = 0L
 
             suspend fun scanRemote(remoteStart: String, relativeStart: String) {
                 val pending = java.util.ArrayDeque<Pair<String, String>>()
@@ -96,7 +97,6 @@ object SignalBackupRestorer {
                     val (remoteParent, relativeParent) = pending.removeFirst()
                     if (!visited.add(remoteParent)) throw IOException("Doppelte Ordnerreferenz im NAS-Backup.")
                     val directoryStarted = System.nanoTime()
-                    BackupLog.event(app, "RESTORE_SCAN", "Prüfe Ordner ${scannedDirectories + 1}: $relativeParent")
                     onProgress(SignalRestoreProgress(
                         0, 0, 0L, 0L,
                         "NAS-Ordner wird geprüft: $relativeParent",
@@ -106,11 +106,15 @@ object SignalBackupRestorer {
                     scannedDirectories++
                     val directoryFiles = entries.count { !it.isDirectory }
                     val directoryFolders = entries.size - directoryFiles
-                    BackupLog.event(
-                        app,
-                        "RESTORE_SCAN",
-                        "Ordner $scannedDirectories geprüft: $relativeParent – $directoryFiles Dateien, $directoryFolders Unterordner, ${(System.nanoTime() - directoryStarted) / 1_000_000L} ms"
-                    )
+                    scanBatchMillis += (System.nanoTime() - directoryStarted) / 1_000_000L
+                    if (scannedDirectories % 25 == 0) {
+                        BackupLog.event(
+                            app,
+                            "RESTORE_SCAN",
+                            "$scannedDirectories NAS-Ordner geprüft; letzter Bereich: $relativeParent; letzter Ordner: $directoryFiles Dateien, $directoryFolders Unterordner; letzte 25 Ordner: $scanBatchMillis ms."
+                        )
+                        scanBatchMillis = 0L
+                    }
                     onProgress(SignalRestoreProgress(
                         0, 0, 0L, 0L,
                         "NAS-Ordner geprüft: $relativeParent",

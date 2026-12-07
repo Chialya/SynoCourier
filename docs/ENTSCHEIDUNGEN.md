@@ -328,3 +328,9 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Große NAS-JSON-Antworten werden nicht vollständig gespeichert. Dateilisten werden nur mit Eintragszahl und Gesamtzahl zusammengefasst; sonstige Antworten werden auf höchstens 500 Zeichen gekürzt.
 - Die gesamte gespeicherte Protokolllänge ist auf 60.000 Zeichen begrenzt.
 - Die Log-Seite verwendet die neutrale Bezeichnung „Vorgang“ statt ausschließlich „Sicherung“, da sie Backup- und Wiederherstellungsprotokolle enthält.
+
+
+## Signal-Wiederherstellung – lokale Bestandsaufnahme und kompakte Logs – 07.12.2026
+- Die lokale SAF-Bestandsaufnahme liest jeden lokalen Ordnerinhalt pro Wiederherstellungslauf höchstens einmal ein und verwendet einen Zwischenspeicher für weitere Konfliktprüfungen sowie das Anlegen fehlender Ordner.
+- NAS-Ordnerprüfungen werden im Log in Sammelmeldungen je 25 Ordner zusammengefasst. Der aktuelle NAS-Ordner bleibt in der Fortschrittsanzeige sichtbar.
+- Die lokale Prüfung meldet zusammengefasste Fortschritte und die Dauer der Ordner- und Dateikonfliktprüfung. Einzelne lokale Ordner müssen nicht jeweils als Log-Eintrag erscheinen.

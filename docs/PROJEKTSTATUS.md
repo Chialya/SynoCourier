@@ -174,3 +174,11 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - NAS-JSON-Antworten werden kompakt zusammengefasst statt vollständig in das Protokoll geschrieben. Die maximale Protokolllänge ist auf 60.000 Zeichen begrenzt.
 - Die Log-Seite zeigt das aktuelle Vorgangsprotokoll beim Öffnen und kann es weiterhin manuell aktualisieren oder als TXT exportieren.
 - Status: Code auf `main` implementiert; Build und Geräteprüfung offen.
+
+
+## Signal-Wiederherstellung – lokale Bestandsaufnahme optimiert – 07.12.2026
+- Die lokale SAF-Verzeichnisprüfung verwendet einen Zwischenspeicher pro Ordner. Jeder lokale Ordnerinhalt wird während eines Wiederherstellungslaufs höchstens einmal eingelesen und für Datei-/Ordnerkonflikte sowie das Anlegen fehlender Verzeichnisse wiederverwendet.
+- Dadurch entfallen die wiederholten vollständigen Elternordner-Auflistungen durch zahlreiche `DocumentFile.findFile()`-Aufrufe.
+- NAS-Ordnerprüfungen werden im Log nur noch in Sammelmeldungen alle 25 Ordner protokolliert. Der aktuelle NAS-Ordner bleibt als Fortschrittsstatus sichtbar.
+- Die lokale Prüfung meldet zusammengefasste Fortschritte und Dauer für Ordner- und Dateikonflikte.
+- Status: Quellcode auf `main` committet; APK-Build und Geräteprüfung stehen noch aus.

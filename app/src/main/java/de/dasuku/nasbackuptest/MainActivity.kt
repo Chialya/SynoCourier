@@ -2108,16 +2108,19 @@ private fun loadRestoreBackups(
                     val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
                         java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(it)
                     } ?: backupDate?.let {
-                        if (module == "calls" || dateMatch.groupValues[2].isBlank()) {
+                        if (module == "calls") {
+                            "Datum nicht verfügbar"
+                        } else if (dateMatch.groupValues[2].isBlank()) {
                             java.text.SimpleDateFormat("yyyy", Locale.GERMANY).format(it)
                         } else {
                             java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
                         }
                     } ?: "Datum nicht lesbar"
+                    val displayTimestamp = if (module == "calls") "$yearText - $displayTime" else displayTime
                     RestoreBackupItem(
                         name = entry.name,
                         path = entry.path,
-                        displayTimestamp = displayTime,
+                        displayTimestamp = displayTimestamp,
                         detail = "Datei · ${formatRestoreBackupSize(entry.size)}",
                         sortTimestamp = sortTime
                     )
@@ -2580,7 +2583,21 @@ private fun RestoreWizard(config: BackupConfig?) {
                         }
                     }
                     Button(
-                        onClick = { step = 2 },
+                        onClick = {
+                            if (selectedModule == "calls") {
+                                refreshRestoreRequirement()
+                                if (restoreRequirementGranted) {
+                                    countdownDone = false
+                                    countdownValue = 10
+                                    swipeProgress = 0f
+                                    step = 4
+                                } else {
+                                    step = 3
+                                }
+                            } else {
+                                step = 2
+                            }
+                        },
                         enabled = !restoreLoading && restoreError.isBlank() && selectedBackup != null,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }

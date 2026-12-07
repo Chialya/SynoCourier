@@ -52,7 +52,7 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Schriftgröße 1 und 2 jeweils 15 sp; Größe 1 immer fett (FontWeight.Bold), Größe 2 in normaler vorgesehener Stärke.
 - Wiederherstellungs-Modulkarten und ihre vier Icons unverändert nach der festgelegten Auswahlgestaltung erhalten.
 - Bearbeiten-Buttons nach der festgelegten kompakten, vollständig abgerundeten Gestaltung; neue Buttons verwenden das Standardsymbolmaß 18 dp. Bestehende ausdrücklich dokumentierte Ausnahmen bleiben bestehen.
-- SMS-Backups verwenden neue Dateinamen mit Datum und Uhrzeit; die bisherige Unterstützung alter SMS-Backupformate bleibt bestehen. Für Anruflisten gilt die am 07.12.2026 neu beschlossene Formatumstellung ohne Abwärtskompatibilität.
+- Neue SMS-Backups verwenden eine Jahresdatei je Kalenderjahr (`sms_YYYY.json`); ältere datierte SMS-Backups bleiben weiterhin unterstützt. Anruflisten verwenden ausschließlich `calls_YYYY.json` im neuen JSON-Format ohne Abwärtskompatibilität.
 - Retention- und Löschregeln für SMS, Anrufliste und Signal sind verbindlich in `ENTSCHEIDUNGEN.md` festgelegt.
 
 ## Bekannte technische Rahmenbedingungen
@@ -204,9 +204,9 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.
 
 
-## Anruflisten-Backup – neues Format und inkrementeller Abgleich – 07.12.2026
+## Anruflisten-Backup – ursprüngliche Anforderungen vor der gemeinsamen Jahresdatei-Entscheidung – 07.12.2026
 
-**Beschlossen, noch nicht implementiert.** Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Alte Anruflisten-JSON-Formate und deren Wiederherstellung müssen deshalb nicht mehr unterstützt werden. Die SMS-Backupregeln bleiben unverändert.
+Historischer Anforderungsstand. Die Felddefinition, Mengen-/Duplikaterkennung und Wiederherstellungsvorgaben bleiben gültig. Die dort beschriebene einzelne fortlaufende Datei und der damalige Implementierungsstatus wurden durch den späteren Abschnitt „SMS- und Anruflisten-Backups – Jahresdateien und gemeinsamer Modus“ aktualisiert. Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien.
 
 ### JSON-Datensatz
 Jeder Anruf enthält ausschließlich diese Felder:
@@ -248,3 +248,15 @@ Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder 
 - Für Anruflisten ausschließlich „Nur fehlende Einträge“ anbieten.
 - Vorhandene lokale Anrufe unverändert lassen und ausschließlich fehlende Datensätze ergänzen.
 - „Vollständiger Ersatz“ wird für Anruflisten entfernt. Die Signal-Wiederherstellung mit ihren beiden Methoden bleibt davon unberührt.
+
+
+## SMS- und Anruflisten-Backups – Jahresdateien und gemeinsamer Modus – 07.12.2026
+- Auf „Backup → Einstellungen“ ist der Schalter „Fortlaufendes Backup“ ergänzt. Der Zustand wird in `module_settings/continuous_backup_enabled` gespeichert.
+- Manuelle und automatische Backups verwenden denselben gespeicherten Modus.
+- SMS und Anrufliste führen je Kalenderjahr eine Datei `sms_YYYY.json` bzw. `calls_YYYY.json`.
+- Vollständiger Modus: alle lokalen Jahresdatensätze werden mit der vorhandenen NAS-Jahresdatei verglichen und nur fehlende Vorkommen ergänzt.
+- Fortlaufender Modus: je Jahresdatei wird der höchste vorhandene `date`-Zeitstempel verwendet; lokale Datensätze ab einschließlich dieses Grenzwerts werden geprüft und fehlende Vorkommen ergänzt.
+- Beide Modi berücksichtigen identische Mehrfachvorkommen und laden nur bei Änderungen hoch. Eine neue Jahresdatei wird vor dem Austausch temporär übertragen und geprüft; die alte Version bleibt bis zur erfolgreichen Veröffentlichung erhalten.
+- SMS-Datensatzschema bleibt unverändert. Anruflisten verwenden Formatversion 2 und ausschließlich die acht festgelegten Felder.
+- Die echte Anruflisten-Wiederherstellung ergänzt ausschließlich fehlende Einträge; vorhandene Anrufe werden nicht verändert oder gelöscht. Die Auswahl „Vollständiger Ersatz“ wird nur für die Anrufliste ausgeblendet; Signal behält beide Methoden.
+- Status: Quellcode auf `main` implementiert. Build und manuelle Geräteprüfung stehen noch aus.

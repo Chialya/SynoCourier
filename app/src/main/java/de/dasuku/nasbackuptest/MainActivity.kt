@@ -291,6 +291,9 @@ private fun BackupScreen() {
     var callLogModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("call_log_enabled", false)) }
     var smsModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("sms_enabled", false)) }
     var signalModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("signal_enabled", false)) }
+    var continuousBackupEnabled by remember {
+        mutableStateOf(modulePreferences.getBoolean("continuous_backup_enabled", false))
+    }
     var signalFolderDisplay by remember {
         mutableStateOf(modulePreferences.getString("signal_folder_display", null) ?: "Nicht ausgewählt")
     }
@@ -1227,7 +1230,34 @@ private fun BackupScreen() {
             ) {
                 Text("Einstellungen", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Text(
-                    "Tägliche Vollsicherung des laufenden Kalenderjahres.\nIn den ersten Januartagen wird zusätzlich das Vorjahr abgeschlossen.",
+                    "Für SMS und Anrufliste wird jeweils eine Jahresdatei pro Kalenderjahr geführt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Fortlaufendes Backup", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = continuousBackupEnabled,
+                        enabled = nasConfigValid && !busy && !scheduleBusy,
+                        colors = switchColors,
+                        onCheckedChange = { enabled ->
+                            continuousBackupEnabled = enabled
+                            modulePreferences.edit()
+                                .putBoolean("continuous_backup_enabled", enabled)
+                                .apply()
+                        }
+                    )
+                }
+                Text(
+                    if (continuousBackupEnabled) {
+                        "Aktiv: Es werden nur neue Einträge ab dem höchsten Zeitstempel der jeweiligen NAS-Jahresdatei abgeglichen."
+                    } else {
+                        "Inaktiv: Der gesamte lokale Bestand jedes Jahres wird mit der NAS-Jahresdatei abgeglichen."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2050,27 +2080,26 @@ private fun loadRestoreBackups(
                         return@mapNotNull null
                     }
                     val prefix = if (module == "sms") "sms" else "calls"
-                    val dateMatch = Regex("""^${prefix}_(\d{4})_(\d{8})(?:_(\d{6}))?\.json$""")
-                        .matchEntire(entry.name)
-                    val backupDate = dateMatch?.let { match ->
-                        val year = match.groupValues[1]
-                        val dateText = match.groupValues[2]
-                        if (!dateText.startsWith(year)) return@let null
-                        runCatching {
-                            java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply {
-                                isLenient = false
-                            }.parse(dateText)?.takeIf {
-                                java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(it) == dateText
-                            }
-                        }.getOrNull()
+                    val dateMatch = Regex("""^$prefix_(\d{4})(?:_(\d{8})(?:_(\d{6}))?)?\.json$""")
+                        .matchEntire(entry.name) ?: return@mapNotNull null
+                    if (module == "calls" && dateMatch.groupValues[2].isNotBlank()) {
+                        return@mapNotNull null
                     }
-                    val filenameTimestamp = dateMatch?.groupValues?.get(3)?.takeIf { it.isNotBlank() }?.let { time ->
-                        val dateText = dateMatch.groupValues[2]
+                    val yearText = dateMatch.groupValues[1]
+                    val dateText = dateMatch.groupValues[2].ifBlank { yearText + "0101" }
+                    val backupDate = runCatching {
+                        java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply {
+                            isLenient = false
+                        }.parse(dateText)?.takeIf {
+                            java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(it) == dateText
+                        }
+                    }.getOrNull()
+                    val filenameTimestamp = dateMatch.groupValues[3].takeIf { it.isNotBlank() }?.let { time ->
                         runCatching {
                             java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
                                 isLenient = false
-                            }.parse("${dateText}_${time}")?.takeIf {
-                                java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(it) == "${dateText}_${time}"
+                            }.parse(dateText + "_" + time)?.takeIf {
+                                java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(it) == dateText + "_" + time
                             }
                         }.getOrNull()
                     }
@@ -2079,7 +2108,11 @@ private fun loadRestoreBackups(
                     val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
                         java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(it)
                     } ?: backupDate?.let {
-                        java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
+                        if (module == "calls" || dateMatch.groupValues[2].isBlank()) {
+                            java.text.SimpleDateFormat("yyyy", Locale.GERMANY).format(it)
+                        } else {
+                            java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
+                        }
                     } ?: "Datum nicht lesbar"
                     RestoreBackupItem(
                         name = entry.name,
@@ -2233,6 +2266,13 @@ private fun RestoreWizard(config: BackupConfig?) {
         else -> "Modul"
     }
     val selectedBackup = restoreBackups.firstOrNull { it.path == selectedBackupPath }
+    val restoreMethodLabel = if (selectedModule == "calls") {
+        "Nur fehlende Einträge"
+    } else if (restoreMode == "replace") {
+        "Vollständiger Ersatz"
+    } else {
+        "Nur fehlende Einträge"
+    }
     val stepTitle = when (step) {
         0 -> "Modul auswählen"
         1 -> "Backup auswählen"
@@ -2241,6 +2281,10 @@ private fun RestoreWizard(config: BackupConfig?) {
         4 -> "Wiederherstellung starten"
         5 -> "Wiederherstellung läuft"
         else -> "Wiederherstellung"
+    }
+
+    LaunchedEffect(selectedModule) {
+        if (selectedModule == "calls") restoreMode = "merge"
     }
 
     LaunchedEffect(step, selectedModule, config) {
@@ -2332,8 +2376,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                     CallLogBackupRestorer.restore(
                         context.applicationContext,
                         restoreConfig,
-                        selectedBackupPath,
-                        replaceExisting = restoreMode == "replace"
+                        selectedBackupPath
                     ) { progress ->
                         withContext(Dispatchers.Main) {
                             restoreCompletedFiles = progress.completedRecords
@@ -2555,18 +2598,20 @@ private fun RestoreWizard(config: BackupConfig?) {
                         symbol = Icons.Filled.FolderOpen,
                         onClick = { restoreMode = "merge" }
                     )
-                    RestoreModeCard(
-                        selected = restoreMode == "replace",
-                        title = "Vollständiger Ersatz",
-                        description = when (selectedModule) {
-                            "signal" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
-                            "calls" -> "Passende Anruflisteneinträge aus dem Backup aktualisieren oder ergänzen. Andere lokale Anrufe bleiben erhalten."
-                            else -> "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
-                        },
-                        recommended = false,
-                        symbol = Icons.Filled.Folder,
-                        onClick = { restoreMode = "replace" }
-                    )
+                    if (selectedModule != "calls") {
+                        RestoreModeCard(
+                            selected = restoreMode == "replace",
+                            title = "Vollständiger Ersatz",
+                            description = when (selectedModule) {
+                                "signal" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
+                                else -> "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
+                            },
+                            recommended = false,
+                            symbol = Icons.Filled.Folder,
+                            onClick = { restoreMode = "replace" }
+                        )
+    
+                    }
                     Button(
                         onClick = {
                             refreshRestoreRequirement()
@@ -2675,15 +2720,14 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 4 -> {
-                    val warningColor = if (restoreMode == "replace") {
+                    val warningColor = if (restoreMode == "replace" && selectedModule != "calls") {
                         Color(0xFFB3261E)
                     } else {
                         Color(0xFFB26A00)
                     }
-                    val warningText = if (restoreMode == "replace" && selectedModule == "calls") {
+                    val warningText = if (selectedModule == "calls") {
                         buildAnnotatedString {
-                            append("Alle Anruflisteneinträge des ausgewählten Backups werden auf dem Handy ergänzt oder aktualisiert. ")
-                            append("Lokale Anrufe, die im Backup nicht enthalten sind, bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            append("Bei der Anruflisten-Wiederherstellung werden ausschließlich fehlende Einträge ergänzt. Vorhandene lokale Anrufe bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
                         }
                     } else if (restoreMode == "replace" && selectedModule == "signal") {
                         buildAnnotatedString {
@@ -2724,7 +2768,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
                                 RestoreInfoRow(
                                     "Methode",
-                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge"
+                                    restoreMethodLabel
                                 )
                             }
                         }
@@ -2775,7 +2819,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 RestoreInfoRow("Modul", moduleLabel)
                                 RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
-                                RestoreInfoRow("Methode", if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge")
+                                RestoreInfoRow("Methode", restoreMethodLabel)
                             }
                         }
                         CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
@@ -2803,10 +2847,8 @@ private fun RestoreWizard(config: BackupConfig?) {
                                     "Dateien des ausgewählten Backups werden lokal ersetzt oder ergänzt; zusätzliche lokale Dateien bleiben erhalten."
                                 actualSignalRestore ->
                                     "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
-                                actualCallRestore && restoreMode == "replace" ->
-                                    "Einträge aus dem ausgewählten Backup werden aktualisiert oder ergänzt; andere lokale Anrufe bleiben erhalten."
                                 actualCallRestore ->
-                                    "Es werden nur fehlende Anruflisteneinträge ergänzt; vorhandene bleiben unverändert."
+                                    "Es werden ausschließlich fehlende Anruflisteneinträge ergänzt; vorhandene bleiben unverändert."
                                 else ->
                                     "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
                             },
@@ -2836,15 +2878,9 @@ private fun RestoreWizard(config: BackupConfig?) {
                         actualCallRestore -> {
                             if (simulatedRestoreSuccess) {
                                 val result = actualCallRestoreResult
-                                if (restoreMode == "replace") {
-                                    "${result?.recordsInserted ?: 0} neue Anruflisteneinträge ergänzt und ${result?.recordsUpdated ?: 0} vorhandene Einträge aktualisiert. Lokale Anrufe außerhalb des Backups blieben erhalten."
-                                } else {
-                                    "${result?.recordsInserted ?: 0} fehlende Anruflisteneinträge ergänzt. ${result?.recordsUnchanged ?: 0} bereits vorhandene Einträge blieben unverändert."
-                                }
-                            } else if (restoreMode == "replace") {
-                                "Die Anrufliste konnte nicht vollständig aktualisiert werden: $actualRestoreError. Bereits erfolgreich verarbeitete Einträge bleiben erhalten; lokale Anrufe außerhalb des Backups werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller."
+                                "${result?.recordsInserted ?: 0} fehlende Anruflisteneinträge ergänzt. ${result?.recordsUnchanged ?: 0} bereits vorhandene Einträge blieben unverändert."
                             } else {
-                                "Die Anruflisteneinträge konnten nicht vollständig ergänzt werden: $actualRestoreError. Bereits vorhandene Einträge blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
+                                "Die Anruflisteneinträge konnten nicht vollständig ergänzt werden: $actualRestoreError. Vorhandene Anrufe blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
                             }
                         }
                         simulatedRestoreSuccess -> when (selectedModule) {
@@ -2878,7 +2914,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
                                 RestoreInfoRow(
                                     "Methode",
-                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge"
+                                    restoreMethodLabel
                                 )
                             }
                         }

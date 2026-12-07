@@ -345,9 +345,9 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Diese Methode ist ausschließlich für Signal implementiert; andere Module behalten ihren bisherigen Ablauf.
 
 
-## Anruflisten-Backup und -Wiederherstellung – neue Festlegung – 07.12.2026
+## Frühere Anruflisten-Festlegung – durch Jahresdatei-Entscheidung ersetzt – 07.12.2026
 
-Diese Festlegung ersetzt die bisherige Anruflisten-Entscheidung mit zwei Wiederherstellungsmethoden. Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Alte Anruflisten-JSON-Formate und deren Wiederherstellung werden nicht mehr unterstützt. SMS und Signal bleiben unverändert.
+Historischer Stand vor der späteren gemeinsamen Jahresdatei-Entscheidung. Die Anforderungen an JSON-Felder, Duplikaterkennung und Wiederherstellung bleiben gültig. Die dort beschriebene einzelne fortlaufende Datei wird durch die nachfolgende Festlegung „SMS- und Anruflisten-Backups – gemeinsame Jahresdateien und Sicherungsart“ ersetzt. Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Alte Anruflisten-JSON-Formate und deren Wiederherstellung werden nicht mehr unterstützt.
 
 ### JSON-Format
 Jeder Datensatz enthält ausschließlich:
@@ -390,3 +390,33 @@ Jeder Datensatz enthält ausschließlich:
 - „Vollständiger Ersatz“ wird für Anruflisten nicht angeboten. Die beiden Signal-Wiederherstellungsmethoden bleiben unverändert.
 
 **Umsetzungsstatus:** beschlossen, noch nicht implementiert. Die konkreten Dateinamen werden bei der Umsetzung festgelegt.
+
+
+## SMS- und Anruflisten-Backups – gemeinsame Jahresdateien und Sicherungsart – 07.12.2026
+
+Diese Festlegung aktualisiert die vorherigen Dateinamen- und Retention-Regeln für SMS sowie die vorherige Dateistruktur für Anruflisten. Die Signal-Sicherung bleibt unverändert.
+
+### Jahresdateien
+- Für SMS und Anrufliste wird je Kalenderjahr genau eine aktive NAS-Datei geführt: `sms_YYYY.json` bzw. `calls_YYYY.json`.
+- Jede Datei enthält den fortgeschriebenen Datenbestand des jeweiligen Jahres. Bei einem neuen Kalenderjahr wird eine neue Jahresdatei angelegt.
+- Vorhandene Jahresdateien bleiben erhalten, auch wenn auf dem Gerät für das betreffende Jahr aktuell keine lokalen Einträge mehr vorhanden sind.
+- Die bisherigen datierten SMS-Dateien bleiben als ältere Sicherungsstände lesbar. Ihre bisherige Zwei-Tage-Retention gilt nur für diese alten datierten Dateien; die neuen Jahresdateien werden dadurch nicht gelöscht.
+
+### Gemeinsamer Schalter
+- Im Block „Backup → Einstellungen“ gibt es den Schalter „Fortlaufendes Backup“.
+- Schalter aus: „Vollständiger Jahresabgleich“. Alle lokal vorhandenen Einträge jedes betroffenen Kalenderjahres werden mit der dazugehörigen NAS-Jahresdatei verglichen.
+- Schalter an: „Fortlaufender Jahresabgleich“. Für jedes Kalenderjahr wird der höchste `date`-Zeitstempel aus der vorhandenen NAS-Jahresdatei bestimmt. Lokale Einträge ab diesem Zeitstempel einschließlich des Grenzwerts werden verglichen.
+- Beide Modi ergänzen ausschließlich fehlende Datensatzvorkommen. Der Vergleich berücksichtigt alle gespeicherten Felder und die Anzahl identischer Datensätze.
+- Existiert für ein Jahr noch keine NAS-Datei, wird der lokale Bestand dieses Jahres vollständig als Ausgangsbestand geprüft.
+- Nur wenn neue Datensätze hinzukommen, wird die Jahresdatei veröffentlicht. Ohne Ergänzungen erfolgt kein Upload.
+- Die gewählte Einstellung wird dauerhaft gespeichert und gilt gleichermaßen für manuelle und automatische Backup-Läufe. Der Auslöser des Backups verändert den Modus nicht.
+
+### JSON und Wiederherstellung
+- Das SMS-Datensatzschema bleibt unverändert.
+- Anruflisten verwenden ausschließlich das neue JSON-Format (Formatversion 2) mit genau den Feldern `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address` und `block_reason`.
+- Rufnummern werden, soweit die Android-Systemdaten dies mit dem verfügbaren Ländercode erlauben, in E.164 normalisiert. Fehlt die Rufnummer, wird `"unknown"` gespeichert.
+- Alte Anruflisten-JSON-Formate werden nicht unterstützt. Alte datierte Anruflisten-Dateien müssen vor der Umstellung entfernt werden.
+- Die Anruflisten-Wiederherstellung bietet ausschließlich „Nur fehlende Einträge“. Vorhandene lokale Anrufe werden weder aktualisiert noch gelöscht. Mehrfach identische Einträge werden mengenbasiert abgeglichen.
+- SMS- und Anruflisten-Jahresdateien werden zunächst unter einem temporären NAS-Namen übertragen und anhand der Dateigröße geprüft. Erst danach wird die bisherige Jahresdatei umbenannt und die geprüfte neue Datei veröffentlicht. Die vorherige Datei wird erst nach erfolgreicher Prüfung der veröffentlichten Datei entfernt. Bei Fehlern bleibt eine vorherige Version erhalten.
+
+**Umsetzungsstatus:** Quellcode auf `main` vorbereitet; Build und manuelle Geräteprüfung stehen noch aus.

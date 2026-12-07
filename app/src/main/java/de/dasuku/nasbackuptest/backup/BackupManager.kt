@@ -12,10 +12,10 @@ import de.dasuku.synocourier.backup.SignalBackupSynchronizer
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 
 object BackupManager {
@@ -66,14 +66,15 @@ object BackupManager {
             }
 
             val zone = ZoneId.systemDefault()
-            val backupTime = LocalDateTime.now(zone)
-            val today = backupTime.toLocalDate()
-            val stamp = today.format(DateTimeFormatter.BASIC_ISO_DATE)
-            val timeStamp = backupTime.format(DateTimeFormatter.ofPattern("HHmmss", Locale.ROOT))
-            val years = buildList {
-                add(today.year)
-                if (today.monthValue == 1 && today.dayOfMonth <= 7) add(today.year - 1)
-            }
+            val continuousBackup = modulePreferences.getBoolean("continuous_backup_enabled", false)
+            BackupLog.event(
+                appContext,
+                "BACKUP_MODUS",
+                if (continuousBackup) "Fortlaufender Abgleich" else "Vollständiger Jahresabgleich"
+            )
+            val smsYears = if (smsEnabled) SnapshotExporter.availableYears(appContext, "sms", zone) else emptyList()
+            val callYears = if (callLogEnabled) SnapshotExporter.availableYears(appContext, "calls", zone) else emptyList()
+            val years = (smsYears + callYears).distinct().sorted()
 
             val basePath = normalizeBasePath(config.targetPath)
             val exports = ArrayList<ExportFile>()
@@ -103,57 +104,68 @@ object BackupManager {
             val remoteCallFiles = if (callLogEnabled) moduleFiles("Calls") else emptyList()
 
             for (year in years) {
-                if (smsEnabled) {
-                    val smsName = "sms_" + year + "_" + stamp + "_" + timeStamp + ".json"
-                    val smsFile = File(exportDirectory, smsName)
-                    val count = SnapshotExporter.exportSms(appContext, smsFile, year, zone)
-                    smsTotal += count
-                    val localHash = md5(smsFile)
+                if (smsEnabled && year in smsYears) {
+                    val smsName = "sms_" + year + ".json"
                     val matching = remoteSmsFiles.firstOrNull { it.name == smsName }
-                    if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/SMS/$smsName' existiert als Ordner.")
-                    val remoteHash = matching?.let { nasClient.md5(it.path) }
-                    if (remoteHash == localHash) {
-                        uploadsSkipped++
-                    } else {
+                    if (matching?.isDirectory == true) {
+                        throw IOException("NAS-Ziel '$basePath/SMS/$smsName' existiert als Ordner.")
+                    }
+                    val existingFile = matching?.let { remote ->
+                        File(exportDirectory, "nas-" + smsName).also { local ->
+                            nasClient.downloadToFile(remote.path, local, remote.size)
+                        }
+                    }
+                    val smsFile = File(exportDirectory, smsName)
+                    val result = SnapshotExporter.mergeSms(
+                        appContext, smsFile, existingFile, year, zone, continuousBackup
+                    )
+                    smsTotal += result.totalRecords
+                    if (result.addedRecords > 0) {
                         exports += ExportFile(smsFile, "$basePath/SMS", overwrite = matching != null)
+                    } else {
+                        uploadsSkipped++
                     }
                 }
 
-                if (callLogEnabled) {
-                    val callsName = "calls_" + year + "_" + stamp + "_" + timeStamp + ".json"
-                    val callsFile = File(exportDirectory, callsName)
-                    val count = SnapshotExporter.exportCalls(appContext, callsFile, year, zone)
-                    callsTotal += count
-                    val localHash = md5(callsFile)
+                if (callLogEnabled && year in callYears) {
+                    val callsName = "calls_" + year + ".json"
                     val matching = remoteCallFiles.firstOrNull { it.name == callsName }
-                    if (matching?.isDirectory == true) throw IOException("NAS-Ziel '$basePath/Calls/$callsName' existiert als Ordner.")
-                    val remoteHash = matching?.let { nasClient.md5(it.path) }
-                    if (remoteHash == localHash) {
-                        uploadsSkipped++
-                    } else {
+                    if (matching?.isDirectory == true) {
+                        throw IOException("NAS-Ziel '$basePath/Calls/$callsName' existiert als Ordner.")
+                    }
+                    val existingFile = matching?.let { remote ->
+                        File(exportDirectory, "nas-" + callsName).also { local ->
+                            nasClient.downloadToFile(remote.path, local, remote.size)
+                        }
+                    }
+                    val callsFile = File(exportDirectory, callsName)
+                    val result = SnapshotExporter.mergeCalls(
+                        appContext, callsFile, existingFile, year, zone, continuousBackup
+                    )
+                    callsTotal += result.totalRecords
+                    if (result.addedRecords > 0) {
                         exports += ExportFile(callsFile, "$basePath/Calls", overwrite = matching != null)
+                    } else {
+                        uploadsSkipped++
                     }
                 }
             }
             val exportElapsed = elapsedMs(exportStarted)
-            BackupLog.step(appContext, "SMS-/Anruflisten-Export und Hashvergleich", exportStarted, "${exports.size} Dateien zum Upload; $uploadsSkipped unverändert")
+            BackupLog.step(appContext, "SMS-/Anruflisten-Jahresabgleich", exportStarted, "${exports.size} Jahresdateien zum Upload; $uploadsSkipped unverändert")
 
-            var allSizesVerified = true
             var uploadsPerformed = 0
             val transferStarted = System.nanoTime()
             for (export in exports) {
-                nasClient.upload(export.file, export.remoteDirectory, overwrite = export.overwrite)
+                publishYearFile(nasClient, export)
                 uploadsPerformed++
-                if (!nasClient.verifySize(export.remoteDirectory, export.file.name, export.file.length())) {
-                    allSizesVerified = false
-                }
             }
             val transferElapsed = elapsedMs(transferStarted)
-            BackupLog.step(appContext, "SMS-/Anruflisten-Übertragung und Größenprüfung", transferStarted, "$uploadsPerformed Uploads; Größenprüfung vollständig=$allSizesVerified")
-
-            if (!allSizesVerified) throw IOException("Mindestens eine neue Backup-Datei konnte auf der NAS nicht vollständig bestätigt werden. Alte Backups bleiben erhalten.")
-            if (smsEnabled) cleanupDatedFiles(nasClient, "$basePath/SMS", "sms_")
-            if (callLogEnabled) cleanupDatedFiles(nasClient, "$basePath/Calls", "calls_")
+            BackupLog.step(
+                appContext,
+                "SMS-/Anruflisten-Jahresdateien übertragen und geprüft",
+                transferStarted,
+                "$uploadsPerformed Dateien veröffentlicht; jede neue Jahresdatei wurde vor dem Austausch geprüft"
+            )
 
             val signalStarted = System.nanoTime()
             val signalSummary = if (signalEnabled) SignalBackupSynchronizer.sync(appContext, nasClient, basePath) else ""
@@ -213,17 +225,62 @@ object BackupManager {
         return absolute
     }
 
-    private fun md5(file: File): String {
-        val digest = java.security.MessageDigest.getInstance("MD5")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
+    /**
+     * Veröffentlicht eine aktualisierte Jahresdatei ohne das bisherige NAS-Backup
+     * vor erfolgreicher Prüfung zu entfernen. Die neue Datei wird zuerst unter
+     * einem temporären Namen übertragen und geprüft. Erst danach wird die alte
+     * Datei umbenannt und die geprüfte neue Datei an ihren endgültigen Namen gesetzt.
+     */
+    private fun publishYearFile(client: SynologyFileStationClient, export: ExportFile) {
+        val directory = export.remoteDirectory
+        val finalName = export.file.name
+        val finalPath = "$directory/$finalName"
+        val pendingName = ".$finalName.pending-" + UUID.randomUUID().toString()
+        val previousName = ".$finalName.previous-" + UUID.randomUUID().toString()
+        val pendingPath = "$directory/$pendingName"
+        val previousPath = "$directory/$previousName"
+
+        client.upload(
+            export.file,
+            directory,
+            overwrite = false,
+            remoteFileName = pendingName
+        )
+        if (!client.verifySize(directory, pendingName, export.file.length())) {
+            throw IOException("Die temporäre Jahresdatei $pendingName konnte auf der NAS nicht vollständig geprüft werden. Die bisherige Jahresdatei blieb unangetastet.")
         }
-        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+        var previousMoved = false
+        try {
+            if (export.overwrite) {
+                client.renamePath(finalPath, previousName)
+                previousMoved = true
+            }
+            client.renamePath(pendingPath, finalName)
+            if (!client.verifySize(directory, finalName, export.file.length())) {
+                throw IOException("Die veröffentlichte Jahresdatei $finalName konnte nicht bestätigt werden.")
+            }
+        } catch (error: Exception) {
+            if (previousMoved) {
+                val failedName = ".$finalName.failed-" + UUID.randomUUID().toString()
+                runCatching { client.renamePath(finalPath, failedName) }
+                val restoreOld = runCatching { client.renamePath(previousPath, finalName) }
+                if (restoreOld.isFailure) {
+                    throw IOException(
+                        "Die neue Jahresdatei konnte nicht bestätigt werden und die vorherige Datei ließ sich nicht an ihren ursprünglichen Namen zurücksetzen. Die alte Datei bleibt unter '$previousPath' erhalten.",
+                        error
+                    )
+                }
+            }
+            throw error
+        }
+
+        if (previousMoved) {
+            runCatching { client.deletePath(previousPath, recursive = false) }
+                .onFailure {
+                    Log.w("SynoCourierBackup", "Vorherige Jahresdatei bleibt zusätzlich erhalten: $previousPath", it)
+                }
+        }
     }
 
     private fun cleanupDatedFiles(

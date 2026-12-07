@@ -82,6 +82,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var dirSizeVersion = 0
     private var downloadPath = "entry.cgi"
     private var downloadVersion = 0
+    private var renameApiPath = "entry.cgi"
+    private var renameVersion = 0
     private var sessionId: String? = null
     @Volatile private var loggedHttpProtocol: String? = null
     @Volatile private var directoryListCalls: Long = 0
@@ -269,6 +271,24 @@ class SynologyFileStationClient(private val context: Context, private val config
             "name" to JSONArray().put(name).toString(), "force_parent" to "true"
         ))
         ensureSuccess(response, "NAS-Ordner erstellen")
+    }
+
+    fun renamePath(path: String, newName: String) {
+        requireSession()
+        if (renameVersion < 1) {
+            throw NasException("DSM bietet keine FileStation-Funktion zum sicheren Umbenennen.", false)
+        }
+        require(path.isNotBlank() && newName.isNotBlank() && !newName.contains('/') && !newName.contains('\\')) {
+            "Der NAS-Umbenennungspfad ist ungültig."
+        }
+        val response = post(renameApiPath, form(
+            "api" to "SYNO.FileStation.Rename",
+            "version" to renameVersion.toString(),
+            "method" to "rename",
+            "path" to JSONArray().put(path).toString(),
+            "name" to JSONArray().put(newName).toString()
+        ))
+        ensureSuccess(response, "NAS-Datei umbenennen")
     }
 
     fun deletePath(path: String, recursive: Boolean) {
@@ -468,7 +488,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize,SYNO.FileStation.Download"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize,SYNO.FileStation.Download,SYNO.FileStation.Rename"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -485,6 +505,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val md5 = data.optJSONObject("SYNO.FileStation.MD5")
         val dirSize = data.optJSONObject("SYNO.FileStation.DirSize")
         val download = data.optJSONObject("SYNO.FileStation.Download")
+        val rename = data.optJSONObject("SYNO.FileStation.Rename")
 
         authPath = normalizeApiPath(auth.optString("path", authPath))
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
@@ -523,6 +544,11 @@ class SynologyFileStationClient(private val context: Context, private val config
             downloadPath = normalizeApiPath(download.optString("path", downloadPath))
             downloadVersion = download.optInt("maxVersion", 0).coerceAtMost(2)
         } else downloadVersion = 0
+
+        if (rename != null) {
+            renameApiPath = normalizeApiPath(rename.optString("path", renameApiPath))
+            renameVersion = rename.optInt("maxVersion", 0).coerceAtMost(2)
+        } else renameVersion = 0
     }
 
     private fun get(pathAndQuery: String): JSONObject {

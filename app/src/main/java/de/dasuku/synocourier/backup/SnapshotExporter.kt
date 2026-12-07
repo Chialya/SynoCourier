@@ -5,84 +5,281 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.CallLog
 import android.provider.Telephony
+import android.telephony.PhoneNumberUtils
 import android.util.Base64
-import android.util.JsonWriter
-import java.io.BufferedOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.OutputStreamWriter
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
-/** Schreibt SMS bzw. Anrufe zeilenweise in eine JSON-Datei statt alle Datensätze im RAM zu sammeln. */
+/**
+ * Erstellt je Kalenderjahr eine fortschreibbare JSON-Datei.
+ * SMS behalten ihr bisheriges Datensatzschema; Anrufe verwenden ausschließlich
+ * die in der Projektdokumentation festgelegten acht Felder.
+ */
 object SnapshotExporter {
-    fun exportSms(context: Context, target: File, year: Int, zone: ZoneId): Int =
-        export(context, target, "sms", Telephony.Sms.CONTENT_URI, Telephony.Sms.DATE, year, zone)
+    data class MergeResult(
+        val totalRecords: Int,
+        val addedRecords: Int
+    )
 
-    fun exportCalls(context: Context, target: File, year: Int, zone: ZoneId): Int =
-        export(context, target, "calls", CallLog.Calls.CONTENT_URI, CallLog.Calls.DATE, year, zone)
-
-    private fun export(
-        context: Context,
-        target: File,
-        dataset: String,
-        uri: Uri,
-        dateColumn: String,
-        year: Int,
-        zone: ZoneId
-    ): Int {
-        val start = LocalDate.of(year, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = LocalDate.of(year + 1, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+    fun availableYears(context: Context, dataset: String, zone: ZoneId): List<Int> {
+        val (uri, dateColumn) = source(dataset)
         val cursor = context.contentResolver.query(
             uri,
+            arrayOf(dateColumn),
             null,
-            "$dateColumn >= ? AND $dateColumn < ?",
-            arrayOf(start.toString(), end.toString()),
+            null,
             "$dateColumn ASC"
         ) ?: throw IOException("Der Android-Datenanbieter für $dataset lieferte keinen Cursor.")
 
+        val years = sortedSetOf<Int>()
         cursor.use { c ->
-            JsonWriter(
-                OutputStreamWriter(BufferedOutputStream(FileOutputStream(target)), Charsets.UTF_8)
-            ).use { writer ->
-                writer.setIndent("  ")
-                writer.beginObject()
-                writer.name("formatVersion").value(1)
-                writer.name("dataset").value(dataset)
-                writer.name("year").value(year)
-                writer.name("createdAt").value(System.currentTimeMillis())
-                writer.name("timeZone").value(zone.id)
-                writer.name("records")
-                writer.beginArray()
+            val dateIndex = c.getColumnIndexOrThrow(dateColumn)
+            while (c.moveToNext()) {
+                if (c.isNull(dateIndex)) continue
+                years += Instant.ofEpochMilli(c.getLong(dateIndex)).atZone(zone).year
+            }
+        }
+        return years.toList()
+    }
 
-                var count = 0
-                while (c.moveToNext()) {
-                    writeRow(c, writer)
-                    count++
+    fun mergeSms(
+        context: Context,
+        target: File,
+        existingFile: File?,
+        year: Int,
+        zone: ZoneId,
+        continuous: Boolean
+    ): MergeResult = merge(context, target, existingFile, "sms", year, zone, continuous)
+
+    fun mergeCalls(
+        context: Context,
+        target: File,
+        existingFile: File?,
+        year: Int,
+        zone: ZoneId,
+        continuous: Boolean
+    ): MergeResult = merge(context, target, existingFile, "calls", year, zone, continuous)
+
+    private fun merge(
+        context: Context,
+        target: File,
+        existingFile: File?,
+        dataset: String,
+        year: Int,
+        zone: ZoneId,
+        continuous: Boolean
+    ): MergeResult {
+        val expectedVersion = if (dataset == "calls") CALLS_FORMAT_VERSION else SMS_FORMAT_VERSION
+        val existingRoot = if (existingFile?.isFile == true) {
+            val parsed = runCatching { JSONObject(existingFile.readText(Charsets.UTF_8)) }
+                .getOrElse {
+                    throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year ist keine gültige JSON-Datei.", it)
                 }
+            if (parsed.optInt("formatVersion", -1) != expectedVersion ||
+                parsed.optString("dataset") != dataset ||
+                parsed.optInt("year", -1) != year
+            ) {
+                throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year hat ein unbekanntes oder ungültiges Format.")
+            }
+            parsed
+        } else null
 
-                writer.endArray()
-                writer.name("recordCount").value(count)
-                writer.endObject()
-                return count
+        val existingRecords = existingRoot?.optJSONArray("records")
+            ?: if (existingRoot == null) JSONArray()
+            else throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year enthält keine Datensatzliste.")
+        if (existingRoot != null &&
+            existingRoot.has("recordCount") &&
+            existingRoot.optInt("recordCount", -1) != existingRecords.length()
+        ) {
+            throw IOException("Die Datensatzanzahl der NAS-Jahresdatei $dataset/$year ist unvollständig.")
+        }
+
+        val existingCounts = HashMap<String, Int>()
+        val mergedRecords = JSONArray()
+        var highestTimestamp: Long? = null
+        for (index in 0 until existingRecords.length()) {
+            val record = existingRecords.optJSONObject(index)
+                ?: throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen ungültigen Datensatz.")
+            if (dataset == "calls") validateCallRecord(record, index)
+            val timestamp = timestampOf(record, dataset, index)
+            if (Instant.ofEpochMilli(timestamp).atZone(zone).year != year) {
+                throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen Eintrag aus einem anderen Kalenderjahr.")
+            }
+            highestTimestamp = maxOf(highestTimestamp ?: Long.MIN_VALUE, timestamp)
+            val key = canonicalJson(record)
+            existingCounts[key] = (existingCounts[key] ?: 0) + 1
+            mergedRecords.put(JSONObject(record.toString()))
+        }
+
+        val (uri, dateColumn) = source(dataset)
+        val start = LocalDate.of(year, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = LocalDate.of(year + 1, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val useBoundary = continuous && highestTimestamp != null
+        val selection = if (useBoundary) {
+            "$dateColumn >= ? AND $dateColumn < ? AND $dateColumn >= ?"
+        } else {
+            "$dateColumn >= ? AND $dateColumn < ?"
+        }
+        val selectionArgs = if (useBoundary) {
+            arrayOf(start.toString(), end.toString(), highestTimestamp.toString())
+        } else {
+            arrayOf(start.toString(), end.toString())
+        }
+        val cursor = context.contentResolver.query(
+            uri,
+            null,
+            selection,
+            selectionArgs,
+            "$dateColumn ASC"
+        ) ?: throw IOException("Der Android-Datenanbieter für $dataset lieferte keinen Cursor.")
+
+        val localOccurrences = HashMap<String, Int>()
+        var added = 0
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val record = if (dataset == "calls") callRecord(c) else smsRecord(c)
+                val key = canonicalJson(record)
+                val occurrence = (localOccurrences[key] ?: 0) + 1
+                localOccurrences[key] = occurrence
+                if (occurrence > (existingCounts[key] ?: 0)) {
+                    mergedRecords.put(record)
+                    added++
+                }
             }
         }
+
+        if (added > 0 || existingRoot == null) {
+            val output = JSONObject()
+                .put("formatVersion", expectedVersion)
+                .put("dataset", dataset)
+                .put("year", year)
+                .put("createdAt", System.currentTimeMillis())
+                .put("timeZone", zone.id)
+                .put("records", mergedRecords)
+                .put("recordCount", mergedRecords.length())
+            target.parentFile?.let { parent ->
+                if (!parent.isDirectory && !parent.mkdirs()) {
+                    throw IOException("Das temporäre Exportverzeichnis konnte nicht angelegt werden.")
+                }
+            }
+            target.writeText(output.toString(2), Charsets.UTF_8)
+        }
+
+        return MergeResult(mergedRecords.length(), added)
     }
 
-    private fun writeRow(cursor: Cursor, writer: JsonWriter) {
-        writer.beginObject()
+    private fun source(dataset: String): Pair<Uri, String> = when (dataset) {
+        "sms" -> Telephony.Sms.CONTENT_URI to Telephony.Sms.DATE
+        "calls" -> CallLog.Calls.CONTENT_URI to CallLog.Calls.DATE
+        else -> throw IllegalArgumentException("Unbekannter Backup-Datensatz.")
+    }
+
+    private fun smsRecord(cursor: Cursor): JSONObject {
+        val record = JSONObject()
         for (index in cursor.columnNames.indices) {
-            writer.name(cursor.getColumnName(index))
-            when (cursor.getType(index)) {
-                Cursor.FIELD_TYPE_NULL -> writer.nullValue()
-                Cursor.FIELD_TYPE_INTEGER -> writer.value(cursor.getLong(index))
-                Cursor.FIELD_TYPE_FLOAT -> writer.value(cursor.getDouble(index))
-                Cursor.FIELD_TYPE_STRING -> writer.value(cursor.getString(index))
-                Cursor.FIELD_TYPE_BLOB -> writer.value(Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP))
-                else -> writer.nullValue()
+            record.put(cursor.getColumnName(index), cursorJsonValue(cursor, index))
+        }
+        return record
+    }
+
+    private fun callRecord(cursor: Cursor): JSONObject {
+        val numberIndex = cursor.getColumnIndex("number")
+        val countryIsoIndex = cursor.getColumnIndex("countryiso")
+        val rawNumber = numberIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }
+        val countryIso = countryIsoIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }
+
+        return JSONObject()
+            .put("number", normalizeNumber(rawNumber, countryIso))
+            .put("date", requiredLong(cursor, "date"))
+            .put("type", requiredLong(cursor, "type"))
+            .put("duration", requiredLong(cursor, "duration"))
+            .put("subject", nullableCursorValue(cursor, "subject"))
+            .put("subscription_id", nullableCursorValue(cursor, "subscription_id"))
+            .put("phone_account_address", nullableCursorValue(cursor, "phone_account_address"))
+            .put("block_reason", nullableCursorValue(cursor, "block_reason"))
+    }
+
+    private fun normalizeNumber(rawNumber: String?, countryIso: String?): String {
+        val number = rawNumber?.trim().orEmpty()
+        if (number.isEmpty()) return "unknown"
+        val iso = countryIso?.trim()?.takeIf { it.isNotEmpty() }
+        return if (iso != null) {
+            runCatching { PhoneNumberUtils.formatNumberToE164(number, iso.uppercase(Locale.ROOT)) }
+                .getOrNull() ?: number
+        } else number
+    }
+
+    private fun requiredLong(cursor: Cursor, column: String): Long {
+        val index = cursor.getColumnIndex(column)
+        if (index < 0 || cursor.isNull(index)) {
+            throw IOException("Das Android-Anrufprotokoll enthält kein gültiges Feld '$column'.")
+        }
+        return cursor.getLong(index)
+    }
+
+    private fun nullableCursorValue(cursor: Cursor, column: String): Any {
+        val index = cursor.getColumnIndex(column)
+        if (index < 0 || cursor.isNull(index)) return JSONObject.NULL
+        return cursorJsonValue(cursor, index)
+    }
+
+    private fun cursorJsonValue(cursor: Cursor, index: Int): Any = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
+        Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+        Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
+        Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
+        Cursor.FIELD_TYPE_BLOB -> Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP)
+        else -> JSONObject.NULL
+    }
+
+    private fun timestampOf(record: JSONObject, dataset: String, index: Int): Long {
+        val value = record.opt("date")
+        return (value as? Number)?.toLong()
+            ?: throw IOException("Datensatz " + (index + 1) + " in " + dataset + " enthält keinen gültigen Zeitstempel.")
+    }
+
+    private fun validateCallRecord(record: JSONObject, index: Int) {
+        val keys = record.keys().asSequence().toSet()
+        if (keys != CALL_FIELDS) {
+            throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält nicht exakt die festgelegten acht JSON-Felder.")
+        }
+        if (record.opt("number") !is String ||
+            record.opt("date") !is Number ||
+            record.opt("type") !is Number ||
+            record.opt("duration") !is Number
+        ) {
+            throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ungültige Pflichtfelder.")
+        }
+        listOf("subject", "phone_account_address").forEach { field ->
+            val value = record.opt(field)
+            if (value != null && value != JSONObject.NULL && value !is String) {
+                throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
             }
         }
-        writer.endObject()
+        listOf("subscription_id", "block_reason").forEach { field ->
+            val value = record.opt(field)
+            if (value != null && value != JSONObject.NULL && value !is Number) {
+                throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
+            }
+        }
     }
+
+    private fun canonicalJson(record: JSONObject): String {
+        val canonical = JSONObject()
+        record.keys().asSequence().sorted().forEach { key -> canonical.put(key, record.opt(key)) }
+        return canonical.toString()
+    }
+
+    private const val SMS_FORMAT_VERSION = 1
+    private const val CALLS_FORMAT_VERSION = 2
+    private val CALL_FIELDS = setOf(
+        "number", "date", "type", "duration",
+        "subject", "subscription_id", "phone_account_address", "block_reason"
+    )
 }

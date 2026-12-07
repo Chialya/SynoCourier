@@ -437,3 +437,10 @@ Die Auswahl gilt unabhängig für SMS und Anrufliste anhand des jeweiligen Modul
 - `subscription_id` und `block_reason` sind optionale numerische JSON-Felder.
 - Werden diese Werte vom Android-Anruflistenanbieter oder in einer vorhandenen NAS-Datei als numerischer Text geliefert, werden sie vor Validierung und Datensatzvergleich in JSON-Zahlen umgewandelt.
 - Nichtnumerische Textwerte bleiben ungültig und führen weiterhin zum sicheren Abbruch; vorhandene NAS-Dateien werden nicht überschrieben.
+
+## Wiederherstellungsassistent – Anruflisten-Jahresanzeige und übersprungene Methodenauswahl – 08.12.2026
+- Auf Seite 2 wird bei Anruflisten-Jahresdateien das Kalenderjahr aus dem Dateinamen vor dem vorhandenen Erstellungsdatum und der Uhrzeit angezeigt. Format: „YYYY - dd.MM.yyyy HH:mm“ (die vorhandene Zeitdarstellung bleibt ansonsten unverändert).
+- Das Jahr bezieht sich auf die Jahresdatei (`calls_YYYY.json`), nicht auf das Erstellungsdatum. So bleiben Dateien unterscheidbar, die während desselben Backup-Vorgangs erstellt wurden.
+- Da für Anruflisten ausschließlich „Nur fehlende Einträge“ verfügbar ist, wird die Methodenauswahlseite vollständig übersprungen. Der nächste Schritt ist die Berechtigungsprüfung, sofern erforderlich; andernfalls wird die Berechtigungsseite ebenfalls übersprungen und direkt die Bestätigungsseite angezeigt.
+- Auf der Anruflisten-Wiederherstellung erscheint deshalb auch kein Chip „Empfohlen“.
+- Der Ablauf und die Methodenauswahl für SMS und Signal bleiben unverändert.

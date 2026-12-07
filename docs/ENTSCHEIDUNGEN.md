@@ -343,3 +343,13 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Vorhandene lokale Dateien werden erst überschrieben, nachdem der NAS-Download vollständig und anhand der erwarteten Größe geprüft wurde. Der bisherige lokale Dateiinhalt wird vor dem Schreiben temporär gesichert; bei einem Schreibfehler wird eine Rücksicherung versucht.
 - Lokale Dateien, die nicht im ausgewählten NAS-Backup enthalten sind, werden nicht gelöscht. Das gilt insbesondere für zusätzliche Dateien im gemeinsamen Ordner `files` und für andere datierte `signal-backup-*`-Ordner. Kein vollständiges Löschen oder Ersetzen des Ordners `SignalBackups`.
 - Diese Methode ist ausschließlich für Signal implementiert; andere Module behalten ihren bisherigen Ablauf.
+
+
+## Anruflisten-Wiederherstellung – beide Methoden – 07.12.2026
+- „Nur fehlende Einträge“: vorhandene passende Anrufdatensätze bleiben vollständig unverändert; nur Datensätze, die im lokalen Anrufprotokoll nicht vorhanden sind, werden eingefügt.
+- „Vollständiger Ersatz“: jeder Datensatz aus dem ausgewählten Backup wird lokal angelegt oder ein passender vorhandener Datensatz wird mit den Backup-Werten aktualisiert. Lokale Datensätze, die im ausgewählten Backup nicht enthalten sind, bleiben erhalten; es wird niemals die gesamte Anrufliste gelöscht.
+- Die Zuordnung erfolgt über Zeitstempel, Rufnummer, Anruftyp, Rufnummerndarstellung und Telefonkonto. Die lokale Provider-ID (`_id`) wird nicht als Backup-Schlüssel verwendet. Mehrfach vorkommende identische Schlüssel werden einzeln und in Reihenfolge zugeordnet.
+- Die NAS-Datei wird vor dem ersten lokalen Schreibvorgang vollständig heruntergeladen und auf Größe, Format, Jahr und Datensatzanzahl geprüft.
+- Der lokale Abgleich benötigt `READ_CALL_LOG` und `WRITE_CALL_LOG`; Seite 4 fordert beide Berechtigungen an.
+- Fehler unterbrechen den Lauf ohne absichtliche Löschung lokaler Einträge. Bereits erfolgreich eingefügte oder aktualisierte Datensätze bleiben erhalten; ein erneuter Lauf gleicht sie erneut ab.
+- Diese Implementierung betrifft ausschließlich die Anruflisten-Wiederherstellung. SMS bleibt Simulation; Signal behält seine bereits aktivierten beiden Methoden.

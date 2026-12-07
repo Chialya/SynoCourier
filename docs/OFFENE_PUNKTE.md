@@ -139,3 +139,13 @@ Build-291-Referenzen:
 - [ ] Andere lokale `signal-backup-*`-Ordner und deren Inhalte müssen unverändert bleiben.
 - [ ] Bei einem Übertragungs- oder Schreibfehler prüfen, dass die vorherige lokale Datei erhalten bleibt bzw. zurückgeschrieben wird.
 - Status: Code auf `main` implementiert; Build und Geräteprüfung ausstehend.
+
+
+## Anruflisten-Wiederherstellung – Geräteprüfung
+- [ ] Methode „Nur fehlende Einträge“: bereits vorhandene Anrufe bleiben unverändert; fehlende Backup-Einträge werden ergänzt.
+- [ ] Methode „Vollständiger Ersatz“: passende vorhandene Anrufe werden mit Backup-Werten aktualisiert; fehlende werden ergänzt.
+- [ ] Lokale Anrufe, die im ausgewählten Backup nicht vorkommen, bleiben bei beiden Methoden erhalten.
+- [ ] Mehrere gleichartige Anrufe und wiederholter Lauf prüfen, damit Datensätze nicht doppelt eingefügt werden.
+- [ ] Berechtigungsseite prüft sowohl `READ_CALL_LOG` als auch `WRITE_CALL_LOG`.
+- [ ] Alte date-only- und neue Datum-Uhrzeit-Dateinamen testen.
+- Status: Code auf `main` implementiert; Build und Geräteprüfung ausstehend.

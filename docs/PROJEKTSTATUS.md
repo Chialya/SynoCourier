@@ -191,3 +191,14 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Dateien, die ausschließlich lokal vorhanden sind, werden nicht gelöscht. Andere datierte `signal-backup-*`-Ordner bleiben unangetastet. Es wird kein Ordner `files` gelöscht.
 - Ergebnis und Protokoll unterscheiden ergänzte, ersetzte und unverändert gelassene Dateien.
 - Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Anruflisten-Wiederherstellung – beide Methoden aktiviert – 07.12.2026
+- Die echte Anruflisten-Wiederherstellung ist für „Nur fehlende Einträge“ und „Vollständiger Ersatz“ implementiert.
+- Das ausgewählte JSON-Backup aus `Calls` wird vor jeder Änderung vollständig heruntergeladen und auf Dateigröße, Format, Datensatzanzahl und Jahr geprüft. Alte Dateinamen ohne Uhrzeit und neue Dateinamen mit Uhrzeit bleiben unterstützt.
+- Datensätze werden anhand von Zeitstempel, Rufnummer, Anruftyp, Rufnummerndarstellung und Telefonkonto zugeordnet; die lokale Android-ID wird nicht als geräteübergreifender Schlüssel verwendet.
+- „Nur fehlende Einträge“ fügt ausschließlich nicht vorhandene Datensätze hinzu. Vorhandene Datensätze bleiben unverändert.
+- „Vollständiger Ersatz“ aktualisiert passende vorhandene Datensätze und fügt fehlende Datensätze hinzu. Lokale Anrufe, die im ausgewählten Backup nicht enthalten sind, werden nicht gelöscht.
+- Für den Abgleich werden `READ_CALL_LOG` und `WRITE_CALL_LOG` benötigt; Seite 4 prüft und fordert beide Rechte an.
+- Teilweise erfolgreich verarbeitete Datensätze bleiben bei einem Fehler erhalten; ein erneuter Lauf kann anhand derselben Zuordnung fortgesetzt werden.
+- Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.

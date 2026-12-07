@@ -133,6 +133,7 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.backup.CallLogBackupRestorer
 import de.dasuku.synocourier.permissions.PermissionStatusManager
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.security.CredentialVault
@@ -2168,6 +2169,8 @@ private fun RestoreWizard(config: BackupConfig?) {
     var simulatedRestoreProgress by remember { mutableStateOf(0f) }
     var simulatedRestoreStage by remember { mutableStateOf("Vorbereitung …") }
     var actualSignalRestore by remember { mutableStateOf(false) }
+    var actualCallRestore by remember { mutableStateOf(false) }
+    var actualCallRestoreResult by remember { mutableStateOf<CallLogBackupRestorer.Result?>(null) }
     var actualRestoreError by remember { mutableStateOf("") }
     var actualRestoreResult by remember { mutableStateOf<de.dasuku.synocourier.backup.SignalRestoreResult?>(null) }
     var restoreCompletedFiles by remember { mutableStateOf(0) }
@@ -2180,6 +2183,9 @@ private fun RestoreWizard(config: BackupConfig?) {
     var restoreCallWriteGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
     }
+    var restoreCallReadGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+    }
     var restoreCallWriteDenied by remember { mutableStateOf(false) }
     var restoreSignalFolderValid by remember { mutableStateOf(hasWritableRestoreFolder(context, "signal")) }
     val restoreLifecycleOwner = context as? LifecycleOwner
@@ -2188,16 +2194,21 @@ private fun RestoreWizard(config: BackupConfig?) {
         restoreCallWriteGranted = ContextCompat.checkSelfPermission(
             context, Manifest.permission.WRITE_CALL_LOG
         ) == PackageManager.PERMISSION_GRANTED
+        restoreCallReadGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALL_LOG
+        ) == PackageManager.PERMISSION_GRANTED
+        restoreCallWriteDenied = !restoreCallWriteGranted || !restoreCallReadGranted
         restoreSignalFolderValid = hasWritableRestoreFolder(context, "signal")
     }
     val restoreSmsRoleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { refreshRestoreRequirement() }
     val restoreCallWriteLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
-        restoreCallWriteGranted = granted
-        restoreCallWriteDenied = !granted
+        restoreCallWriteGranted = granted[Manifest.permission.WRITE_CALL_LOG] == true
+        restoreCallReadGranted = granted[Manifest.permission.READ_CALL_LOG] == true
+        restoreCallWriteDenied = !restoreCallWriteGranted || !restoreCallReadGranted
     }
     DisposableEffect(restoreLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -2208,7 +2219,7 @@ private fun RestoreWizard(config: BackupConfig?) {
     }
     val restoreRequirementGranted = when (selectedModule) {
         "sms" -> restoreSmsRoleGranted
-        "calls" -> restoreCallWriteGranted
+        "calls" -> restoreCallWriteGranted && restoreCallReadGranted
         "signal" -> restoreSignalFolderValid
         "whatsapp" -> hasWritableRestoreFolder(context, "whatsapp")
         else -> false
@@ -2274,6 +2285,9 @@ private fun RestoreWizard(config: BackupConfig?) {
         restoreTotalFiles = 0
         restoreScannedDirectories = 0
         actualRestoreResult = null
+        actualCallRestoreResult = null
+        actualSignalRestore = false
+        actualCallRestore = false
         actualRestoreError = ""
 
         if (selectedModule == "signal") {
@@ -2308,8 +2322,38 @@ private fun RestoreWizard(config: BackupConfig?) {
                 simulatedRestoreSuccess = false
             }
             step = 6
+        } else if (selectedModule == "calls") {
+            actualCallRestore = true
+            simulatedRestoreStage = "Anruflisten-Backup wird geladen …"
+            try {
+                val restoreConfig = config
+                    ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
+                val result = withContext(Dispatchers.IO) {
+                    CallLogBackupRestorer.restore(
+                        context.applicationContext,
+                        restoreConfig,
+                        selectedBackupPath,
+                        replaceExisting = restoreMode == "replace"
+                    ) { progress ->
+                        withContext(Dispatchers.Main) {
+                            restoreCompletedFiles = progress.completedRecords
+                            restoreTotalFiles = progress.totalRecords
+                            simulatedRestoreProgress = progress.fraction
+                            simulatedRestoreStage = progress.stage
+                        }
+                    }
+                }
+                actualCallRestoreResult = result
+                simulatedRestoreSuccess = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actualRestoreError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unbekannter Fehler bei der Anruflisten-Wiederherstellung."
+                simulatedRestoreSuccess = false
+            }
+            step = 6
         } else {
-            actualSignalRestore = false
             val stages = listOf(
                 0.01f to "Backup wird vorbereitet …",
                 0.20f to "Backup-Inhalt wird geprüft …",
@@ -2514,10 +2558,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                     RestoreModeCard(
                         selected = restoreMode == "replace",
                         title = "Vollständiger Ersatz",
-                        description = if (selectedModule == "signal") {
-                            "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
-                        } else {
-                            "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
+                        description = when (selectedModule) {
+                            "signal" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
+                            "calls" -> "Passende Anruflisteneinträge aus dem Backup aktualisieren oder ergänzen. Andere lokale Anrufe bleiben erhalten."
+                            else -> "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
                         },
                         recommended = false,
                         symbol = Icons.Filled.Folder,
@@ -2542,7 +2586,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 3 -> {
                     val requirementTitle = when (selectedModule) {
                         "sms" -> "Standard-SMS-App"
-                        "calls" -> "Anruflisten-Schreibzugriff"
+                        "calls" -> "Anruflisten-Zugriff"
                         "signal" -> "Signal-Ordnerzugriff"
                         else -> "WhatsApp-Ordnerzugriff"
                     }
@@ -2569,9 +2613,9 @@ private fun RestoreWizard(config: BackupConfig?) {
                     val requirementDescription = when (selectedModule) {
                         "sms" -> "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen."
                         "calls" -> if (restoreCallWriteDenied) {
-                            "Android hat WRITE_CALL_LOG nicht freigegeben. Prüfe unter App-Info → Berechtigungen, ob Anrufliste zugelassen werden kann. Ist die Berechtigung dort nicht verfügbar, wurde sie vom Installer nicht freigegeben."
+                            "Android hat READ_CALL_LOG oder WRITE_CALL_LOG nicht freigegeben. Prüfe unter App-Info → Berechtigungen, ob der Anruflistenzugriff zugelassen werden kann."
                         } else {
-                            "Zum Wiederherstellen der Anrufliste benötigt SynoCourier die Berechtigung WRITE_CALL_LOG. Es werden hier nur die Berechtigung und ihre Erteilbarkeit getestet."
+                            "Zum Wiederherstellen der Anrufliste benötigt SynoCourier Lese- und Schreibzugriff auf die Anrufliste (READ_CALL_LOG und WRITE_CALL_LOG)."
                         }
                         "signal" -> "Der unter Backup ausgewählte SignalBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
                         else -> "Der unter Backup ausgewählte WhatsApp-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
@@ -2609,7 +2653,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 ) { Text("App-Info öffnen") }
                             } else {
                                 Button(
-                                    onClick = { restoreCallWriteLauncher.launch(Manifest.permission.WRITE_CALL_LOG) },
+                                    onClick = { restoreCallWriteLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG)) },
                                     enabled = !requirementGranted,
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Berechtigung testen") }
@@ -2636,7 +2680,12 @@ private fun RestoreWizard(config: BackupConfig?) {
                     } else {
                         Color(0xFFB26A00)
                     }
-                    val warningText = if (restoreMode == "replace" && selectedModule == "signal") {
+                    val warningText = if (restoreMode == "replace" && selectedModule == "calls") {
+                        buildAnnotatedString {
+                            append("Alle Anruflisteneinträge des ausgewählten Backups werden auf dem Handy ergänzt oder aktualisiert. ")
+                            append("Lokale Anrufe, die im Backup nicht enthalten sind, bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                        }
+                    } else if (restoreMode == "replace" && selectedModule == "signal") {
                         buildAnnotatedString {
                             append("Alle Dateien des ausgewählten NAS-Backups werden auf dem Handy ")
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
@@ -2709,8 +2758,9 @@ private fun RestoreWizard(config: BackupConfig?) {
                         "calls" -> 8
                         else -> 24
                     }
-                    val progressTotal = if (actualSignalRestore) restoreTotalFiles else simulatedTotal
-                    val progressCompleted = if (actualSignalRestore) restoreCompletedFiles
+                    val actualRestoreActive = actualSignalRestore || actualCallRestore
+                    val progressTotal = if (actualRestoreActive) restoreTotalFiles else simulatedTotal
+                    val progressCompleted = if (actualRestoreActive) restoreCompletedFiles
                         else (simulatedTotal * simulatedRestoreProgress).toInt()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -2737,6 +2787,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 Text(
                                     if (actualSignalRestore && progressTotal == 0) "$restoreScannedDirectories Ordner geprüft"
                                     else if (actualSignalRestore) "$progressCompleted von $progressTotal Dateien"
+                                    else if (actualCallRestore) "$progressCompleted von $progressTotal Einträge"
                                     else "$progressCompleted von $progressTotal",
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -2747,14 +2798,17 @@ private fun RestoreWizard(config: BackupConfig?) {
                             Text("${(simulatedRestoreProgress * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                         }
                         Text(
-                            if (actualSignalRestore) {
-                                if (restoreMode == "replace") {
+                            when {
+                                actualSignalRestore && restoreMode == "replace" ->
                                     "Dateien des ausgewählten Backups werden lokal ersetzt oder ergänzt; zusätzliche lokale Dateien bleiben erhalten."
-                                } else {
+                                actualSignalRestore ->
                                     "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
-                                }
-                            } else {
-                                "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
+                                actualCallRestore && restoreMode == "replace" ->
+                                    "Einträge aus dem ausgewählten Backup werden aktualisiert oder ergänzt; andere lokale Anrufe bleiben erhalten."
+                                actualCallRestore ->
+                                    "Es werden nur fehlende Anruflisteneinträge ergänzt; vorhandene bleiben unverändert."
+                                else ->
+                                    "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
                             },
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodySmall,
@@ -2764,30 +2818,42 @@ private fun RestoreWizard(config: BackupConfig?) {
                     }
                 }
                 6 -> {
-                    val resultText = if (actualSignalRestore) {
-                        if (simulatedRestoreSuccess) {
-                            val result = actualRestoreResult
-                            if (restoreMode == "replace") {
-                                "${result?.filesAdded ?: 0} Dateien wurden ergänzt und ${result?.filesReplaced ?: 0} vorhandene Dateien ersetzt. Zusätzliche lokale Dateien blieben erhalten. Öffne anschließend Signal und starte dort den Import."
-                            } else {
-                                "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
-                            }
-                        } else {
-                            if (restoreMode == "replace") {
+                    val resultText = when {
+                        actualSignalRestore -> {
+                            if (simulatedRestoreSuccess) {
+                                val result = actualRestoreResult
+                                if (restoreMode == "replace") {
+                                    "${result?.filesAdded ?: 0} Dateien wurden ergänzt und ${result?.filesReplaced ?: 0} vorhandene Dateien ersetzt. Zusätzliche lokale Dateien blieben erhalten. Öffne anschließend Signal und starte dort den Import."
+                                } else {
+                                    "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
+                                }
+                            } else if (restoreMode == "replace") {
                                 "Die Signal-Dateien konnten nicht vollständig ersetzt werden: $actualRestoreError. Bereits erfolgreich verarbeitete Dateien bleiben erhalten; zusätzliche lokale Dateien werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller."
                             } else {
-                                "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Versuch ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
+                                "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Lauf ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
                             }
                         }
-                    } else if (simulatedRestoreSuccess) {
-                        when (selectedModule) {
+                        actualCallRestore -> {
+                            if (simulatedRestoreSuccess) {
+                                val result = actualCallRestoreResult
+                                if (restoreMode == "replace") {
+                                    "${result?.recordsInserted ?: 0} neue Anruflisteneinträge ergänzt und ${result?.recordsUpdated ?: 0} vorhandene Einträge aktualisiert. Lokale Anrufe außerhalb des Backups blieben erhalten."
+                                } else {
+                                    "${result?.recordsInserted ?: 0} fehlende Anruflisteneinträge ergänzt. ${result?.recordsUnchanged ?: 0} bereits vorhandene Einträge blieben unverändert."
+                                }
+                            } else if (restoreMode == "replace") {
+                                "Die Anrufliste konnte nicht vollständig aktualisiert werden: $actualRestoreError. Bereits erfolgreich verarbeitete Einträge bleiben erhalten; lokale Anrufe außerhalb des Backups werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller."
+                            } else {
+                                "Die Anruflisteneinträge konnten nicht vollständig ergänzt werden: $actualRestoreError. Bereits vorhandene Einträge blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
+                            }
+                        }
+                        simulatedRestoreSuccess -> when (selectedModule) {
                             "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
                             "calls" -> "8 Anruflisteneinträge wurden wiederhergestellt. Das Backup war nicht vollständig."
                             "signal", "whatsapp" -> "24 Dateien wurden wiederhergestellt. Das Backup war vollständig."
                             else -> "Die Wiederherstellung wurde erfolgreich abgeschlossen."
                         }
-                    } else {
-                        when (selectedModule) {
+                        else -> when (selectedModule) {
                             "sms" -> "Die SMS-Einträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
                             "calls" -> "Die Anruflisteneinträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
                             "signal", "whatsapp" -> "Die Backup-Dateien konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."

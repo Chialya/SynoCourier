@@ -2080,7 +2080,7 @@ private fun loadRestoreBackups(
                         return@mapNotNull null
                     }
                     val prefix = if (module == "sms") "sms" else "calls"
-                    val dateMatch = Regex("""^$prefix_(\d{4})(?:_(\d{8})(?:_(\d{6}))?)?\.json$""")
+                    val dateMatch = Regex("""^${prefix}_(\d{4})(?:_(\d{8})(?:_(\d{6}))?)?\.json$""")
                         .matchEntire(entry.name) ?: return@mapNotNull null
                     if (module == "calls" && dateMatch.groupValues[2].isNotBlank()) {
                         return@mapNotNull null

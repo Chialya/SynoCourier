@@ -164,3 +164,8 @@ Build-291-Referenzen:
 - [ ] Wiederherstellung ergänzt fehlende Anrufe, verändert vorhandene Anrufe nicht und bietet keinen vollständigen Ersatz an.
 - [ ] Prüfen, dass SMS-Backups und SMS-Wiederherstellung durch die Anruflisten-Änderungen nicht beeinträchtigt werden.
 
+## Build 315 – Kompilierfehler
+- [x] Ursache identifiziert: fehlerhafte Kotlin-String-Interpolation `$prefix_` in der Regex für SMS-/Anruflisten-Backupdateien.
+- [x] Korrektur auf `${prefix}_` vorbereitet; keine Änderung an der fachlichen Regex oder Backup-Logik.
+- [ ] Korrigierten Quellcode erfolgreich bauen und APK-Artefakt prüfen.
+- [ ] SMS-/Anruflisten-Jahresdateien auf dem Gerät in beiden Backup-Modi testen.

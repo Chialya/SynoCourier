@@ -260,3 +260,8 @@ Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder 
 - SMS-Datensatzschema bleibt unverändert. Anruflisten verwenden Formatversion 2 und ausschließlich die acht festgelegten Felder.
 - Die echte Anruflisten-Wiederherstellung ergänzt ausschließlich fehlende Einträge; vorhandene Anrufe werden nicht verändert oder gelöscht. Die Auswahl „Vollständiger Ersatz“ wird nur für die Anrufliste ausgeblendet; Signal behält beide Methoden.
 - Status: Quellcode auf `main` implementiert. Build und manuelle Geräteprüfung stehen noch aus.
+
+## Build 315 – Kotlin-Kompilierkorrektur – 07.12.2026
+- Build 315 scheiterte bei der Kotlin-Kompilierung in `MainActivity.kt`, weil die Regex-Interpolation `$prefix_` als Variablenname `prefix_` gelesen wurde.
+- Korrektur: `${prefix}_` verwenden. Die Regex-Erkennung und das Backup-Verhalten bleiben ansonsten unverändert.
+- Status: Quellcodekorrektur auf `main`; neuer Build und manuelle Geräteprüfung stehen aus.

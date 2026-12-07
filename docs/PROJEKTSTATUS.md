@@ -16,15 +16,15 @@ Stand: 07.12.2026
 - Versionsanzeige ausschließlich: `Version 3 (Build N)`
 
 ## Aktueller Git- und Quellcode-Stand
-- Baseline 1 ist `Version 3 (Build 291)`.
-- Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
-- `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
-- Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Der aktuelle Stand enthält die Korrekturen am Wiederherstellungsassistenten auf den Seiten 3, 5 und 6; Build und manuelle Geräteprüfung stehen für diese Änderungen noch aus.
-- `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
-- Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
+- Aktueller freigegebener Ausgangsstand: Version 3 (Build 306), Commit `ca8c53014412a5051bc93ae7ad35bc97dd65e631`.
+- Das GitHub-Actions-Artefakt zu Build 306 hat die ID `16067178111`; der erfolgreiche Workflow-Run ist https://github.com/Chialya/SynoCourier/actions/runs/47838152888.
+- `main` bleibt auf Build 306 unverändert. Die aktive Weiterentwicklung erfolgt auf `development/next`.
+- Build 306 enthält den siebenstufigen Wiederherstellungsassistenten; dessen tatsächliche Ausführung war zuvor simuliert.
+- Auf `development/next` ist die echte Signal-Bereitstellung für „Nur fehlende Einträge“ implementiert. SMS und Anrufliste bleiben simuliert.
+- Der Quellcode auf `development/next` ist noch nicht gebaut und nicht manuell auf dem Gerät geprüft.
+- Build 291 ist die historische Baseline 1. Der frühere Branch `milestone/v3-build-291` wurde am 07.12.2026 gelöscht; der Commit bleibt in der Git-Historie erhalten.
 
-## Build 291 – Baseline 1
+## Build 291 – historische Baseline
 - GitHub-Actions-Workflow: `SynoCourier Android APK`
 - Run-ID: `47640347863`
 - Ergebnis: erfolgreich abgeschlossen.
@@ -32,10 +32,10 @@ Stand: 07.12.2026
 - Release-APK erstellt; Signatur- und Dateigrößenprüfung erfolgreich; Artefakt hochgeladen.
 - Artefakt: `SynoCourier-APK`, ID `15983449748`, Größe 2.276.492 Bytes.
 - SHA-256: `6ca0fa2a50cc5ff6c253c854a19aa83fd8aefe5f9e99ce76ef228c94a5c3ae36`.
-- GitHub-Actions-Artefakt läuft am 05.01.2027 ab. Das betrifft nur die temporäre APK-Ablage, nicht den Quellcode oder den Meilensteinbranch.
+- GitHub-Actions-Artefakt läuft am 05.01.2027 ab. Das betrifft nur die temporäre APK-Ablage; der Build-291-Commit bleibt in der Git-Historie.
 - Eine gesonderte manuelle Geräteprüfung genau dieser Build-291-APK ist nicht bestätigt.
 - Workflow: https://github.com/Chialya/SynoCourier/actions/runs/47640347863
-- Wiederherstellungsbranch: https://github.com/Chialya/SynoCourier/tree/milestone/v3-build-291
+- Der frühere Meilensteinbranch wurde am 07.12.2026 gelöscht.
 
 ## Implementierter Funktionsstand
 - DSM-/Synology-FileStation-Anmeldung über Session-Cookie funktioniert; unnötige wiederholte Trusted-Client-/Login-Einträge wurden vermieden.
@@ -64,11 +64,11 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Keine Play-Store- oder ADB-Installation als Standardworkflow voraussetzen.
 
 ## Branch- und Wiederherstellungsstrategie
-- `main` bleibt der stabile Integrationsstand.
-- `milestone/v3-build-291` bleibt unverändert und dient ausschließlich als Rückkehrpunkt.
-- Die nächste reguläre Entwicklungsphase soll auf `development/next` stattfinden. Der Branch wird erst beim ausdrücklichen Start dieser Arbeiten angelegt.
-- Nach abgeschlossener Entwicklung, erfolgreichem Build und Prüfung werden freigegebene Änderungen gesammelt in `main` integriert.
-- Ein Fehlschlag führt nicht zu einem automatischen Reset von `main`; bei Bedarf dient der Meilensteinbranch als Basis für eine Wiederaufnahme.
+- `main` bleibt der stabile Integrationsstand und steht derzeit auf Build 306.
+- `development/next` ist der aktive Arbeitsbranch für die laufende Entwicklung.
+- Der frühere Meilensteinbranch `milestone/v3-build-291` wurde gelöscht; sein Commit bleibt in der Git-Historie erhalten.
+- Nach abgeschlossener Entwicklung, erfolgreichem Build und ausdrücklicher Freigabe werden Änderungen gesammelt in `main` integriert.
+- Ein Fehlschlag führt nicht zu einem automatischen Reset von `main`.
 
 ## Wiederherstellungsseite 4 – Berechtigungsprüfung
 - Die dynamische Berechtigungsseite ist auf `development/next` implementiert.
@@ -122,7 +122,7 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Der Informationsblock zeigt Modul, Backup-Datum und Wiederherstellungsmethode in drei linksbündigen Zeilen im Schema „Bezeichnung: Wert“ und Schriftgröße 3 (12 sp).
 - Der Informationsblock verwendet exakt den App-Hintergrundton `#FFF8F1`, nicht den Sandton der übrigen Boxen `#ECE1CE`.
 - Unter dem Informationsblock steht ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen (84 dp).
-- Beim vollständigen Ersatz sind Dreieck und Warntext rot (#B3261E); bei Zusammenführung sind beide orange (#B26A00).
+- Beim vollständigen Ersatz sind Dreieck und Warntext rot (#B3261E); bei der Methode „Nur fehlende Einträge“ sind beide orange (#B26A00).
 - Im roten Warntext wird ausschließlich „vollständig ersetzt“ fett dargestellt; an der festgelegten Stelle steht „welche“ statt „die“.
 - Zwischen Informationsblock und Warnsymbol, Warnsymbol und Warntext sowie Warntext und Swipe-Regler liegen jeweils exakt 14 dp.
 - Der Swipe-Regler ist 62 dp hoch; der gelbe Swipe-Kreis bleibt 54 dp groß. Die Abmessungen entsprechen damit wieder der gesicherten Ausführung vor der vorherigen Seite-5-Änderung.
@@ -160,3 +160,13 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Die Simulation führt ausdrücklich keine Lese-, Schreib-, Kopier- oder Löschoperationen an Gerät oder NAS aus.
 - Der Fortschritts- und Ergebniszustand bleibt vom späteren echten Wiederherstellungsprozess getrennt.
 - Status: Code und Dokumentation implementiert und committet; Build und manuelle Geräteprüfung ausstehend.
+
+
+## Aktive Signal-Wiederherstellung – 07.12.2026
+- Seite 3 heißt „Wiederherstellungsmethode“. Die verbindliche Methodenbezeichnung lautet „Nur fehlende Einträge“; abweichende Bezeichnungen werden nicht verwendet.
+- Für Signal ist zunächst ausschließlich „Nur fehlende Einträge“ verfügbar. „Vollständiger Ersatz“ wird für Signal vorerst nicht angeboten.
+- Die echte Bereitstellung kopiert vom NAS den ausgewählten datierten `signal-backup-...`-Ordner und den gemeinsamen Ordner `files` einschließlich aller Unterordner in den lokalen `SignalBackups`-Ordner.
+- Vorhandene lokale Dateien bleiben unverändert. Es werden nur fehlende Ordner und Dateien angelegt; keine vorhandenen Dateien werden überschrieben oder gelöscht.
+- Jede heruntergeladene Datei wird anhand ihrer erwarteten Größe geprüft und nach dem Schreiben lokal erneut geprüft. Unvollständige neu angelegte Dateien werden entfernt; vorhandene Dateien bleiben unberührt.
+- Nach erfolgreicher Bereitstellung startet Signal den Import selbst. SMS und Anrufliste bleiben zunächst Simulationen.
+- Status: Quellcode implementiert; Build und manuelle Geräteprüfung ausstehend.

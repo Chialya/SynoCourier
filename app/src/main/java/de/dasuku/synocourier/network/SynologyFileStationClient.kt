@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -68,6 +69,8 @@ class SynologyFileStationClient(private val context: Context, private val config
     private var authVersion = 6
     private var uploadPath = "entry.cgi"
     private var uploadVersion = 2
+    private var downloadPath = "entry.cgi"
+    private var downloadVersion = 0
     private var listPath = "entry.cgi"
     private var listVersion = 2
     private var createPath = "entry.cgi"
@@ -330,6 +333,89 @@ class SynologyFileStationClient(private val context: Context, private val config
         throw NasException("Zeitüberschreitung bei der MD5-Berechnung auf der NAS.", true)
     }
 
+    fun downloadToFile(remoteFilePath: String, destination: File, expectedSize: Long): Long {
+        requireSession()
+        if (downloadVersion < 2) {
+            throw NasException("DSM stellt die FileStation-Download-API nicht bereit.", false)
+        }
+        val sid = sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false)
+        val query = form(
+            "api" to "SYNO.FileStation.Download",
+            "version" to downloadVersion.toString(),
+            "method" to "download",
+            "path" to JSONArray().put(remoteFilePath).toString(),
+            "mode" to JSONObject.quote("download"),
+            "_sid" to sid
+        )
+        val request = requestBuilder("$downloadPath?$query").get().build()
+        BackupLog.networkRequest(context, "GET", request.url.encodedPath)
+        try {
+            val call = httpClient.newCall(request)
+            remainingTimeoutMs()?.let {
+                call.timeout().timeout(it.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+            call.execute().use { response ->
+                val body = response.body
+                    ?: throw NasException("Die NAS lieferte keinen Dateiinhalt für '$remoteFilePath'.", false)
+                val contentType = body.contentType()?.toString().orEmpty()
+                if (!response.isSuccessful || contentType.contains("application/json", ignoreCase = true) ||
+                    contentType.contains("text/html", ignoreCase = true)
+                ) {
+                    val responseText = body.string()
+                    val json = runCatching { JSONObject(responseText) }.getOrNull()
+                    if (json != null) ensureSuccess(json, "Download von '$remoteFilePath'")
+                    throw NasException(
+                        "Download von '$remoteFilePath' fehlgeschlagen (HTTP ${response.code}).",
+                        response.code >= 500
+                    )
+                }
+
+                var received = 0L
+                body.byteStream().use { input ->
+                    FileOutputStream(destination).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            received += count
+                        }
+                        output.flush()
+                        output.fd.sync()
+                    }
+                }
+                if (received != expectedSize || destination.length() != expectedSize) {
+                    throw NasException(
+                        "Download-Prüfung für '$remoteFilePath' fehlgeschlagen (erwartet $expectedSize Byte, empfangen $received Byte).",
+                        false
+                    )
+                }
+                BackupLog.event(
+                    context,
+                    "HTTP",
+                    "Download vollständig: $remoteFilePath, $received Byte, HTTP ${response.code} ${response.protocol}"
+                )
+                return received
+            }
+        } catch (e: NasException) {
+            destination.delete()
+            BackupLog.failure(context, "DOWNLOAD", e)
+            throw e
+        } catch (e: SSLException) {
+            destination.delete()
+            BackupLog.failure(context, "DOWNLOAD/TLS", e)
+            throw NasException("TLS-Fehler beim Download: ${e.message}", false, e)
+        } catch (e: SocketTimeoutException) {
+            destination.delete()
+            BackupLog.failure(context, "DOWNLOAD-TIMEOUT", e)
+            throw NasException("Zeitüberschreitung beim Download von '$remoteFilePath'.", true, e)
+        } catch (e: IOException) {
+            destination.delete()
+            BackupLog.failure(context, "DOWNLOAD/IO", e)
+            throw NasException("Download von '$remoteFilePath' fehlgeschlagen: ${e.message}", true, e)
+        }
+    }
+
     fun verifySize(remoteDirectory: String, fileName: String, expectedSize: Long): Boolean {
         if (listVersion < 1) return false
         requireSession()
@@ -373,7 +459,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.API.Info",
             "version" to "1",
             "method" to "query",
-            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize"
+            "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.Download,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize"
         )
         val response = get("$baseApiPath/query.cgi?$query")
         ensureSuccess(response, "Abfrage der DSM-API")
@@ -384,6 +470,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             ?: throw NasException("DSM stellt SYNO.API.Auth nicht bereit.", false)
         val upload = data.optJSONObject("SYNO.FileStation.Upload")
             ?: throw NasException("FileStation Upload API ist nicht verfügbar.", false)
+        val download = data.optJSONObject("SYNO.FileStation.Download")
         val list = data.optJSONObject("SYNO.FileStation.List")
         val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
         val delete = data.optJSONObject("SYNO.FileStation.Delete")
@@ -394,6 +481,10 @@ class SynologyFileStationClient(private val context: Context, private val config
         authVersion = auth.optInt("maxVersion", authVersion).coerceAtMost(6).coerceAtLeast(1)
         uploadPath = normalizeApiPath(upload.optString("path", uploadPath))
         uploadVersion = upload.optInt("maxVersion", uploadVersion).coerceAtMost(2)
+        if (download != null) {
+            downloadPath = normalizeApiPath(download.optString("path", downloadPath))
+            downloadVersion = download.optInt("maxVersion", 0).coerceAtMost(2)
+        } else downloadVersion = 0
         if (uploadVersion < 2) {
             throw NasException("Die NAS bietet keine unterstützte FileStation-Upload-API Version 2.", false)
         }

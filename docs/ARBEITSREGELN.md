@@ -22,9 +22,9 @@
 - Repository `Chialya/SynoCourier`, Branch `main`.
 - Keine zusätzlichen Forks. Entwicklungs- oder Hilfsbranches nur nach ausdrücklicher Anweisung anlegen.
 - `main` bleibt der stabile Integrationsstand; reguläre neue Quellcodeentwicklung erfolgt nicht direkt auf `main`, solange ein freigegebener Entwicklungsbranch besteht.
-- Der Meilensteinbranch `milestone/v3-build-291` ist ein unveränderter Rückkehrpunkt und darf weder für normale Entwicklung noch für Zwischenstände verwendet oder verschoben werden.
-- Für die nächste Entwicklungsphase ist `development/next` vorgesehen. Erst beim ausdrücklichen Start der nächsten Entwicklungsarbeiten anlegen; bis dahin existiert dieser Branch nicht.
-- Änderungen auf dem Entwicklungsbranch sammeln, nach Freigabe gemeinsam committen und bauen. Nach erfolgreicher Prüfung und ausdrücklicher Freigabe in `main` integrieren.
+- `milestone/v3-build-291` wurde am 07.12.2026 auf Wunsch des Nutzers gelöscht. Der zugehörige Commit bleibt in der Git-Historie erhalten; es besteht kein separater Meilensteinbranch mehr.
+- `development/next` ist der Arbeitsbranch für die laufende Entwicklungsphase. Neue Quellcodeänderungen werden dort gesammelt.
+- Änderungen nach Freigabe gemeinsam committen und bauen. Nach erfolgreicher Prüfung und ausdrücklicher Freigabe in `main` integrieren.
 - Dokumentationskorrekturen dürfen bei ausdrücklichem Auftrag direkt auf `main` erfolgen; reine Dokumentationscommits erhalten `[skip ci]`.
 - Änderungen zunächst sammeln. Nicht zwischen einzelnen Arbeitsschritten committen oder bauen.
 - Erst wenn der Nutzer ausdrücklich erklärt, dass alle Änderungen abgeschlossen sind bzw. den Build freigibt: alle freigegebenen Änderungen in EINEM Commit zusammenfassen und EINEN Build auslösen.
@@ -49,7 +49,7 @@
 
 
 ## Branch- und Meilensteinstrategie
-- `main`: stabiler Integrationsstand.
-- `milestone/v3-build-291`: unveränderter Quellcode-Rückkehrpunkt für Baseline 1.
-- `development/next`: vorgesehener Arbeitsbranch für die nächste Entwicklungsphase; erst bei deren ausdrücklichem Start anlegen.
-- Keine automatische Rücksetzung von `main`. Bei Problemen wird der Meilensteinbranch als Ausgangspunkt für eine Wiederaufnahme verwendet.
+- `main`: stabiler Integrationsstand; Build 306 bleibt bis zur ausdrücklichen Integration unverändert.
+- `development/next`: aktiver Arbeitsbranch für die laufende Entwicklungsphase.
+- Der frühere Branch `milestone/v3-build-291` wurde gelöscht. Der Build-291-Commit bleibt in der Git-Historie erhalten.
+- Keine automatische Rücksetzung von `main`. Bei Problemen werden Änderungen auf dem Arbeitsbranch geprüft und gezielt korrigiert.

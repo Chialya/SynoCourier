@@ -128,6 +128,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.backup.BackupLog
+import de.dasuku.synocourier.backup.SignalBackupRestorer
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.Notifier
@@ -2166,6 +2167,11 @@ private fun RestoreWizard(config: BackupConfig?) {
     var simulatedRestoreSuccess by remember { mutableStateOf(true) }
     var simulatedRestoreProgress by remember { mutableStateOf(0f) }
     var simulatedRestoreStage by remember { mutableStateOf("Vorbereitung …") }
+    var actualSignalRestore by remember { mutableStateOf(false) }
+    var actualRestoreError by remember { mutableStateOf("") }
+    var actualRestoreResult by remember { mutableStateOf<de.dasuku.synocourier.backup.SignalRestoreResult?>(null) }
+    var restoreCompletedFiles by remember { mutableStateOf(0) }
+    var restoreTotalFiles by remember { mutableStateOf(0) }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -2218,7 +2224,7 @@ private fun RestoreWizard(config: BackupConfig?) {
     val stepTitle = when (step) {
         0 -> "Modul auswählen"
         1 -> "Backup auswählen"
-        2 -> "Wiederherstellungsmodus"
+        2 -> "Wiederherstellungsmethode"
         3 -> "Berechtigungen"
         4 -> "Wiederherstellung starten"
         5 -> "Wiederherstellung läuft"
@@ -2250,8 +2256,52 @@ private fun RestoreWizard(config: BackupConfig?) {
     }
 
     LaunchedEffect(step) {
-        if (step == 5) {
-            simulatedRestoreProgress = 0f
+        if (step == 4 && !countdownDone) {
+            countdownValue = 10
+            repeat(10) {
+                kotlinx.coroutines.delay(1000)
+                countdownValue = (countdownValue - 1).coerceAtLeast(0)
+            }
+            countdownDone = true
+        }
+    }
+
+    LaunchedEffect(step, selectedModule, selectedBackupPath, restoreMode) {
+        if (step != 5) return@LaunchedEffect
+        simulatedRestoreProgress = 0f
+        restoreCompletedFiles = 0
+        restoreTotalFiles = 0
+        actualRestoreResult = null
+        actualRestoreError = ""
+
+        if (selectedModule == "signal" && restoreMode == "merge") {
+            actualSignalRestore = true
+            simulatedRestoreStage = "NAS-Verbindung wird aufgebaut …"
+            try {
+                val restoreConfig = config
+                    ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
+                val result = withContext(Dispatchers.IO) {
+                    SignalBackupRestorer.restore(context.applicationContext, restoreConfig, selectedBackupPath) { progress ->
+                        withContext(Dispatchers.Main) {
+                            restoreCompletedFiles = progress.completedFiles
+                            restoreTotalFiles = progress.totalFiles
+                            simulatedRestoreProgress = progress.fraction
+                            simulatedRestoreStage = progress.stage
+                        }
+                    }
+                }
+                actualRestoreResult = result
+                simulatedRestoreSuccess = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                actualRestoreError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Unbekannter Fehler bei der Signal-Wiederherstellung."
+                simulatedRestoreSuccess = false
+            }
+            step = 6
+        } else {
+            actualSignalRestore = false
             val stages = listOf(
                 0.01f to "Backup wird vorbereitet …",
                 0.20f to "Backup-Inhalt wird geprüft …",
@@ -2267,14 +2317,6 @@ private fun RestoreWizard(config: BackupConfig?) {
             }
             simulatedRestoreStage = "Simulation abgeschlossen"
             step = 6
-        }
-        if (step == 4 && !countdownDone) {
-            countdownValue = 10
-            repeat(10) {
-                kotlinx.coroutines.delay(1000)
-                countdownValue = (countdownValue - 1).coerceAtLeast(0)
-            }
-            countdownDone = true
         }
     }
 
@@ -2340,7 +2382,10 @@ private fun RestoreWizard(config: BackupConfig?) {
                             modifier = Modifier.weight(1f),
                             title = "Signal",
                             selected = selectedModule == "signal",
-                            onClick = { selectedModule = "signal" }
+                            onClick = {
+                                selectedModule = "signal"
+                                restoreMode = "merge"
+                            }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_signal),
@@ -2451,7 +2496,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 2 -> {
                     RestoreModeCard(
                         selected = restoreMode == "merge",
-                        title = if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge",
+                        title = "Nur fehlende Einträge",
                         description = if (selectedModule == "signal") {
                             "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten."
                         } else {
@@ -2461,18 +2506,16 @@ private fun RestoreWizard(config: BackupConfig?) {
                         symbol = Icons.Filled.FolderOpen,
                         onClick = { restoreMode = "merge" }
                     )
-                    RestoreModeCard(
-                        selected = restoreMode == "replace",
-                        title = "Vollständiger Ersatz",
-                        description = if (selectedModule == "signal") {
-                            "Den lokalen SignalBackups-Ordner vollständig durch den Backup-Inhalt ersetzen."
-                        } else {
-                            "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
-                        },
-                        recommended = false,
-                        symbol = Icons.Filled.Folder,
-                        onClick = { restoreMode = "replace" }
-                    )
+                    if (selectedModule != "signal") {
+                        RestoreModeCard(
+                            selected = restoreMode == "replace",
+                            title = "Vollständiger Ersatz",
+                            description = "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen.",
+                            recommended = false,
+                            symbol = Icons.Filled.Folder,
+                            onClick = { restoreMode = "replace" }
+                        )
+                    }
                     Button(
                         onClick = {
                             refreshRestoreRequirement()
@@ -2596,7 +2639,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                         }
                     } else {
                         buildAnnotatedString {
-                            append("Bei der Zusammenführung werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            if (selectedModule == "signal") {
+                                append("Bei der Methode „Nur fehlende Einträge“ werden nur fehlende Dateien ergänzt. Vorhandene Dateien bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
+                            } else {
+                                append("Bei der Methode „Nur fehlende Einträge“ werden nur fehlende Einträge ergänzt. Vorhandene Daten bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            }
                         }
                     }
                     Column(
@@ -2651,7 +2698,9 @@ private fun RestoreWizard(config: BackupConfig?) {
                         "calls" -> 8
                         else -> 24
                     }
-                    val simulatedCompleted = (simulatedTotal * simulatedRestoreProgress).toInt()
+                    val progressTotal = if (actualSignalRestore) restoreTotalFiles else simulatedTotal
+                    val progressCompleted = if (actualSignalRestore) restoreCompletedFiles
+                        else (simulatedTotal * simulatedRestoreProgress).toInt()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2674,7 +2723,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Fortschritt", style = MaterialTheme.typography.bodySmall)
-                                Text("$simulatedCompleted von $simulatedTotal", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    if (actualSignalRestore) "$progressCompleted von $progressTotal Dateien"
+                                    else "$progressCompleted von $progressTotal",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                             Box(Modifier.fillMaxWidth().height(9.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFD8E5D8))) {
                                 Box(Modifier.fillMaxWidth(simulatedRestoreProgress).height(9.dp).background(Color(0xFF35A853)))
@@ -2682,7 +2735,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                             Text("${(simulatedRestoreProgress * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                         }
                         Text(
-                            "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert.",
+                            if (actualSignalRestore) {
+                                "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
+                            } else {
+                                "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2691,7 +2748,14 @@ private fun RestoreWizard(config: BackupConfig?) {
                     }
                 }
                 6 -> {
-                    val resultText = if (simulatedRestoreSuccess) {
+                    val resultText = if (actualSignalRestore) {
+                        if (simulatedRestoreSuccess) {
+                            val result = actualRestoreResult
+                            "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
+                        } else {
+                            "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Versuch ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
+                        }
+                    } else if (simulatedRestoreSuccess) {
                         when (selectedModule) {
                             "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
                             "calls" -> "8 Anruflisteneinträge wurden wiederhergestellt. Das Backup war nicht vollständig."
@@ -2758,6 +2822,11 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 countdownDone = false
                                 countdownValue = 10
                                 swipeProgress = 0f
+                                actualSignalRestore = false
+                                actualRestoreError = ""
+                                actualRestoreResult = null
+                                restoreCompletedFiles = 0
+                                restoreTotalFiles = 0
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Abschließen") }
@@ -2775,7 +2844,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
-            if (step == 6) {
+            if (step == 6 && !actualSignalRestore) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

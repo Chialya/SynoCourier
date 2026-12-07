@@ -2,16 +2,22 @@
 
 Stand: 07.12.2026
 
-## Priorität 1 – Build 291 dauerhaft absichern und prüfen
-- [ ] Die Build-291-APK vor dem 05.01.2027 zusätzlich dauerhaft außerhalb der zeitlich begrenzten GitHub-Actions-Artefaktablage sichern.
-- [ ] Build 291 auf dem Android-Gerät als Baseline prüfen: Start, Navigation, Berechtigungsübersicht, Backup-Einstellungen, manueller Backup-Lauf und Wiederherstellungsseiten.
-- [ ] Ergebnis der manuellen Prüfung anschließend hier und in `PROJEKTSTATUS.md` dokumentieren.
+## Aktueller Stand – 07.12.2026
+- [x] Signal-Wiederherstellung für „Nur fehlende Einträge“ implementiert: ausgewählter `signal-backup-...`-Ordner plus gemeinsamer `files`-Ordner einschließlich Unterordner.
+- [x] Vorhandene lokale Dateien unverändert lassen; keine vorhandenen Dateien überschreiben oder löschen.
+- [x] Jede übertragene Datei anhand ihrer Größe prüfen.
+- [ ] Build und Signaturprüfung durchführen.
+- [ ] Auf dem Gerät mit bereits teilweise vorhandenen lokalen Dateien testen.
+- [ ] Fehler-/Abbruchfall prüfen und bestätigen, dass vorhandene lokale Dateien unverändert bleiben.
+- [ ] Nach erfolgreicher Bereitstellung Signal öffnen und den Import innerhalb von Signal durchführen.
 
-Build-291-Referenzen:
-- Quellcode-Commit: `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`
-- Workflow-Run: https://github.com/Chialya/SynoCourier/actions/runs/47640347863
-- Artefakt-ID: `15983449748`
-- Wiederherstellungsbranch: `milestone/v3-build-291`
+## Priorität 1 – Signal-Wiederherstellung prüfen
+- [ ] Den aktuellen Stand auf `development/next` bauen und Signatur sowie APK-Artefakt prüfen.
+- [ ] Signal-Wiederherstellung mit einem NAS-Backup testen, dessen datierter `signal-backup-...`-Ordner und gemeinsamer `files`-Ordner sowohl neue als auch lokal bereits vorhandene Dateien enthalten.
+- [ ] Prüfen, dass vorhandene lokale Dateien unverändert bleiben und ausschließlich fehlende Dateien ergänzt werden.
+- [ ] Fehler-/Abbruchfall testen; bereits vorhandene Dateien und bereits erfolgreich ergänzte Dateien müssen erhalten bleiben.
+- [ ] Nach erfolgreicher Bereitstellung Signal öffnen und den Import innerhalb von Signal durchführen.
+- [ ] Ergebnis der manuellen Geräteprüfung in `PROJEKTSTATUS.md` dokumentieren.
 
 ## Priorität 2 – Signal-Synchronisierung
 - [ ] Fehler bei der NAS-Neuauflistung von `/home/phonebackup/signalbackups/files/98` mit „Software caused connection abort“ anhand aktueller Logs reproduzieren und eingrenzen.
@@ -35,7 +41,6 @@ Build-291-Referenzen:
 - [ ] Prüfen, dass ein bereits aktivierter Zeitplan bei vollständig erfüllten Voraussetzungen nicht voreilig ausgesetzt wird und bei tatsächlich fehlenden Voraussetzungen gesperrt bleibt.
 - [ ] Beide Statuszeilen auf vollständige Alpha-Darstellung (0,45), weiße Symbole und deaktivierte Buttons prüfen.
 - [ ] `WRITE_CALL_LOG`-Widerrufsantrag testen: Hinweis erscheint sofort, Zeile und Button werden blass/deaktiviert, Hinweis verschwindet nach App-Neustart bei tatsächlich entzogenem Recht.
-- [ ] Den Meilensteinbranch `milestone/v3-build-291` unverändert lassen.
 - [ ] Nach erfolgreicher Prüfung und ausdrücklicher Freigabe die Änderungen in `main` integrieren.
 
 ## Prozessregeln
@@ -77,7 +82,7 @@ Build-291-Referenzen:
 ## Wiederherstellungsseite 5 – Build 303 und Layoutkorrektur
 - [ ] Weißen Informationsblock direkt unter den sechs grünen Fortschrittsbalken prüfen: Modul, Backup-Datum mit Uhrzeit und Wiederherstellungsmethode müssen der Auswahl entsprechen.
 - [ ] Warndreieck mit abgerundeter, nicht ausgefüllter Kontur und mittigem Ausrufezeichen in 84 dp prüfen.
-- [ ] Warntext und Symbolfarbe beim vollständigen Ersatz rot (#B3261E), bei Zusammenführung orange (#B26A00) prüfen.
+- [ ] Warntext und Symbolfarbe beim vollständigen Ersatz rot (#B3261E), bei der Methode „Nur fehlende Einträge“ orange (#B26A00) prüfen.
 - [ ] Beide Warntexte wortgetreu mit den freigegebenen Formulierungen vergleichen.
 - [ ] Countdown 10 bis 0 prüfen; währenddessen darf ausschließlich die 24-sp-Zahl sichtbar sein und der Wischregler erst danach bedienbar werden.
 - [ ] Nach Countdown-Ende ausschließlich „Zum Starten wischen“ mit unveränderter Schriftgröße 15 sp anzeigen.

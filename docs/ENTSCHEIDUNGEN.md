@@ -171,21 +171,20 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Diese Statusübersicht ist unabhängig von der Freigabe automatischer Backups. `BackupRuntimeSettings`, Scheduler und Worker werden dadurch nicht verändert.
 
 
-## Rückkehrpunkt Baseline 1 – Version 3 (Build 291) – 06.12.2026
+## Historische Baseline 1 – Version 3 (Build 291) – 06.12.2026
 - Der Entwicklungsstand Build 291 ist über den Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` festgelegt.
-- Der Branch `milestone/v3-build-291` dient als separater Wiederherstellungspunkt und darf nicht für normale Weiterentwicklung verwendet oder verschoben werden.
-- `main` bleibt der stabile Integrationsstand. Die nächste reguläre Entwicklungsphase erfolgt auf `development/next`; dieser Branch wird erst beim ausdrücklichen Start der nächsten Entwicklungsarbeiten angelegt.
-- Bei fehlgeschlagener Folgeentwicklung wird der Meilenstein-Branch als Basis für die Wiederaufnahme verwendet. Ein Rücksetzen von `main` erfolgt nicht automatisch; spätere Commits bleiben in der Git-Historie erhalten.
-- Das zugehörige GitHub-Actions-Artefakt ist zeitlich begrenzt und ersetzt keine zusätzliche dauerhafte APK-Sicherung.
+- Der frühere Branch `milestone/v3-build-291` wurde am 07.12.2026 gelöscht. Der Commit bleibt in der Git-Historie erhalten.
+- `main` bleibt der stabile Integrationsstand. Die laufende Entwicklung erfolgt auf `development/next`.
+- Das zugehörige GitHub-Actions-Artefakt war zeitlich begrenzt; dies betrifft nicht den Commit in der Git-Historie.
 
 
-## Branch-Strategie nach Baseline 1 – 06.12.2026
-- `main` bleibt der stabile Integrationsstand und enthält den zuletzt freigegebenen Stand.
-- `milestone/v3-build-291` ist der unveränderliche Rückkehrpunkt für Baseline 1 und darf nicht für normale Entwicklungsarbeit verwendet oder verschoben werden.
-- Für die nächste reguläre Entwicklungsphase ist `development/next` vorgesehen. Der Branch wird erst angelegt, wenn die nächste Entwicklungsphase ausdrücklich gestartet wird.
-- Neue Quellcodeänderungen werden zunächst auf dem Entwicklungsbranch gesammelt. Commit und Build erfolgen erst nach ausdrücklicher Freigabe.
+## Branch-Strategie – aktueller Stand
+- `main` bleibt der stabile Integrationsstand und steht auf Build 306.
+- `development/next` ist der aktive Arbeitsbranch für die laufende Entwicklungsphase.
+- Neue Quellcodeänderungen werden dort gesammelt. Commit und Build erfolgen erst nach ausdrücklicher Freigabe.
 - Nach erfolgreicher Prüfung und ausdrücklicher Freigabe werden die Änderungen in `main` integriert.
-- Bei Problemen erfolgt kein automatisches Zurücksetzen von `main`. Der Meilensteinbranch bleibt als Basis für eine Wiederaufnahme erhalten.
+- Bei Problemen erfolgt kein automatisches Zurücksetzen von `main`.
+- Der frühere Branch `milestone/v3-build-291` wurde gelöscht; sein Commit bleibt in der Git-Historie erhalten.
 - Dokumentationskorrekturen können bei ausdrücklichem Auftrag direkt auf `main` erfolgen; reine Dokumentationscommits sollen `[skip ci]` verwenden.
 
 ## Baseline 1 – Statusabgrenzung
@@ -267,7 +266,7 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die dynamische Überschrift „Wiederherstellung starten“ und die sechs Fortschrittsbalken bleiben unverändert.
 - Die Wartezeit-Karte wird vollständig entfernt. An ihrer Stelle steht ein mittig ausgerichtetes gelbes Warnsymbol mit 84 dp Größe.
 - Der Warntext steht mittig, rot (#B3261E) und in Schriftgröße 2 (15 sp).
-- Bei „Vollständiger Ersatz“ weist der Text ausdrücklich auf den Ersatz der vorhandenen Daten des ausgewählten Moduls bzw. des SignalBackups-Ordners und den möglichen Datenverlust hin. Bei „Zusammenführung“ wird klargestellt, dass vorhandene Daten erhalten bleiben und nur fehlende Einträge ergänzt werden.
+- Bei „Vollständiger Ersatz“ weist der Text ausdrücklich auf den Ersatz der vorhandenen Daten des ausgewählten Moduls bzw. des SignalBackups-Ordners und den möglichen Datenverlust hin. Bei „Nur fehlende Einträge“ wird klargestellt, dass vorhandene Daten erhalten bleiben und nur fehlende Einträge ergänzt werden.
 - Die bisherige weiße Erklärungskarte um den Wischregler entfällt vollständig. Der Wischregler bleibt als alleinstehendes Element bestehen.
 - Während des fünfsekündigen Countdowns wird im Wischregler eine große weiße Zahl angezeigt. Nach Ablauf erscheint „Zum Starten wischen“.
 - Der bestehende „Zurück“-Eintrag bleibt unverändert.
@@ -277,9 +276,9 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 ## Wiederherstellungsseite 5 – Informations- und Warnansicht – 06.12.2026
 - Direkt unter den sechs grünen Fortschrittsbalken und oberhalb des Warnsymbols steht ein weißer Informationsblock.
 - Der Block zeigt das ausgewählte Modul, das Datum und die Uhrzeit des ausgewählten Backups sowie die Wiederherstellungsmethode.
-- Die Methodenbezeichnungen lauten „Vollständiger Ersatz“ und „Zusammenführung“.
+- Die Methodenbezeichnungen lauten „Vollständiger Ersatz“ und „Nur fehlende Einträge“.
 - Das Warnsymbol ist ein nicht ausgefülltes Warndreieck mit abgerundeter Kontur und mittigem Ausrufezeichen, Größe 84 dp.
-- Beim vollständigen Ersatz sind Symbol und Warntext rot (#B3261E); bei Zusammenführung sind Symbol und Warntext orange (#B26A00).
+- Beim vollständigen Ersatz sind Symbol und Warntext rot (#B3261E); bei der Methode „Nur fehlende Einträge“ sind Symbol und Warntext orange (#B26A00).
 - Die Warntexte werden wortgetreu gemäß den freigegebenen Formulierungen verwendet.
 - Der Wischregler bleibt 88 dp hoch. Während des Countdowns wird ausschließlich die Countdown-Zahl angezeigt; nach Ablauf ausschließlich „Zum Starten wischen“. Kein zusätzlicher Wartetext.
 - Das Wischen führt weiterhin nur zur Testseite „Ablauf simuliert“. Eine tatsächliche Wiederherstellung, Überschreibung, Ergänzung oder Löschung von Daten ist nicht implementiert.
@@ -314,3 +313,18 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Simulation läuft ungefähr sechs Sekunden und wechselt danach automatisch auf die Ergebnisseite.
 - Alle angezeigten Fortschrittswerte sind ausdrücklich simuliert. Es werden keine Daten vom NAS gelesen und keine Daten auf Gerät oder NAS geschrieben, kopiert oder gelöscht.
 - Die sieben Fortschrittssegmente bilden die sieben Assistentenseiten ab. Während der Fortschrittssimulation ist die Rücknavigation deaktiviert.
+
+
+## Wiederherstellung – Signal zuerst aktiv, Methode „Nur fehlende Einträge“ – 07.12.2026
+- Seite 3 trägt die Überschrift „Wiederherstellungsmethode“.
+- Die Methodenbezeichnung „Nur fehlende Einträge“ ist verbindlich; abweichende Bezeichnungen sind nicht freigegeben.
+- Für Signal ist zunächst ausschließlich diese Methode verfügbar; „Vollständiger Ersatz“ wird für Signal nicht angeboten.
+- Quelle sind der ausgewählte datierte NAS-Ordner `SignalBackups/signal-backup-...` und der gemeinsame NAS-Ordner `SignalBackups/files` einschließlich sämtlicher Unterordner.
+- Ziel ist der über SAF ausgewählte lokale Ordner `SignalBackups`; relative Ordnerstruktur und Dateinamen bleiben erhalten.
+- Vorhandene lokale Dateien werden unabhängig von ihrer Größe unverändert beibehalten. Es werden ausschließlich fehlende Ordner und Dateien ergänzt.
+- Vorhandene Dateien dürfen weder überschrieben noch gelöscht werden. Bei Datei-/Ordnerkonflikten wird der Vorgang mit Fehler abgebrochen, ohne vorhandene Inhalte zu verändern.
+- Jede Datei wird zunächst vollständig in eine temporäre Cache-Datei heruntergeladen und gegen die erwartete NAS-Dateigröße geprüft. Erst danach wird sie lokal angelegt und erneut anhand der geschriebenen Größe geprüft.
+- Eine während des Schreibens neu angelegte, unvollständige Datei darf entfernt werden; bereits vorher vorhandene Dateien bleiben unangetastet.
+- Bei Fehlern bleiben bereits erfolgreich ergänzte Dateien erhalten. Ein erneuter Versuch ergänzt nur noch weiterhin fehlende Dateien.
+- Signal selbst übernimmt anschließend den Import. SynoCourier importiert keine Signal-Datenbank und startet Signal nicht automatisch.
+- SMS und Anrufliste bleiben bis zu einer gesonderten Freigabe simuliert.

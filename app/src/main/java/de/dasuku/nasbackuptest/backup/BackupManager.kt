@@ -74,7 +74,6 @@ object BackupManager {
             )
             val smsYears = if (smsEnabled) SnapshotExporter.availableYears(appContext, "sms", zone) else emptyList()
             val callYears = if (callLogEnabled) SnapshotExporter.availableYears(appContext, "calls", zone) else emptyList()
-            val years = (smsYears + callYears).distinct().sorted()
 
             val basePath = normalizeBasePath(config.targetPath)
             val exports = ArrayList<ExportFile>()
@@ -102,9 +101,17 @@ object BackupManager {
 
             val remoteSmsFiles = if (smsEnabled) moduleFiles("SMS") else emptyList()
             val remoteCallFiles = if (callLogEnabled) moduleFiles("Calls") else emptyList()
+            val currentYear = LocalDate.now(zone).year
+            val smsYearsToProcess = if (smsEnabled) {
+                yearsToProcess(smsYears, remoteSmsFiles, "sms_", currentYear, continuousBackup)
+            } else emptyList()
+            val callYearsToProcess = if (callLogEnabled) {
+                yearsToProcess(callYears, remoteCallFiles, "calls_", currentYear, continuousBackup)
+            } else emptyList()
+            val years = (smsYearsToProcess + callYearsToProcess).distinct().sorted()
 
             for (year in years) {
-                if (smsEnabled && year in smsYears) {
+                if (smsEnabled && year in smsYearsToProcess) {
                     val smsName = "sms_" + year + ".json"
                     val matching = remoteSmsFiles.firstOrNull { it.name == smsName }
                     if (matching?.isDirectory == true) {
@@ -127,7 +134,7 @@ object BackupManager {
                     }
                 }
 
-                if (callLogEnabled && year in callYears) {
+                if (callLogEnabled && year in callYearsToProcess) {
                     val callsName = "calls_" + year + ".json"
                     val matching = remoteCallFiles.firstOrNull { it.name == callsName }
                     if (matching?.isDirectory == true) {
@@ -311,6 +318,37 @@ object BackupManager {
                 client.deletePath(backup.entry.path, recursive = false)
             }
         }
+    }
+
+    /**
+     * Bestimmt die Jahresdateien für den fortlaufenden Abgleich anhand des NAS-Bestands.
+     * Existiert die Datei des aktuellen Jahres, wird nur dieses Jahr geprüft.
+     * Andernfalls wird ab dem jüngsten vorhandenen NAS-Jahr bis zum aktuellen Jahr
+     * fortgeschrieben. Ohne NAS-Jahresdatei dient der lokale Bestand als Ausgangspunkt.
+     */
+    private fun yearsToProcess(
+        localYears: List<Int>,
+        remoteFiles: List<SynologyFileStationClient.RemoteEntry>,
+        prefix: String,
+        currentYear: Int,
+        continuous: Boolean
+    ): List<Int> {
+        if (!continuous) return localYears
+        val yearPattern = Regex("^" + Regex.escape(prefix) + "(\\d{4})\\.json$")
+        val remoteYears = remoteFiles.mapNotNull { entry ->
+            val match = yearPattern.matchEntire(entry.name) ?: return@mapNotNull null
+            if (entry.isDirectory) {
+                throw IOException("NAS-Jahresdatei '${entry.name}' existiert als Ordner.")
+            }
+            match.groupValues[1].toIntOrNull()
+        }.filter { it <= currentYear }
+
+        if (currentYear in remoteYears) {
+            return localYears.filter { it == currentYear }
+        }
+
+        val startYear = remoteYears.maxOrNull() ?: localYears.minOrNull() ?: return emptyList()
+        return localYears.filter { it in startYear..currentYear }
     }
 
     private fun elapsedMs(startNanos: Long): Long =

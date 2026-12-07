@@ -149,42 +149,128 @@ object SignalBackupRestorer {
             val conflicts = directories.intersect(files.keys)
             if (conflicts.isNotEmpty()) throw IOException("Widersprüchliche Datei-/Ordnerstruktur: ${conflicts.first()}")
 
-            fun findLocal(relativePath: String): DocumentFile? {
-                var current = localRoot
-                for (segment in relativePath.split('/')) {
-                    current = current.findFile(segment) ?: return null
+            val totalFiles = files.size
+            val totalBytes = files.values.sumOf { it.size }
+
+            // SAF-Verzeichnisinhalte einmalig einlesen und während der Wiederherstellung
+            // wiederverwenden. DocumentFile.findFile() listet intern bei jedem Aufruf
+            // den gesamten Elternordner erneut auf.
+            val localDirectories = linkedMapOf("" to localRoot)
+            val localChildren = linkedMapOf<String, Map<String, DocumentFile>>()
+            var reportedLocalDirectories = 0
+            var loggedLocalDirectories = 0
+
+            fun childrenOf(relativeDirectory: String): Map<String, DocumentFile> {
+                localChildren[relativeDirectory]?.let { return it }
+                val directory = localDirectories[relativeDirectory]
+                    ?: throw IOException("Der lokale Ordner '$relativeDirectory' konnte nicht aufgelöst werden.")
+                val children = directory.listFiles().mapNotNull { child ->
+                    child.name?.let { name -> name to child }
+                }.toMap()
+                localChildren[relativeDirectory] = children
+                children.forEach { (name, child) ->
+                    if (child.isDirectory) {
+                        val childPath = if (relativeDirectory.isBlank()) name else "$relativeDirectory/$name"
+                        localDirectories.putIfAbsent(childPath, child)
+                    }
                 }
-                return current
+                val checked = localChildren.size
+                if (checked - loggedLocalDirectories >= 10) {
+                    loggedLocalDirectories = checked
+                    BackupLog.event(app, "RESTORE_LOCAL", "Lokale Ordner geprüft: $checked")
+                }
+                return children
             }
 
-            BackupLog.event(app, "RESTORE_LOCAL", "Prüfe lokale Ordner- und Dateikonflikte.")
+            fun findLocal(relativePath: String): DocumentFile? {
+                var parentPath = ""
+                var found: DocumentFile? = null
+                val segments = relativePath.split('/')
+                segments.forEachIndexed { index, segment ->
+                    found = childrenOf(parentPath)[segment] ?: return null
+                    if (index < segments.lastIndex) {
+                        if (found?.isDirectory != true) {
+                            throw IOException("Der lokale Pfad '$parentPath/$segment' ist keine Ordnerstruktur.")
+                        }
+                        parentPath = if (parentPath.isBlank()) segment else "$parentPath/$segment"
+                        localDirectories[parentPath] = found!!
+                    }
+                }
+                return found
+            }
+
+            BackupLog.event(
+                app,
+                "RESTORE_LOCAL",
+                "Starte lokale Bestandsaufnahme: ${directories.size} NAS-Ordner und ${totalFiles} Dateien."
+            )
+            onProgress(SignalRestoreProgress(0, totalFiles, 0L, totalBytes, "Lokale Ordner werden geprüft …", scannedDirectories))
+            val localScanStarted = System.nanoTime()
             directories.forEach { path ->
                 val existing = findLocal(path)
                 if (existing != null && !existing.isDirectory) {
                     throw IOException("Lokal existiert '$path' als Datei statt als Ordner. Es wurden keine Dateien übertragen.")
                 }
-                if (existing != null && !existing.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+                if (existing != null) {
+                    localDirectories[path] = existing
+                    if (!existing.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+                }
+                val checked = localChildren.size
+                if (checked - reportedLocalDirectories >= 10) {
+                    reportedLocalDirectories = checked
+                    onProgress(SignalRestoreProgress(
+                        0, totalFiles, 0L, totalBytes,
+                        "Lokale Ordner geprüft: $checked",
+                        scannedDirectories
+                    ))
+                }
             }
-            files.keys.forEach { path ->
+            BackupLog.event(
+                app,
+                "RESTORE_LOCAL",
+                "Lokale Ordnerprüfung abgeschlossen: ${localChildren.size} Verzeichnisse in ${(System.nanoTime() - localScanStarted) / 1_000_000L} ms."
+            )
+
+            val localFileScanStarted = System.nanoTime()
+            BackupLog.event(app, "RESTORE_LOCAL", "Prüfe lokale Dateikonflikte für ${totalFiles} Dateien.")
+            files.keys.forEachIndexed { index, path ->
                 val parentPath = path.substringBeforeLast('/', "")
                 val parent = if (parentPath.isBlank()) localRoot else findLocal(parentPath)
                 if (parent != null && !parent.isDirectory) throw IOException("Der lokale Elternpfad von '$path' ist keine Ordnerstruktur.")
-                val existing = parent?.findFile(path.substringAfterLast('/'))
+                val existing = if (parent == null) null else childrenOf(parentPath)[path.substringAfterLast('/')]
                 if (existing != null && !existing.isFile) throw IOException("Lokal existiert '$path' als Ordner statt als Datei.")
+                if ((index + 1) % 50 == 0 || index == files.size - 1) {
+                    val checked = index + 1
+                    onProgress(SignalRestoreProgress(
+                        0, totalFiles, 0L, totalBytes,
+                        "Lokale Dateien geprüft: $checked von ${totalFiles}",
+                        scannedDirectories
+                    ))
+                }
             }
-
-            val totalFiles = files.size
-            val totalBytes = files.values.sumOf { it.size }
-            BackupLog.event(app, "RESTORE_LOCAL", "Lokale Konfliktprüfung abgeschlossen; $totalFiles NAS-Dateien, $totalBytes Byte.")
-            onProgress(SignalRestoreProgress(0, totalFiles, 0L, totalBytes, "Backup-Struktur geprüft …"))
+            BackupLog.event(
+                app,
+                "RESTORE_LOCAL",
+                "Lokale Dateiprüfung abgeschlossen: ${totalFiles} Dateien in ${(System.nanoTime() - localFileScanStarted) / 1_000_000L} ms; ${localChildren.size} Verzeichnisse einmalig eingelesen."
+            )
+            onProgress(SignalRestoreProgress(0, totalFiles, 0L, totalBytes, "Backup-Struktur geprüft; lokale Ordner werden vorbereitet …", scannedDirectories))
 
             fun ensureDirectory(path: String): DocumentFile {
+                var currentPath = ""
                 var current = localRoot
                 for (segment in path.split('/')) {
-                    var child = current.findFile(segment)
-                    if (child == null) child = current.createDirectory(segment)
-                        ?: throw IOException("Lokaler Ordner '$path' konnte nicht angelegt werden.")
+                    val children = childrenOf(currentPath)
+                    var child = children[segment]
+                    if (child == null) {
+                        child = current.createDirectory(segment)
+                            ?: throw IOException("Lokaler Ordner '$path' konnte nicht angelegt werden.")
+                        localChildren[currentPath] = children + (segment to child)
+                        val childPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
+                        localDirectories[childPath] = child
+                    }
                     if (!child.isDirectory || !child.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+                    currentPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
+                    localDirectories[currentPath] = child
                     current = child
                 }
                 return current

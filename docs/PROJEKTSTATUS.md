@@ -265,3 +265,17 @@ Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder 
 - Build 315 scheiterte bei der Kotlin-Kompilierung in `MainActivity.kt`, weil die Regex-Interpolation `$prefix_` als Variablenname `prefix_` gelesen wurde.
 - Korrektur: `${prefix}_` verwenden. Die Regex-Erkennung und das Backup-Verhalten bleiben ansonsten unverändert.
 - Status: Quellcodekorrektur auf `main`; neuer Build und manuelle Geräteprüfung stehen aus.
+
+## Fortlaufender Jahresabgleich – NAS-basierte Jahresauswahl – 08.12.2026
+- Die Auswahl der zu prüfenden Jahre richtet sich im fortlaufenden Modus nach den tatsächlich vorhandenen Jahresdateien auf dem NAS.
+- Existiert die Jahresdatei des aktuellen Kalenderjahres, wird nur dieses Jahr fortlaufend abgeglichen.
+- Fehlt sie, wird die jüngste vorhandene Jahresdatei gesucht. Ab deren Jahr werden lokale Jahresbestände bis einschließlich des aktuellen Jahres fortgeschrieben. So werden verspätete Einträge am Jahresende auch nach einem Jahreswechsel ergänzt.
+- Existiert noch keine passende NAS-Jahresdatei, wird der lokale Bestand als Ausgangspunkt verwendet.
+- Der vollständige Jahresabgleich bleibt unverändert und verarbeitet weiterhin alle lokal vorhandenen Jahre.
+- Die Auswahl gilt unabhängig für SMS und Anrufliste anhand des jeweiligen Modulordners.
+- Status: Quellcodekorrektur implementiert; Build und manuelle Geräteprüfung stehen aus.
+
+## Anruflisten-Feldtypen – 08.12.2026
+- Die optionalen numerischen Felder `subscription_id` und `block_reason` werden bei numerischer Textdarstellung vor Validierung und Vergleich in JSON-Zahlen normalisiert.
+- Nichtnumerische Werte bleiben ungültig. Bei ungültigen vorhandenen NAS-Daten wird weiterhin abgebrochen; die bisherige Datei bleibt erhalten.
+- Status: Quellcodekorrektur implementiert; Build und manuelle Geräteprüfung stehen aus.

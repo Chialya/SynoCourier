@@ -190,10 +190,10 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Vor dem Überschreiben wird der bisherige lokale Dateiinhalt im App-Zwischenspeicher gesichert. Nach dem Schreiben wird die Dateigröße geprüft; bei einem Schreibfehler wird die vorherige Datei zurückgeschrieben. Scheitert auch die Rücksicherung, bleibt die temporäre Sicherung im App-Zwischenspeicher erhalten und der Fehler wird protokolliert.
 - Dateien, die ausschließlich lokal vorhanden sind, werden nicht gelöscht. Andere datierte `signal-backup-*`-Ordner bleiben unangetastet. Es wird kein Ordner `files` gelöscht.
 - Ergebnis und Protokoll unterscheiden ergänzte, ersetzte und unverändert gelassene Dateien.
-- Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.
+- Status: Die bisherige Implementierung mit beiden Methoden liegt auf `main` und wird durch die neue Festlegung weiter oben abgelöst. Die neue Umsetzung ist noch nicht begonnen; Build und Geräteprüfung des bisherigen Stands stehen noch aus.
 
 
-## Anruflisten-Wiederherstellung – beide Methoden aktiviert – 07.12.2026
+## Anruflisten-Wiederherstellung – bisheriger Code-Stand vor der Umstellung – 07.12.2026
 - Die echte Anruflisten-Wiederherstellung ist für „Nur fehlende Einträge“ und „Vollständiger Ersatz“ implementiert.
 - Das ausgewählte JSON-Backup aus `Calls` wird vor jeder Änderung vollständig heruntergeladen und auf Dateigröße, Format, Datensatzanzahl und Jahr geprüft. Alte Dateinamen ohne Uhrzeit und neue Dateinamen mit Uhrzeit bleiben unterstützt.
 - Datensätze werden anhand von Zeitstempel, Rufnummer, Anruftyp, Rufnummerndarstellung und Telefonkonto zugeordnet; die lokale Android-ID wird nicht als geräteübergreifender Schlüssel verwendet.

@@ -153,6 +153,7 @@ Build-291-Referenzen:
 - [ ] Für beide Backuparten zusammengesetzte Datensatzfelder und die Anzahl identischer Vorkommen berücksichtigen; gleiche Zeitstempel dürfen keine Anrufe unterschlagen.
 - [ ] Beide Backuparten: vorhandene NAS-Dateien niemals pauschal überschreiben; Upload nur bei Änderungen. Bei ungültiger/unklarer NAS-Datei abbrechen und vorhandene Daten erhalten.
 - [ ] Wiederherstellung auf das neue JSON-Format begrenzen und ausschließlich „Nur fehlende Einträge“ anbieten; vorhandene lokale Anrufe bleiben unverändert.
+- [ ] Berechtigungsablauf auf der Wiederherstellungsseite weiterhin mit `READ_CALL_LOG` und `WRITE_CALL_LOG` prüfen.
 - [ ] „Vollständiger Ersatz“ für Anruflisten aus der Wiederherstellungsauswahl entfernen; Signal-Methoden unverändert lassen.
 - [ ] Geräteprüfung: vollständiges Jahresbackup mit bereits vollständiger und unvollständiger Jahresdatei; fortlaufendes Backup mit leerer, unveränderter und zu ergänzender NAS-Datei.
 - [ ] Geräteprüfung: wiederholter Lauf ohne Duplikate, mehrere Anrufe mit gleichem Zeitstempel sowie mehrfach identische Datensatzwerte.

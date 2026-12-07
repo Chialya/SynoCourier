@@ -1,0 +1,268 @@
+package de.dasuku.synocourier.backup
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.network.SynologyFileStationClient
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.UUID
+
+data class SignalRestoreProgress(
+    val completedFiles: Int,
+    val totalFiles: Int,
+    val completedBytes: Long,
+    val totalBytes: Long,
+    val stage: String,
+    val scannedDirectories: Int = 0
+) {
+    val fraction: Float
+        get() = if (totalFiles <= 0) 0f else (completedFiles.toFloat() / totalFiles).coerceIn(0f, 1f)
+}
+
+data class SignalRestoreResult(
+    val filesAdded: Int,
+    val filesAlreadyPresent: Int,
+    val bytesAdded: Long,
+    val totalFiles: Int
+)
+
+object SignalBackupRestorer {
+    private data class RemoteFile(val remotePath: String, val size: Long)
+
+    suspend fun restore(
+        context: Context,
+        config: BackupConfig,
+        selectedBackupPath: String,
+        onProgress: suspend (SignalRestoreProgress) -> Unit
+    ): SignalRestoreResult {
+        val app = context.applicationContext
+        config.validate()
+        val basePath = BackupManager.normalizeBasePath(config.targetPath)
+        val remoteRoot = "$basePath/SignalBackups"
+        val backupName = selectedBackupPath.substringAfterLast('/').takeIf {
+            it.startsWith("signal-backup-") && !it.contains('/') && !it.contains('\\')
+        } ?: throw IOException("Der ausgewählte Signal-Backup-Ordner ist ungültig.")
+        if (selectedBackupPath.trimEnd('/') != "$remoteRoot/$backupName") {
+            throw IOException("Der ausgewählte Signal-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.")
+        }
+
+        val preferences = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
+        val rawTreeUri = preferences.getString("signal_folder_uri", null)
+            ?: throw IOException("Der lokale SignalBackups-Ordner ist nicht ausgewählt.")
+        val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
+            ?: throw IOException("Der lokale SignalBackups-Ordnerzugriff ist ungültig.")
+        if (app.contentResolver.persistedUriPermissions.none { it.uri == treeUri && it.isWritePermission }) {
+            throw IOException("Die Schreibfreigabe für den lokalen SignalBackups-Ordner fehlt.")
+        }
+        val localRoot = DocumentFile.fromTreeUri(app, treeUri)
+            ?: throw IOException("Der lokale SignalBackups-Ordner kann nicht geöffnet werden.")
+        if (!localRoot.exists() || !localRoot.isDirectory || !localRoot.canWrite() || localRoot.name != "SignalBackups") {
+            throw IOException("Der lokale Zielordner SignalBackups ist nicht vorhanden oder nicht beschreibbar.")
+        }
+
+        val client = SynologyFileStationClient(app, config)
+        try {
+            onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "NAS-Verbindung wird aufgebaut …"))
+            client.login()
+            onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "Signal-Backup wird geprüft …"))
+
+            onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "Signal-Backup-Ordner werden gesucht …"))
+            val rootEntries = client.listDirectory(remoteRoot)
+            val backupEntry = rootEntries.firstOrNull {
+                it.name == backupName && it.isDirectory && it.path.trimEnd('/') == selectedBackupPath.trimEnd('/')
+            } ?: throw IOException("Der ausgewählte Signal-Backup-Ordner ist auf dem NAS nicht mehr vorhanden.")
+            val filesEntry = rootEntries.firstOrNull { it.name == "files" && it.isDirectory }
+                ?: throw IOException("Der gemeinsame Signal-Ordner 'files' fehlt auf dem NAS.")
+
+            val directories = linkedSetOf<String>()
+            val files = linkedMapOf<String, RemoteFile>()
+            directories += backupName
+            directories += "files"
+            val visited = hashSetOf<String>()
+            var scannedDirectories = 0
+
+            suspend fun scanRemote(remoteStart: String, relativeStart: String) {
+                val pending = java.util.ArrayDeque<Pair<String, String>>()
+                pending.addLast(remoteStart to relativeStart)
+                while (pending.isNotEmpty()) {
+                    val (remoteParent, relativeParent) = pending.removeFirst()
+                    if (!visited.add(remoteParent)) throw IOException("Doppelte Ordnerreferenz im NAS-Backup.")
+                    onProgress(SignalRestoreProgress(
+                        0, 0, 0L, 0L,
+                        "NAS-Ordner wird geprüft: $relativeParent",
+                        scannedDirectories
+                    ))
+                    val entries = client.listDirectory(remoteParent)
+                    scannedDirectories++
+                    onProgress(SignalRestoreProgress(
+                        0, 0, 0L, 0L,
+                        "NAS-Ordner geprüft: $relativeParent",
+                        scannedDirectories
+                    ))
+                    for (entry in entries) {
+                        val name = entry.name
+                        if (name.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
+                            throw IOException("Ungültiger Dateiname im NAS-Backup.")
+                        }
+                        val expectedPath = "${remoteParent.trimEnd('/')}/$name"
+                        if (entry.path.trimEnd('/') != expectedPath) throw IOException("Der NAS-Pfad für '$name' ist nicht eindeutig.")
+                        val relativePath = "$relativeParent/$name"
+                        if (entry.isDirectory) {
+                            if (!directories.add(relativePath)) throw IOException("Doppelter NAS-Ordner: $relativePath")
+                            pending.addLast(entry.path to relativePath)
+                        } else if (files.put(relativePath, RemoteFile(entry.path, entry.size)) != null) {
+                            throw IOException("Doppelte NAS-Datei: $relativePath")
+                        }
+                    }
+                }
+            }
+
+            scanRemote(backupEntry.path, backupName)
+            scanRemote(filesEntry.path, "files")
+            if (files.keys.none { it.startsWith("$backupName/") }) {
+                throw IOException("Der ausgewählte Signal-Backup-Ordner enthält keine Sicherungsdateien.")
+            }
+            if (files.isEmpty()) throw IOException("Das Signal-Backup enthält keine Dateien.")
+            val conflicts = directories.intersect(files.keys)
+            if (conflicts.isNotEmpty()) throw IOException("Widersprüchliche Datei-/Ordnerstruktur: ${conflicts.first()}")
+
+            fun findLocal(relativePath: String): DocumentFile? {
+                var current = localRoot
+                for (segment in relativePath.split('/')) {
+                    current = current.findFile(segment) ?: return null
+                }
+                return current
+            }
+
+            directories.forEach { path ->
+                val existing = findLocal(path)
+                if (existing != null && !existing.isDirectory) {
+                    throw IOException("Lokal existiert '$path' als Datei statt als Ordner. Es wurden keine Dateien übertragen.")
+                }
+                if (existing != null && !existing.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+            }
+            files.keys.forEach { path ->
+                val parentPath = path.substringBeforeLast('/', "")
+                val parent = if (parentPath.isBlank()) localRoot else findLocal(parentPath)
+                if (parent != null && !parent.isDirectory) throw IOException("Der lokale Elternpfad von '$path' ist keine Ordnerstruktur.")
+                val existing = parent?.findFile(path.substringAfterLast('/'))
+                if (existing != null && !existing.isFile) throw IOException("Lokal existiert '$path' als Ordner statt als Datei.")
+            }
+
+            val totalFiles = files.size
+            val totalBytes = files.values.sumOf { it.size }
+            onProgress(SignalRestoreProgress(0, totalFiles, 0L, totalBytes, "Backup-Struktur geprüft …"))
+
+            fun ensureDirectory(path: String): DocumentFile {
+                var current = localRoot
+                for (segment in path.split('/')) {
+                    var child = current.findFile(segment)
+                    if (child == null) child = current.createDirectory(segment)
+                        ?: throw IOException("Lokaler Ordner '$path' konnte nicht angelegt werden.")
+                    if (!child.isDirectory || !child.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+                    current = child
+                }
+                return current
+            }
+
+            directories.sortedWith(compareBy<String> { it.count { c -> c == '/' } }.thenBy { it })
+                .forEach { ensureDirectory(it) }
+
+            var completed = 0
+            var completedBytes = 0L
+            var added = 0
+            var skipped = 0
+            var addedBytes = 0L
+
+            files.toSortedMap().forEach { (relativePath, remoteFile) ->
+                val parentPath = relativePath.substringBeforeLast('/', "")
+                val parent = if (parentPath.isBlank()) localRoot else ensureDirectory(parentPath)
+                val name = relativePath.substringAfterLast('/')
+                val existing = parent.findFile(name)
+                if (existing != null) {
+                    if (!existing.isFile) throw IOException("Der lokale Eintrag '$relativePath' ist keine Datei.")
+                    skipped++
+                    completed++
+                    completedBytes += remoteFile.size
+                    onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Vorhandene Datei bleibt unverändert: $relativePath"))
+                    return@forEach
+                }
+
+                val temp = File(app.cacheDir, "signal-restore-${UUID.randomUUID()}.tmp")
+                try {
+                    onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei wird geladen: $relativePath"))
+                    client.downloadToFile(remoteFile.remotePath, temp, remoteFile.size)
+                    if (!temp.isFile || temp.length() != remoteFile.size) throw IOException("Download von '$relativePath' ist unvollständig.")
+
+                    val created = parent.createFile("application/octet-stream", name)
+                    if (created == null) {
+                        if (parent.findFile(name)?.isFile == true) {
+                            skipped++
+                            completed++
+                            completedBytes += remoteFile.size
+                            onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ist inzwischen vorhanden: $relativePath"))
+                            return@forEach
+                        }
+                        throw IOException("Lokale Datei '$relativePath' konnte nicht angelegt werden.")
+                    }
+                    if (created.name != name) {
+                        created.delete()
+                        if (parent.findFile(name)?.isFile == true) {
+                            skipped++
+                            completed++
+                            completedBytes += remoteFile.size
+                            onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ist inzwischen vorhanden: $relativePath"))
+                            return@forEach
+                        }
+                        throw IOException("Der Dateisystemanbieter hat den Namen '$relativePath' unerwartet geändert.")
+                    }
+
+                    var keep = false
+                    try {
+                        val output = app.contentResolver.openOutputStream(created.uri, "w")
+                            ?: throw IOException("Schreibstream für '$relativePath' konnte nicht geöffnet werden.")
+                        var copied = 0L
+                        FileInputStream(temp).use { input ->
+                            output.use { target ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    target.write(buffer, 0, count)
+                                    copied += count
+                                }
+                                target.flush()
+                            }
+                        }
+                        if (copied != remoteFile.size || created.length() != remoteFile.size) {
+                            throw IOException("Größenprüfung der lokalen Datei '$relativePath' fehlgeschlagen.")
+                        }
+                        keep = true
+                    } finally {
+                        if (!keep) created.delete()
+                    }
+
+                    added++
+                    addedBytes += remoteFile.size
+                    completed++
+                    completedBytes += remoteFile.size
+                    onProgress(SignalRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ergänzt: $relativePath"))
+                } finally {
+                    temp.delete()
+                }
+            }
+
+            BackupLog.event(app, "RESTORE_SIGNAL", "$added Dateien ergänzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte übertragen.")
+            onProgress(SignalRestoreProgress(totalFiles, totalFiles, totalBytes, totalBytes, "Signal-Dateien erfolgreich bereitgestellt."))
+            return SignalRestoreResult(added, skipped, addedBytes, totalFiles)
+        } catch (e: Exception) {
+            BackupLog.failure(app, "RESTORE_SIGNAL", e)
+            throw e
+        } finally {
+            client.logoutQuietly()
+        }
+    }
+}

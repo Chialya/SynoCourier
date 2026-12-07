@@ -179,14 +179,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Das zugehörige GitHub-Actions-Artefakt ist zeitlich begrenzt und ersetzt keine zusätzliche dauerhafte APK-Sicherung.
 
 
-## Branch-Strategie nach Baseline 1 – 06.12.2026
-- `main` bleibt der stabile Integrationsstand und enthält den zuletzt freigegebenen Stand.
-- `milestone/v3-build-291` ist der unveränderliche Rückkehrpunkt für Baseline 1 und darf nicht für normale Entwicklungsarbeit verwendet oder verschoben werden.
-- Für die nächste reguläre Entwicklungsphase ist `development/next` vorgesehen. Der Branch wird erst angelegt, wenn die nächste Entwicklungsphase ausdrücklich gestartet wird.
-- Neue Quellcodeänderungen werden zunächst auf dem Entwicklungsbranch gesammelt. Commit und Build erfolgen erst nach ausdrücklicher Freigabe.
-- Nach erfolgreicher Prüfung und ausdrücklicher Freigabe werden die Änderungen in `main` integriert.
-- Bei Problemen erfolgt kein automatisches Zurücksetzen von `main`. Der Meilensteinbranch bleibt als Basis für eine Wiederaufnahme erhalten.
-- Dokumentationskorrekturen können bei ausdrücklichem Auftrag direkt auf `main` erfolgen; reine Dokumentationscommits sollen `[skip ci]` verwenden.
+## Arbeitsweise auf GitHub
+- Ausschließlich `main` ist Arbeits- und Integrationsbranch.
+- Keine neuen Entwicklungsbranches, Hilfsbranches, Forks oder Pull Requests anlegen.
+- Historische Branches bleiben unverändert und werden nicht für neue Arbeiten verwendet.
+- Commits und Builds erfolgen erst nach ausdrücklicher Freigabe.
 
 ## Baseline 1 – Statusabgrenzung
 - Build 291 ist als Build erfolgreich und als Quellcode-Meilenstein gesichert.
@@ -314,3 +311,12 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Die Simulation läuft ungefähr sechs Sekunden und wechselt danach automatisch auf die Ergebnisseite.
 - Alle angezeigten Fortschrittswerte sind ausdrücklich simuliert. Es werden keine Daten vom NAS gelesen und keine Daten auf Gerät oder NAS geschrieben, kopiert oder gelöscht.
 - Die sieben Fortschrittssegmente bilden die sieben Assistentenseiten ab. Während der Fortschrittssimulation ist die Rücknavigation deaktiviert.
+
+
+## Signal-Wiederherstellung – Nur fehlende Einträge
+- Die echte Wiederherstellung ist zunächst ausschließlich für Signal und die Methode „Nur fehlende Einträge“ aktiviert.
+- Quellen sind der ausgewählte datierte Ordner `SignalBackups/signal-backup-…` sowie der gemeinsame Ordner `SignalBackups/files` einschließlich benötigter Unterordner.
+- Lokal vorhandene Dateien werden niemals überschrieben. Es werden keine vorhandenen lokalen Dateien oder NAS-Backups gelöscht.
+- Downloads erfolgen zunächst in temporäre Dateien. Erst nach erfolgreicher Größenprüfung werden sie lokal angelegt und erneut geprüft. Bei Fehlern wird nur die unvollständige neu angelegte Datei entfernt; bereits vorhandene und zuvor erfolgreich ergänzte Dateien bleiben erhalten.
+- Während der Bestandsaufnahme werden geprüfte Ordner und der aktuelle Pfad fortlaufend angezeigt.
+- Ein DNS-Auflösungsfehler wird ausdrücklich als Hostnamen-/DNS-Problem gemeldet. Die App darf keine andere NAS-Adresse erraten oder automatisch einsetzen.

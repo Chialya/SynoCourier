@@ -18,10 +18,9 @@ Stand: 07.12.2026
 ## Aktueller Git- und Quellcode-Stand
 - Baseline 1 ist `Version 3 (Build 291)`.
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
-- `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
-- Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Der aktuelle Stand enthält die Korrekturen am Wiederherstellungsassistenten auf den Seiten 3, 5 und 6; Build und manuelle Geräteprüfung stehen für diese Änderungen noch aus.
-- `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
+- Build 291 bleibt der dokumentierte Baseline-Meilenstein. Der aktuelle Anwendungscode auf `main` enthält die späteren Änderungen bis zum Build-307-Quellstand sowie die nun ergänzte echte Signal-Wiederherstellung.
+- Ausschließlich `main` wird für neue Arbeiten verwendet. Es werden keine neuen Branches oder Pull Requests angelegt.
+- Historische Branches bleiben unverändert und werden nicht für neue Arbeiten verwendet.
 - Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
 ## Build 291 – Baseline 1
@@ -63,12 +62,10 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - APK-Builds sollen weiterhin als GitHub-Actions-Artefakt `SynoCourier-APK` verfügbar sein.
 - Keine Play-Store- oder ADB-Installation als Standardworkflow voraussetzen.
 
-## Branch- und Wiederherstellungsstrategie
-- `main` bleibt der stabile Integrationsstand.
-- `milestone/v3-build-291` bleibt unverändert und dient ausschließlich als Rückkehrpunkt.
-- Die nächste reguläre Entwicklungsphase soll auf `development/next` stattfinden. Der Branch wird erst beim ausdrücklichen Start dieser Arbeiten angelegt.
-- Nach abgeschlossener Entwicklung, erfolgreichem Build und Prüfung werden freigegebene Änderungen gesammelt in `main` integriert.
-- Ein Fehlschlag führt nicht zu einem automatischen Reset von `main`; bei Bedarf dient der Meilensteinbranch als Basis für eine Wiederaufnahme.
+## Arbeitsweise
+- Ausschließlich `main` ist Arbeits- und Integrationsbranch.
+- Keine neuen Entwicklungsbranches, Forks oder Pull Requests.
+- Commit und Build erfolgen erst nach ausdrücklicher Freigabe.
 
 ## Wiederherstellungsseite 4 – Berechtigungsprüfung
 - Die dynamische Berechtigungsseite ist auf `development/next` implementiert.
@@ -160,3 +157,12 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Die Simulation führt ausdrücklich keine Lese-, Schreib-, Kopier- oder Löschoperationen an Gerät oder NAS aus.
 - Der Fortschritts- und Ergebniszustand bleibt vom späteren echten Wiederherstellungsprozess getrennt.
 - Status: Code und Dokumentation implementiert und committet; Build und manuelle Geräteprüfung ausstehend.
+
+
+## Signal-Wiederherstellung – Implementierung auf main
+- Umsetzung auf `main`; Build nicht ausgelöst (`[skip ci]`).
+- Die Methode „Nur fehlende Einträge“ stellt Signal-Dateien tatsächlich aus dem ausgewählten datierten Backup-Ordner und dem gemeinsamen NAS-Ordner `files` bereit.
+- Bereits lokal vorhandene Dateien werden übersprungen und nicht überschrieben. Bei Fehlern bleiben bereits ergänzte Dateien erhalten; ein erneuter Lauf ergänzt nur noch fehlende Dateien.
+- Während der NAS-Bestandsaufnahme wird der aktuell geprüfte Ordner und die Zahl bereits geprüfter Ordner angezeigt. Die Bestandsaufnahme läuft iterativ statt rekursiv.
+- DNS-Auflösungsfehler werden als solche mit dem betroffenen NAS-Host gemeldet; die App verändert die konfigurierte Adresse nicht automatisch.
+- Code auf `main` implementiert. Build und Geräteprüfung stehen noch aus.

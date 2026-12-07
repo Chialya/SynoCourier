@@ -172,12 +172,6 @@ object SignalBackupRestorer {
                     child.name?.let { name -> name to child }
                 }.toMap()
                 localChildren[relativeDirectory] = children
-                children.forEach { (name, child) ->
-                    if (child.isDirectory) {
-                        val childPath = if (relativeDirectory.isBlank()) name else "$relativeDirectory/$name"
-                        localDirectories.putIfAbsent(childPath, child)
-                    }
-                }
                 val checked = localChildren.size
                 if (checked - loggedLocalDirectories >= 10) {
                     loggedLocalDirectories = checked
@@ -217,7 +211,6 @@ object SignalBackupRestorer {
                 }
                 if (existing != null) {
                     localDirectories[path] = existing
-                    if (!existing.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
                 }
                 val checked = localChildren.size
                 if (checked - reportedLocalDirectories >= 10) {
@@ -272,7 +265,7 @@ object SignalBackupRestorer {
                         val childPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
                         localDirectories[childPath] = child
                     }
-                    if (!child.isDirectory || !child.canWrite()) throw IOException("Der lokale Ordner '$path' ist nicht beschreibbar.")
+                    if (!child.isDirectory) throw IOException("Der lokale Pfad '$path' ist keine Ordnerstruktur.")
                     currentPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
                     localDirectories[currentPath] = child
                     current = child

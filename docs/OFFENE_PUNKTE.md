@@ -118,3 +118,13 @@ Build-291-Referenzen:
 - [ ] Bei einem Stillstand ist anhand des letzten Protokolleintrags erkennbar, welche Operation zuletzt begonnen wurde.
 - [ ] Protokoll bleibt kompakt; NAS-Dateilisten werden nicht mehr als vollständige JSON-Antworten gespeichert.
 - Status: Implementierung auf `main`; Build/Gerätetest offen.
+
+
+## Signal-Wiederherstellung – lokale Prüfung und Protokollierung
+- [ ] NAS-Bestandsaufnahme: Ordnerzähler und aktueller Ordnername ändern sich während des Scans; Log enthält nur Sammelmeldungen statt jeden einzelnen Ordner.
+- [ ] Lokale SAF-Bestandsaufnahme auf dem Gerät prüfen: Ordnerinhalte werden zwischengespeichert und nicht bei jedem Pfad erneut vollständig aufgelistet.
+- [ ] Prüfen, dass lokale Ordner- und Dateikonflikte vollständig erkannt werden und die Prüfung anschließend in den Dateiabgleich übergeht.
+- [ ] DNS-Fehler mit nicht auflösbarem Hostnamen wird zeitnah und eindeutig angezeigt.
+- [ ] Fehlende Signal-Dateien werden ergänzt; vorhandene Dateien bleiben unverändert.
+- [ ] Bei unterbrochener Verbindung bleiben bereits ergänzte Dateien erhalten; erneuter Lauf ergänzt nur fehlende Dateien.
+- Status: lokale SAF-Prüfung und kompakte NAS-Protokollierung auf `main` committet; APK-Build und Geräteprüfung offen.

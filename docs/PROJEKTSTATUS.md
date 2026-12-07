@@ -279,3 +279,10 @@ Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder 
 - Die optionalen numerischen Felder `subscription_id` und `block_reason` werden bei numerischer Textdarstellung vor Validierung und Vergleich in JSON-Zahlen normalisiert.
 - Nichtnumerische Werte bleiben ungültig. Bei ungültigen vorhandenen NAS-Daten wird weiterhin abgebrochen; die bisherige Datei bleibt erhalten.
 - Status: Quellcodekorrektur implementiert; Build und manuelle Geräteprüfung stehen aus.
+
+## Wiederherstellungsassistent – Anruflisten-Auswahl und Jahresanzeige – 08.12.2026
+- Seite 2 zeigt bei Anruflisten-Backups das Kalenderjahr aus dem Dateinamen vor dem NAS-Erstellungsdatum, z. B. „2026 - 08.12.2026 00:34“. Dadurch bleiben Jahresdateien unterscheidbar, auch wenn sie im selben Backup-Vorgang erstellt wurden.
+- Die bestehende Datums-/Uhrzeitquelle und Sortierung bleiben unverändert; die Jahresangabe ergänzt ausschließlich die sichtbare Zeile.
+- Die Methodenauswahl wird für Anruflisten vollständig übersprungen, da nur „Nur fehlende Einträge“ verfügbar ist. Der Ablauf führt direkt zur Berechtigungsprüfung oder bei bereits erfüllter Berechtigung zur Bestätigungsseite.
+- SMS- und Signal-Auswahlabläufe bleiben unverändert.
+- Status: Quellcode auf `main` implementiert; Build und manuelle Geräteprüfung stehen aus.

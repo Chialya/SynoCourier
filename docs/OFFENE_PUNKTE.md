@@ -177,3 +177,11 @@ Build-291-Referenzen:
 - [ ] Build erfolgreich abschließen und APK-Artefakt prüfen.
 - [ ] Fortlaufenden Abgleich über einen Jahreswechsel testen, einschließlich eines verspäteten Eintrags vom 31.12.
 - [ ] Anruflisten-Backup mit numerisch als Text gelieferten optionalen Feldern testen.
+
+## Wiederherstellungsassistent – Anruflisten-Auswahl und Jahresanzeige – 08.12.2026
+- [ ] Seite 2 prüfen: Anruflisten-Jahresdateien zeigen das jeweilige Jahr vor dem NAS-Erstellungsdatum, z. B. „2026 - 08.12.2026 00:34“.
+- [ ] Prüfen, dass mehrere im selben Backup-Vorgang erstellte Jahresdateien anhand des Jahres unterscheidbar sind.
+- [ ] Prüfen, dass die Methodenauswahl bei Anruflisten vollständig übersprungen wird und kein Chip „Empfohlen“ erscheint.
+- [ ] Prüfen, dass bei fehlender Berechtigung direkt die Berechtigungsseite und bei bereits erfüllter Berechtigung direkt die Bestätigungsseite folgt.
+- [ ] SMS- und Signal-Wiederherstellung weiterhin mit unverändertem Methodenauswahl-Ablauf prüfen.
+- Status: Code implementiert; Build und manuelle Geräteprüfung offen.

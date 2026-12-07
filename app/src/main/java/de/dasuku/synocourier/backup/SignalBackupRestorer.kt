@@ -291,7 +291,7 @@ object SignalBackupRestorer {
                 val parentPath = relativePath.substringBeforeLast('/', "")
                 val parent = if (parentPath.isBlank()) localRoot else ensureDirectory(parentPath)
                 val name = relativePath.substringAfterLast('/')
-                val existing = parent.findFile(name)
+                val existing = childrenOf(parentPath)[name]
                 if (existing != null) {
                     if (!existing.isFile) throw IOException("Der lokale Eintrag '$relativePath' ist keine Datei.")
                     skipped++
@@ -309,7 +309,8 @@ object SignalBackupRestorer {
 
                     val created = parent.createFile("application/octet-stream", name)
                     if (created == null) {
-                        if (parent.findFile(name)?.isFile == true) {
+                        localChildren.remove(parentPath)
+                        if (childrenOf(parentPath)[name]?.isFile == true) {
                             skipped++
                             completed++
                             completedBytes += remoteFile.size
@@ -320,7 +321,8 @@ object SignalBackupRestorer {
                     }
                     if (created.name != name) {
                         created.delete()
-                        if (parent.findFile(name)?.isFile == true) {
+                        localChildren.remove(parentPath)
+                        if (childrenOf(parentPath)[name]?.isFile == true) {
                             skipped++
                             completed++
                             completedBytes += remoteFile.size
@@ -330,6 +332,7 @@ object SignalBackupRestorer {
                         throw IOException("Der Dateisystemanbieter hat den Namen '$relativePath' unerwartet geändert.")
                     }
 
+                    localChildren[parentPath] = childrenOf(parentPath) + (name to created)
                     var keep = false
                     try {
                         val output = app.contentResolver.openOutputStream(created.uri, "w")
@@ -352,7 +355,10 @@ object SignalBackupRestorer {
                         }
                         keep = true
                     } finally {
-                        if (!keep) created.delete()
+                        if (!keep) {
+                            created.delete()
+                            localChildren[parentPath] = localChildren[parentPath].orEmpty() - name
+                        }
                     }
 
                     added++

@@ -44,9 +44,9 @@ Stand: 07.12.2026
 - Kein Textlabel.
 - Button-Abmessungen, Radius und Rahmen bleiben konstant, auch wenn die Symbolgröße verändert wird.
 
-## SMS- und Anruflisten-Backups
-- Neue Dateinamen enthalten Datum UND Uhrzeit, z. B. `SMS-Backup-2026-12-04-21-35-00` und `Call-Backup-2026-12-04-21-35-00` (konkrete interne Dateinamenskonvention im Code kann abweichen; Anzeige/Parser muss das Format korrekt unterstützen).
-- Wiederherstellung muss neue und alte Dateinamen unterstützen.
+## SMS-Backups
+- Neue Dateinamen enthalten Datum UND Uhrzeit, z. B. `SMS-Backup-2026-12-04-21-35-00`.
+- Die Wiederherstellung unterstützt bei SMS weiterhin neue und alte Dateinamen.
 - Retention:
   1. Das neueste Backup eines Tages ersetzt das vorhandene Backup desselben Tages.
   2. Backups unterschiedlicher Tage bleiben erhalten.
@@ -345,11 +345,48 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Diese Methode ist ausschließlich für Signal implementiert; andere Module behalten ihren bisherigen Ablauf.
 
 
-## Anruflisten-Wiederherstellung – beide Methoden – 07.12.2026
-- „Nur fehlende Einträge“: vorhandene passende Anrufdatensätze bleiben vollständig unverändert; nur Datensätze, die im lokalen Anrufprotokoll nicht vorhanden sind, werden eingefügt.
-- „Vollständiger Ersatz“: jeder Datensatz aus dem ausgewählten Backup wird lokal angelegt oder ein passender vorhandener Datensatz wird mit den Backup-Werten aktualisiert. Lokale Datensätze, die im ausgewählten Backup nicht enthalten sind, bleiben erhalten; es wird niemals die gesamte Anrufliste gelöscht.
-- Die Zuordnung erfolgt über Zeitstempel, Rufnummer, Anruftyp, Rufnummerndarstellung und Telefonkonto. Die lokale Provider-ID (`_id`) wird nicht als Backup-Schlüssel verwendet. Mehrfach vorkommende identische Schlüssel werden einzeln und in Reihenfolge zugeordnet.
-- Die NAS-Datei wird vor dem ersten lokalen Schreibvorgang vollständig heruntergeladen und auf Größe, Format, Jahr und Datensatzanzahl geprüft.
-- Der lokale Abgleich benötigt `READ_CALL_LOG` und `WRITE_CALL_LOG`; Seite 4 fordert beide Berechtigungen an.
-- Fehler unterbrechen den Lauf ohne absichtliche Löschung lokaler Einträge. Bereits erfolgreich eingefügte oder aktualisierte Datensätze bleiben erhalten; ein erneuter Lauf gleicht sie erneut ab.
-- Diese Implementierung betrifft ausschließlich die Anruflisten-Wiederherstellung. SMS bleibt Simulation; Signal behält seine bereits aktivierten beiden Methoden.
+## Anruflisten-Backup und -Wiederherstellung – neue Festlegung – 07.12.2026
+
+Diese Festlegung ersetzt die bisherige Anruflisten-Entscheidung mit zwei Wiederherstellungsmethoden. Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Alte Anruflisten-JSON-Formate und deren Wiederherstellung werden nicht mehr unterstützt. SMS und Signal bleiben unverändert.
+
+### JSON-Format
+Jeder Datensatz enthält ausschließlich:
+- `number`: internationale Rufnummer oder `"unknown"`, wenn keine Rufnummer verfügbar ist.
+- `date`: Unix-Zeitstempel in Millisekunden.
+- `type`: originaler Android-Anruftyp, einschließlich blockierter Anrufe.
+- `duration`: Sekunden.
+- `subject`: Anrufnotiz.
+- `subscription_id`
+- `phone_account_address`
+- `block_reason`
+
+`presentation` und alle anderen Android-Call-Log-Felder werden nicht gespeichert.
+
+### Vollständiges Backup
+- Eine JSON-Datei pro Kalenderjahr.
+- Die vorhandene Jahresdatei wird vor dem Abgleich vom NAS heruntergeladen.
+- Jeder lokale Anruf wird einzeln mit den vorhandenen Einträgen verglichen.
+- Vorhandene Einträge werden nicht erneut hinzugefügt; fehlende Einträge werden ergänzt.
+- Upload nur, wenn neue Einträge hinzukommen. Eine Jahresdatei wird niemals pauschal überschrieben.
+- Bei nicht lesbarem oder ungültigem vorhandenem Inhalt wird abgebrochen; das bestehende NAS-Backup bleibt erhalten.
+
+### Fortlaufendes Backup
+- Eine einzige, dauerhaft verwendete JSON-Datei mit stabilem Dateinamen.
+- Vor jedem Lauf wird diese Datei vom NAS heruntergeladen.
+- Der höchste `date`-Zeitstempel wird aus dem Inhalt dieser NAS-Datei ermittelt, nicht aus App-Einstellungen oder einem lokal gespeicherten Backupzeitpunkt.
+- Lokale Anrufe ab diesem Zeitstempel einschließlich des Grenzwerts werden geprüft, damit weitere Anrufe mit identischem Zeitstempel berücksichtigt werden.
+- Fehlende Datensätze werden ergänzt; Upload nur bei Änderungen. Ohne neue Einträge erfolgt kein Upload.
+- Wenn noch keine Datei existiert, wird der lokale Bestand vollständig als Ausgangsbestand geprüft.
+
+### Vergleich und Duplikate
+- Der Vergleich verwendet die gespeicherten Datensatzfelder und nicht nur den Zeitstempel.
+- Die Anzahl identischer zusammengesetzter Datensätze wird berücksichtigt. Mehrere tatsächlich vorhandene Anrufe mit identischem Zeitstempel und identischen Feldwerten müssen erhalten bleiben.
+- Für beide Backuparten gilt: nur ergänzen, niemals die vorhandene Datei pauschal ersetzen.
+
+### Wiederherstellung
+- Nur das neue JSON-Format wird unterstützt.
+- Für Anruflisten gibt es ausschließlich „Nur fehlende Einträge“.
+- Vorhandene lokale Anrufe bleiben unverändert; nur fehlende Datensätze werden eingefügt.
+- „Vollständiger Ersatz“ wird für Anruflisten nicht angeboten. Die beiden Signal-Wiederherstellungsmethoden bleiben unverändert.
+
+**Umsetzungsstatus:** beschlossen, noch nicht implementiert. Die konkreten Dateinamen werden bei der Umsetzung festgelegt.

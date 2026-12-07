@@ -52,7 +52,7 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Schriftgröße 1 und 2 jeweils 15 sp; Größe 1 immer fett (FontWeight.Bold), Größe 2 in normaler vorgesehener Stärke.
 - Wiederherstellungs-Modulkarten und ihre vier Icons unverändert nach der festgelegten Auswahlgestaltung erhalten.
 - Bearbeiten-Buttons nach der festgelegten kompakten, vollständig abgerundeten Gestaltung; neue Buttons verwenden das Standardsymbolmaß 18 dp. Bestehende ausdrücklich dokumentierte Ausnahmen bleiben bestehen.
-- SMS-/Anruflisten-Backups verwenden neue Dateinamen mit Datum und Uhrzeit; alte Backupformate müssen wiederherstellbar bleiben.
+- SMS-Backups verwenden neue Dateinamen mit Datum und Uhrzeit; die bisherige Unterstützung alter SMS-Backupformate bleibt bestehen. Für Anruflisten gilt die am 07.12.2026 neu beschlossene Formatumstellung ohne Abwärtskompatibilität.
 - Retention- und Löschregeln für SMS, Anrufliste und Signal sind verbindlich in `ENTSCHEIDUNGEN.md` festgelegt.
 
 ## Bekannte technische Rahmenbedingungen
@@ -202,3 +202,49 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Für den Abgleich werden `READ_CALL_LOG` und `WRITE_CALL_LOG` benötigt; Seite 4 prüft und fordert beide Rechte an.
 - Teilweise erfolgreich verarbeitete Datensätze bleiben bei einem Fehler erhalten; ein erneuter Lauf kann anhand derselben Zuordnung fortgesetzt werden.
 - Status: Quellcode und Dokumentation implementiert; Build und manuelle Geräteprüfung stehen noch aus.
+
+
+## Anruflisten-Backup – neues Format und inkrementeller Abgleich – 07.12.2026
+
+**Beschlossen, noch nicht implementiert.** Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Alte Anruflisten-JSON-Formate und deren Wiederherstellung müssen deshalb nicht mehr unterstützt werden. Die SMS-Backupregeln bleiben unverändert.
+
+### JSON-Datensatz
+Jeder Anruf enthält ausschließlich diese Felder:
+- `number`: internationale Rufnummer; bei nicht verfügbarer Rufnummer der Literalwert `"unknown"`.
+- `date`: Unix-Zeitstempel in Millisekunden.
+- `type`: originaler Android-Anruftyp einschließlich blockierter Anrufe.
+- `duration`: Dauer in Sekunden.
+- `subject`: Anrufnotiz.
+- `subscription_id`
+- `phone_account_address`
+- `block_reason`
+
+Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder sind ausgeschlossen.
+
+### Vollständiges Backup
+- Eine JSON-Datei je Kalenderjahr.
+- Vorhandene Jahresdatei vor dem Abgleich vom NAS herunterladen.
+- Jeden lokalen Anruf einzeln mit dem vorhandenen Dateiinhalt vergleichen.
+- Bereits vorhandene Datensätze nicht erneut hinzufügen; fehlende Datensätze ergänzen.
+- Jahresdatei nur hochladen, wenn sich ihr Inhalt geändert hat. Keine pauschale Überschreibung.
+- Bei fehlender oder nicht lesbarer/ungültiger vorhandener Datei darf ein vorhandenes NAS-Backup nicht ungesichert überschrieben werden.
+
+### Fortlaufendes Backup
+- Eine einzige dauerhaft verwendete JSON-Datei mit stabilem Dateinamen.
+- Bei jedem Lauf die vorhandene Datei vom NAS herunterladen.
+- Den höchsten `date`-Zeitstempel aus dem Dateiinhalt bestimmen; kein lokal gespeicherter letzter Backupzeitpunkt und keine App-Einstellung ist dafür maßgeblich.
+- Lokale Anrufe ab diesem Zeitstempel einschließlich des Grenzwerts prüfen, damit weitere Anrufe mit identischem Zeitstempel nicht übergangen werden.
+- Jeden Kandidaten anhand der gespeicherten Datensatzfelder mit dem NAS-Inhalt vergleichen und nur fehlende Vorkommen ergänzen.
+- Datei nur bei tatsächlichen Ergänzungen hochladen; bei unverändertem Inhalt kein Upload.
+- Ist noch keine Datei vorhanden, wird der lokale Bestand vollständig als Ausgangsbestand geprüft.
+
+### Duplikaterkennung
+- Der Vergleich basiert auf den gespeicherten Datensatzfeldern, nicht allein auf `date`.
+- Mehrfach vorkommende Datensätze mit gleichem Zeitstempel bleiben unterscheidbar.
+- Die Anzahl identischer zusammengesetzter Datensätze ist zu berücksichtigen, damit mehrere tatsächlich vorhandene Anrufe mit identischen Feldwerten nicht versehentlich zusammenfallen.
+
+### Wiederherstellung
+- Ausschließlich das neue JSON-Format unterstützen; keine Legacy-Formate für Anruflisten.
+- Für Anruflisten ausschließlich „Nur fehlende Einträge“ anbieten.
+- Vorhandene lokale Anrufe unverändert lassen und ausschließlich fehlende Datensätze ergänzen.
+- „Vollständiger Ersatz“ wird für Anruflisten entfernt. Die Signal-Wiederherstellung mit ihren beiden Methoden bleibt davon unberührt.

@@ -141,11 +141,20 @@ Build-291-Referenzen:
 - Status: Code auf `main` implementiert; Build und Geräteprüfung ausstehend.
 
 
-## Anruflisten-Wiederherstellung – Geräteprüfung
-- [ ] Methode „Nur fehlende Einträge“: bereits vorhandene Anrufe bleiben unverändert; fehlende Backup-Einträge werden ergänzt.
-- [ ] Methode „Vollständiger Ersatz“: passende vorhandene Anrufe werden mit Backup-Werten aktualisiert; fehlende werden ergänzt.
-- [ ] Lokale Anrufe, die im ausgewählten Backup nicht vorkommen, bleiben bei beiden Methoden erhalten.
-- [ ] Mehrere gleichartige Anrufe und wiederholter Lauf prüfen, damit Datensätze nicht doppelt eingefügt werden.
-- [ ] Berechtigungsseite prüft sowohl `READ_CALL_LOG` als auch `WRITE_CALL_LOG`.
-- [ ] Alte date-only- und neue Datum-Uhrzeit-Dateinamen testen.
-- Status: Code auf `main` implementiert; Build und Geräteprüfung ausstehend.
+## Anruflisten-Backup und -Wiederherstellung – neue Umsetzung
+
+**Status: Anforderungen am 07.12.2026 abgestimmt; noch nicht implementiert.** Der Nutzer löscht vor der Umstellung sämtliche bisherigen Anruflisten-Backupdateien. Keine Abwärtskompatibilität zu alten Anruflisten-JSON-Formaten erforderlich. SMS bleibt unverändert.
+
+- [ ] Call-Log-JSON auf ausschließlich `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address` und `block_reason` umstellen.
+- [ ] Rufnummer international normalisieren; bei nicht verfügbarer Rufnummer `"unknown"` speichern. `presentation` und alle übrigen Android-Call-Log-Felder weglassen.
+- [ ] Vollständiges Backup: pro Kalenderjahr eine Datei; NAS-Jahresdatei herunterladen, jeden lokalen Datensatz einzeln vergleichen, nur fehlende ergänzen und nur bei Änderung hochladen.
+- [ ] Fortlaufendes Backup: eine stabile JSON-Datei; vor jedem Lauf vom NAS herunterladen und den höchsten `date`-Wert aus deren Inhalt bestimmen.
+- [ ] Fortlaufendes Backup: lokale Anrufe ab dem ermittelten Zeitstempel einschließlich des Grenzwerts prüfen; Datensätze vergleichen und nur fehlende ergänzen. Kein lokaler „letzter Backupzeitpunkt“ als Datenquelle.
+- [ ] Für beide Backuparten zusammengesetzte Datensatzfelder und die Anzahl identischer Vorkommen berücksichtigen; gleiche Zeitstempel dürfen keine Anrufe unterschlagen.
+- [ ] Beide Backuparten: vorhandene NAS-Dateien niemals pauschal überschreiben; Upload nur bei Änderungen. Bei ungültiger/unklarer NAS-Datei abbrechen und vorhandene Daten erhalten.
+- [ ] Wiederherstellung auf das neue JSON-Format begrenzen und ausschließlich „Nur fehlende Einträge“ anbieten; vorhandene lokale Anrufe bleiben unverändert.
+- [ ] „Vollständiger Ersatz“ für Anruflisten aus der Wiederherstellungsauswahl entfernen; Signal-Methoden unverändert lassen.
+- [ ] Geräteprüfung: vollständiges Jahresbackup mit bereits vollständiger und unvollständiger Jahresdatei; fortlaufendes Backup mit leerer, unveränderter und zu ergänzender NAS-Datei.
+- [ ] Geräteprüfung: wiederholter Lauf ohne Duplikate, mehrere Anrufe mit gleichem Zeitstempel sowie mehrfach identische Datensatzwerte.
+- [ ] Geräteprüfung: Wiederherstellung ergänzt fehlende Anrufe, verändert vorhandene Anrufe nicht und bietet keinen vollständigen Ersatz an.
+

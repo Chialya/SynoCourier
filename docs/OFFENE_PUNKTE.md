@@ -169,3 +169,11 @@ Build-291-Referenzen:
 - [x] Korrektur auf `${prefix}_` vorbereitet; keine Änderung an der fachlichen Regex oder Backup-Logik.
 - [ ] Korrigierten Quellcode erfolgreich bauen und APK-Artefakt prüfen.
 - [ ] SMS-/Anruflisten-Jahresdateien auf dem Gerät in beiden Backup-Modi testen.
+
+## Fortlaufender Jahresabgleich und Anruflisten-Feldtypen – 08.12.2026
+- [x] Jahresauswahl im fortlaufenden Modus anhand der NAS-Jahresdateien festlegen: aktuelles NAS-Jahr vorhanden → nur aktuelles Jahr; andernfalls ab dem jüngsten vorhandenen NAS-Jahr bis zum aktuellen Jahr; ohne NAS-Jahresdatei lokaler Bestand als Ausgangspunkt.
+- [x] Vollständigen Jahresabgleich unverändert lassen.
+- [x] Numerische Textwerte der optionalen Anruflistenfelder `subscription_id` und `block_reason` vor Validierung und Vergleich in JSON-Zahlen normalisieren.
+- [ ] Build erfolgreich abschließen und APK-Artefakt prüfen.
+- [ ] Fortlaufenden Abgleich über einen Jahreswechsel testen, einschließlich eines verspäteten Eintrags vom 31.12.
+- [ ] Anruflisten-Backup mit numerisch als Text gelieferten optionalen Feldern testen.

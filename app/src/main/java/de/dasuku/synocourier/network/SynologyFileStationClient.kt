@@ -230,7 +230,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "method" to "list", "folder_path" to folder, "offset" to offset.toString(),
                 "limit" to "200", "filetype" to "all",
                 "additional" to JSONArray().put("size").put("time").toString()
-            ))
+            ), logHttp = false)
             ensureSuccess(response, "Ordner auflisten")
             val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
             val files = data.optJSONArray("files") ?: throw NasException("NAS-Dateiliste fehlt.", false)
@@ -532,13 +532,14 @@ class SynologyFileStationClient(private val context: Context, private val config
         return executeJson(requestBuilder(authenticatedPath).get().build())
     }
 
-    private fun post(pathAndQuery: String, body: String): JSONObject {
+    private fun post(pathAndQuery: String, body: String, logHttp: Boolean = true): JSONObject {
         val sid = sessionId
         val authenticatedBody = if (sid.isNullOrBlank()) body else "$body&${form("_sid" to sid)}"
         return executeJson(
             requestBuilder(pathAndQuery)
                 .post(authenticatedBody.toRequestBody(FORM_MEDIA_TYPE))
-                .build()
+                .build(),
+            logHttp = logHttp
         )
     }
 
@@ -554,9 +555,13 @@ class SynologyFileStationClient(private val context: Context, private val config
      * Vollständig gelesene Antworten können dadurch dieselbe TLS-Verbindung
      * für die nächste FileStation-Anfrage wiederverwenden.
      */
-    private fun executeJson(request: Request, networkErrorPrefix: String = "NAS nicht erreichbar"): JSONObject {
+    private fun executeJson(
+        request: Request,
+        networkErrorPrefix: String = "NAS nicht erreichbar",
+        logHttp: Boolean = true
+    ): JSONObject {
         val requestStarted = System.nanoTime()
-        BackupLog.networkRequest(context, request.method, request.url.encodedPath)
+        if (logHttp) BackupLog.networkRequest(context, request.method, request.url.encodedPath)
         val call = httpClient.newCall(request)
         remainingTimeoutMs()?.let { call.timeout().timeout(it.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) }
         try {
@@ -597,7 +602,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         }
     }
 
-    private fun readJson(response: Response): JSONObject {
+    private fun readJson(response: Response, logResponse: Boolean = true): JSONObject {
         val status = response.code
         val text = response.body?.byteStream()?.use { input ->
             val output = ByteArrayOutputStream()
@@ -613,7 +618,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             output.toString(StandardCharsets.UTF_8.name())
         }.orEmpty()
 
-        BackupLog.serverResponse(context, status, response.protocol.toString(), 0L, text)
+        if (logResponse) BackupLog.serverResponse(context, status, response.protocol.toString(), 0L, text)
         if (status !in 200..299) throw NasException("HTTP-Status $status von der NAS.", status >= 500)
         return try {
             JSONObject(text)

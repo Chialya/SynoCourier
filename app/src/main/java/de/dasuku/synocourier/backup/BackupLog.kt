@@ -17,14 +17,14 @@ object BackupLog {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun begin(context: Context) {
+    fun begin(context: Context, label: String = "Neuer Backup-Vorgang gestartet") {
         startedNanos = System.nanoTime()
         lastEventNanos = startedNanos
         prefs(context).edit().clear()
             .putLong(KEY_STARTED, System.currentTimeMillis())
             .putString(KEY_TEXT, "")
-            .apply()
-        event(context, "BACKUP", "Neuer Backup-Vorgang gestartet")
+            .commit()
+        event(context, "START", label)
     }
 
     fun event(context: Context, category: String, message: String) {
@@ -48,8 +48,20 @@ object BackupLog {
     }
 
     fun serverResponse(context: Context, status: Int, protocol: String, elapsedMs: Long, body: String) {
-        val safeBody = redact(body).take(8000)
-        event(context, "HTTP ←", "HTTP $status | $protocol | ${elapsedMs} ms | Antwort: $safeBody")
+        val summary = runCatching {
+            val json = JSONObject(body)
+            val data = json.optJSONObject("data")
+            val files = data?.optJSONArray("files")
+            when {
+                !json.optBoolean("success", false) ->
+                    "Fehlercode ${json.optJSONObject("error")?.optInt("code", -1) ?: -1}"
+                files != null ->
+                    "Dateiliste: ${files.length()} Einträge, insgesamt ${data?.optInt("total", -1) ?: -1}"
+                data != null -> "JSON-Antwort erfolgreich"
+                else -> "JSON-Antwort ohne Daten"
+            }
+        }.getOrElse { redact(body).take(500) }
+        event(context, "HTTP ←", "HTTP $status | $protocol | ${elapsedMs} ms | $summary")
     }
 
     fun failure(context: Context, category: String, error: Throwable) {
@@ -71,7 +83,7 @@ object BackupLog {
     private fun append(context: Context, line: String) {
         val p = prefs(context)
         val old = p.getString(KEY_TEXT, "").orEmpty()
-        p.edit().putString(KEY_TEXT, (old + line + "\n").takeLast(180_000)).apply()
+        p.edit().putString(KEY_TEXT, (old + line + "\n").takeLast(60_000)).apply()
     }
 
     private fun redact(value: String): String {

@@ -166,3 +166,11 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Während der NAS-Bestandsaufnahme wird der aktuell geprüfte Ordner und die Zahl bereits geprüfter Ordner angezeigt. Die Bestandsaufnahme läuft iterativ statt rekursiv.
 - DNS-Auflösungsfehler werden als solche mit dem betroffenen NAS-Host gemeldet; die App verändert die konfigurierte Adresse nicht automatisch.
 - Code auf `main` implementiert. Build und Geräteprüfung stehen noch aus.
+
+
+## Signal-Wiederherstellung – Diagnoseprotokoll
+- Jeder neue Backup- oder Wiederherstellungslauf beginnt mit einem vollständigen Zurücksetzen des bisherigen Protokolls. Die Bereinigung erfolgt synchron, bevor der erste neue Eintrag geschrieben wird.
+- Die Signal-Wiederherstellung protokolliert Anmeldung, NAS-Verzeichnisprüfung, Anzahl und Dauer geprüfter Ordner, erkannte Datei-/Verzeichniszahlen, lokale Konfliktprüfung, Vorbereitung lokaler Ordner, Dateiabgleich und Fehler.
+- NAS-JSON-Antworten werden kompakt zusammengefasst statt vollständig in das Protokoll geschrieben. Die maximale Protokolllänge ist auf 60.000 Zeichen begrenzt.
+- Die Log-Seite zeigt das aktuelle Vorgangsprotokoll beim Öffnen und kann es weiterhin manuell aktualisieren oder als TXT exportieren.
+- Status: Code auf `main` implementiert; Build und Geräteprüfung offen.

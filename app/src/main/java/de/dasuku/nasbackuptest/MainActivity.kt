@@ -1854,7 +1854,7 @@ private fun BackupScreen() {
             }
             if (logStartedAt > 0L) {
                 Text(
-                    "Sicherung: ${formatTimestamp(logStartedAt)}",
+                    "Vorgang: ${formatTimestamp(logStartedAt)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -1865,7 +1865,7 @@ private fun BackupScreen() {
             ) {
                 SelectionContainer {
                     Text(
-                        text = logText.ifBlank { "Noch kein Backup-Protokoll vorhanden." },
+                        text = logText.ifBlank { "Noch kein Vorgangsprotokoll vorhanden." },
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF2B2418)

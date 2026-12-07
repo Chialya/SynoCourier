@@ -110,3 +110,11 @@ Build-291-Referenzen:
 - [ ] Fehlende Signal-Dateien werden ergänzt; vorhandene Dateien bleiben unverändert.
 - [ ] Bei unterbrochener Verbindung bleiben bereits ergänzte Dateien erhalten; erneuter Lauf ergänzt nur fehlende Dateien.
 - Status: Code auf `main` implementiert; Build und Geräteprüfung offen.
+
+
+## Signal-Wiederherstellung – Diagnose
+- [ ] Nach einem Wiederherstellungslauf zeigt die Log-Seite den aktuellen Lauf ohne alte Protokolleinträge.
+- [ ] Die Logdatei enthält den letzten geprüften NAS-Ordner und den Übergang von NAS-Scan zu lokaler Prüfung und Dateiabgleich.
+- [ ] Bei einem Stillstand ist anhand des letzten Protokolleintrags erkennbar, welche Operation zuletzt begonnen wurde.
+- [ ] Protokoll bleibt kompakt; NAS-Dateilisten werden nicht mehr als vollständige JSON-Antworten gespeichert.
+- Status: Implementierung auf `main`; Build/Gerätetest offen.

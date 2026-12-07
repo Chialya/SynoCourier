@@ -39,6 +39,8 @@ object SignalBackupRestorer {
         onProgress: suspend (SignalRestoreProgress) -> Unit
     ): SignalRestoreResult {
         val app = context.applicationContext
+        BackupLog.begin(app, "Signal-Wiederherstellung gestartet")
+        BackupLog.event(app, "RESTORE_SIGNAL", "Ausgewählter NAS-Pfad: $selectedBackupPath")
         config.validate()
         val basePath = BackupManager.normalizeBasePath(config.targetPath)
         val remoteRoot = "$basePath/SignalBackups"
@@ -66,7 +68,9 @@ object SignalBackupRestorer {
         val client = SynologyFileStationClient(app, config)
         try {
             onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "NAS-Verbindung wird aufgebaut …"))
+            val loginStarted = System.nanoTime()
             client.login()
+            BackupLog.step(app, "DSM-Anmeldung für Wiederherstellung", loginStarted, "erfolgreich")
             onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "Signal-Backup wird geprüft …"))
 
             onProgress(SignalRestoreProgress(0, 0, 0L, 0L, "Signal-Backup-Ordner werden gesucht …"))
@@ -77,6 +81,7 @@ object SignalBackupRestorer {
             val filesEntry = rootEntries.firstOrNull { it.name == "files" && it.isDirectory }
                 ?: throw IOException("Der gemeinsame Signal-Ordner 'files' fehlt auf dem NAS.")
 
+            BackupLog.event(app, "RESTORE_SCAN", "Backup-Ordner gefunden; starte vollständige Bestandsaufnahme der beiden Verzeichnisbäume.")
             val directories = linkedSetOf<String>()
             val files = linkedMapOf<String, RemoteFile>()
             directories += backupName
@@ -90,6 +95,8 @@ object SignalBackupRestorer {
                 while (pending.isNotEmpty()) {
                     val (remoteParent, relativeParent) = pending.removeFirst()
                     if (!visited.add(remoteParent)) throw IOException("Doppelte Ordnerreferenz im NAS-Backup.")
+                    val directoryStarted = System.nanoTime()
+                    BackupLog.event(app, "RESTORE_SCAN", "Prüfe Ordner ${scannedDirectories + 1}: $relativeParent")
                     onProgress(SignalRestoreProgress(
                         0, 0, 0L, 0L,
                         "NAS-Ordner wird geprüft: $relativeParent",
@@ -97,6 +104,13 @@ object SignalBackupRestorer {
                     ))
                     val entries = client.listDirectory(remoteParent)
                     scannedDirectories++
+                    val directoryFiles = entries.count { !it.isDirectory }
+                    val directoryFolders = entries.size - directoryFiles
+                    BackupLog.event(
+                        app,
+                        "RESTORE_SCAN",
+                        "Ordner $scannedDirectories geprüft: $relativeParent – $directoryFiles Dateien, $directoryFolders Unterordner, ${(System.nanoTime() - directoryStarted) / 1_000_000L} ms"
+                    )
                     onProgress(SignalRestoreProgress(
                         0, 0, 0L, 0L,
                         "NAS-Ordner geprüft: $relativeParent",
@@ -122,6 +136,12 @@ object SignalBackupRestorer {
 
             scanRemote(backupEntry.path, backupName)
             scanRemote(filesEntry.path, "files")
+            BackupLog.event(
+                app,
+                "RESTORE_SCAN",
+                "NAS-Bestandsaufnahme abgeschlossen: $scannedDirectories Ordner, ${files.size} Dateien, ${directories.size} Verzeichnisse."
+            )
+            onProgress(SignalRestoreProgress(0, files.size, 0L, files.values.sumOf { it.size }, "NAS-Bestandsaufnahme abgeschlossen; lokale Dateien werden geprüft …", scannedDirectories))
             if (files.keys.none { it.startsWith("$backupName/") }) {
                 throw IOException("Der ausgewählte Signal-Backup-Ordner enthält keine Sicherungsdateien.")
             }
@@ -137,6 +157,7 @@ object SignalBackupRestorer {
                 return current
             }
 
+            BackupLog.event(app, "RESTORE_LOCAL", "Prüfe lokale Ordner- und Dateikonflikte.")
             directories.forEach { path ->
                 val existing = findLocal(path)
                 if (existing != null && !existing.isDirectory) {
@@ -154,6 +175,7 @@ object SignalBackupRestorer {
 
             val totalFiles = files.size
             val totalBytes = files.values.sumOf { it.size }
+            BackupLog.event(app, "RESTORE_LOCAL", "Lokale Konfliktprüfung abgeschlossen; $totalFiles NAS-Dateien, $totalBytes Byte.")
             onProgress(SignalRestoreProgress(0, totalFiles, 0L, totalBytes, "Backup-Struktur geprüft …"))
 
             fun ensureDirectory(path: String): DocumentFile {
@@ -168,8 +190,10 @@ object SignalBackupRestorer {
                 return current
             }
 
+            BackupLog.event(app, "RESTORE_LOCAL", "Fehlende lokale Verzeichnisse werden vorbereitet.")
             directories.sortedWith(compareBy<String> { it.count { c -> c == '/' } }.thenBy { it })
                 .forEach { ensureDirectory(it) }
+            BackupLog.event(app, "RESTORE_LOCAL", "Lokale Verzeichnisstruktur ist vorbereitet; Datei-Abgleich beginnt.")
 
             var completed = 0
             var completedBytes = 0L
@@ -178,6 +202,9 @@ object SignalBackupRestorer {
             var addedBytes = 0L
 
             files.toSortedMap().forEach { (relativePath, remoteFile) ->
+                if (completed == 0 || completed % 25 == 0) {
+                    BackupLog.event(app, "RESTORE_FILES", "Dateiabgleich: $completed von $totalFiles bearbeitet; nächster Eintrag: $relativePath")
+                }
                 val parentPath = relativePath.substringBeforeLast('/', "")
                 val parent = if (parentPath.isBlank()) localRoot else ensureDirectory(parentPath)
                 val name = relativePath.substringAfterLast('/')
@@ -255,13 +282,14 @@ object SignalBackupRestorer {
                 }
             }
 
-            BackupLog.event(app, "RESTORE_SIGNAL", "$added Dateien ergänzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte übertragen.")
+            BackupLog.event(app, "RESTORE_SIGNAL", "Wiederherstellung abgeschlossen: $added Dateien ergänzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte übertragen; $totalFiles Dateien insgesamt.")
             onProgress(SignalRestoreProgress(totalFiles, totalFiles, totalBytes, totalBytes, "Signal-Dateien erfolgreich bereitgestellt."))
             return SignalRestoreResult(added, skipped, addedBytes, totalFiles)
         } catch (e: Exception) {
             BackupLog.failure(app, "RESTORE_SIGNAL", e)
             throw e
         } finally {
+            BackupLog.event(app, "RESTORE_SIGNAL", "Vorgang beendet.")
             client.logoutQuietly()
         }
     }

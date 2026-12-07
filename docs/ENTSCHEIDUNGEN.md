@@ -320,3 +320,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Downloads erfolgen zunächst in temporäre Dateien. Erst nach erfolgreicher Größenprüfung werden sie lokal angelegt und erneut geprüft. Bei Fehlern wird nur die unvollständige neu angelegte Datei entfernt; bereits vorhandene und zuvor erfolgreich ergänzte Dateien bleiben erhalten.
 - Während der Bestandsaufnahme werden geprüfte Ordner und der aktuelle Pfad fortlaufend angezeigt.
 - Ein DNS-Auflösungsfehler wird ausdrücklich als Hostnamen-/DNS-Problem gemeldet. Die App darf keine andere NAS-Adresse erraten oder automatisch einsetzen.
+
+
+## Diagnoseprotokoll für Backup und Wiederherstellung
+- Vor jedem neuen Backup- oder Wiederherstellungslauf werden alte Protokolleinträge vollständig entfernt. Der Startzeitpunkt und die erste Startmeldung gehören zum neuen Lauf.
+- Die Signal-Wiederherstellung protokolliert nachvollziehbare Phasen und NAS-Ordnerpfade, damit ein Abbruch/Stillstand auf den letzten begonnenen Schritt eingegrenzt werden kann.
+- Große NAS-JSON-Antworten werden nicht vollständig gespeichert. Dateilisten werden nur mit Eintragszahl und Gesamtzahl zusammengefasst; sonstige Antworten werden auf höchstens 500 Zeichen gekürzt.
+- Die gesamte gespeicherte Protokolllänge ist auf 60.000 Zeichen begrenzt.
+- Die Log-Seite verwendet die neutrale Bezeichnung „Vorgang“ statt ausschließlich „Sicherung“, da sie Backup- und Wiederherstellungsprotokolle enthält.

@@ -571,8 +571,8 @@ class SynologyFileStationClient(private val context: Context, private val config
                     Log.i("SynologyFileStation", "Ausgehandeltes HTTP-Protokoll: $protocol")
                     loggedHttpProtocol = protocol
                 }
-                val result = readJson(response)
-                BackupLog.event(context, "HTTP", "Antwort vollständig verarbeitet: ${response.code} $protocol, ${(System.nanoTime() - requestStarted) / 1_000_000L} ms")
+                val result = readJson(response, logHttp)
+                if (logHttp) BackupLog.event(context, "HTTP", "Antwort vollständig verarbeitet: ${response.code} $protocol, ${(System.nanoTime() - requestStarted) / 1_000_000L} ms")
                 return result
             }
         } catch (e: NasException) {

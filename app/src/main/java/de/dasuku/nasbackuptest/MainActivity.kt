@@ -2164,6 +2164,8 @@ private fun RestoreWizard(config: BackupConfig?) {
     var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
     var simulatedRestoreSuccess by remember { mutableStateOf(true) }
+    var simulatedRestoreProgress by remember { mutableStateOf(0f) }
+    var simulatedRestoreStage by remember { mutableStateOf("Vorbereitung …") }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -2219,6 +2221,7 @@ private fun RestoreWizard(config: BackupConfig?) {
         2 -> "Wiederherstellungsmodus"
         3 -> "Berechtigungen"
         4 -> "Wiederherstellung starten"
+        5 -> "Wiederherstellung läuft"
         else -> "Wiederherstellung"
     }
 
@@ -2247,6 +2250,24 @@ private fun RestoreWizard(config: BackupConfig?) {
     }
 
     LaunchedEffect(step) {
+        if (step == 5) {
+            simulatedRestoreProgress = 0f
+            val stages = listOf(
+                0.01f to "Backup wird vorbereitet …",
+                0.20f to "Backup-Inhalt wird geprüft …",
+                0.42f to "Einträge werden abgeglichen …",
+                0.68f to "Daten werden übertragen (Simulation) …",
+                0.90f to "Abschluss wird vorbereitet …"
+            )
+            repeat(50) { index ->
+                kotlinx.coroutines.delay(120)
+                simulatedRestoreProgress = (index + 1) / 50f
+                simulatedRestoreStage = stages.lastOrNull { simulatedRestoreProgress >= it.first }?.second
+                    ?: stages.first().second
+            }
+            simulatedRestoreStage = "Simulation abgeschlossen"
+            step = 6
+        }
         if (step == 4 && !countdownDone) {
             countdownValue = 10
             repeat(10) {
@@ -2272,7 +2293,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                repeat(6) { index ->
+                repeat(7) { index ->
                     Box(
                         Modifier
                             .weight(1f)
@@ -2616,11 +2637,60 @@ private fun RestoreWizard(config: BackupConfig?) {
                             countdownValue = countdownValue,
                             progress = swipeProgress,
                             onProgressChange = { swipeProgress = it },
-                            onComplete = { step = 5 }
+                            onComplete = {
+                                simulatedRestoreProgress = 0f
+                                simulatedRestoreStage = "Vorbereitung …"
+                                step = 5
+                            }
                         )
                     }
                 }
                 5 -> {
+                    val simulatedTotal = when (selectedModule) {
+                        "sms" -> 12
+                        "calls" -> 8
+                        else -> 24
+                    }
+                    val simulatedCompleted = (simulatedTotal * simulatedRestoreProgress).toInt()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow("Methode", if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge")
+                            }
+                        }
+                        CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
+                        Text("Wiederherstellung läuft", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Text(simulatedRestoreStage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Fortschritt", style = MaterialTheme.typography.bodySmall)
+                                Text("$simulatedCompleted von $simulatedTotal", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Box(Modifier.fillMaxWidth().height(9.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFD8E5D8))) {
+                                Box(Modifier.fillMaxWidth(simulatedRestoreProgress).height(9.dp).background(Color(0xFF35A853)))
+                            }
+                            Text("${(simulatedRestoreProgress * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                        }
+                        Text(
+                            "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert.",
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                6 -> {
                     val resultText = if (simulatedRestoreSuccess) {
                         when (selectedModule) {
                             "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
@@ -2679,6 +2749,8 @@ private fun RestoreWizard(config: BackupConfig?) {
                         Button(
                             onClick = {
                                 step = 0
+                                simulatedRestoreProgress = 0f
+                                simulatedRestoreStage = "Vorbereitung …"
                                 selectedModule = ""
                                 restoreBackups = emptyList()
                                 selectedBackupPath = ""
@@ -2694,16 +2766,16 @@ private fun RestoreWizard(config: BackupConfig?) {
             }
 
             Text(
-                if (step == 5) "zurück" else "Zurück",
+                if (step >= 5) "zurück" else "Zurück",
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = 12.dp)
-                    .alpha(if (step == 5) 0.45f else if (step >= 1) 1f else 0.38f)
+                    .alpha(if (step >= 5) 0.45f else if (step >= 1) 1f else 0.38f)
                     .then(if (step in 1..4) Modifier.clickable { step -= 1 } else Modifier),
-                color = if (step == 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
-            if (step == 5) {
+            if (step == 6) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

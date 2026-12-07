@@ -151,3 +151,12 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - „zurück“ ist auf Seite 6 ausgegraut und funktionslos. Darunter befindet sich ein Schalter zum manuellen Wechsel zwischen Erfolg und Fehler.
 - Die vorhandenen SMS-Hinweise zum Zurückstellen der Standard-SMS-App bleiben erhalten.
 - Status: Code und Dokumentation auf `development/next` committet; Build/Signaturprüfung und manuelle Geräteprüfung für diesen Stand noch ausstehend.
+
+
+## Wiederherstellungsassistent – simulierte Fortschrittsseite – 07.12.2026
+- Zwischen der Bestätigungsseite 5 und der bisherigen Ergebnismeldung ist eine neue Seite 6 „Wiederherstellung läuft“ eingefügt.
+- Die Fortschrittsseite zeigt den identischen Informationsblock (Modul, Backup-Datum, Methode), einen animierten Ladekreis, einen zeitlich simulierten Fortschrittsbalken, Prozentwert und modulabhängigen Eintragszähler.
+- Der Simulationsablauf dauert ungefähr sechs Sekunden und wechselt anschließend automatisch zur Ergebnismeldung auf Seite 7.
+- Die Simulation führt ausdrücklich keine Lese-, Schreib-, Kopier- oder Löschoperationen an Gerät oder NAS aus.
+- Der Fortschritts- und Ergebniszustand bleibt vom späteren echten Wiederherstellungsprozess getrennt.
+- Status: Code und Dokumentation implementiert und committet; Build und manuelle Geräteprüfung ausstehend.

@@ -306,3 +306,11 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Auf Seite 6 ist „zurück“ klein, ausgegraut und funktionslos. Direkt darunter steht ein Schalter, mit dem die Ergebnisansicht manuell zwischen Erfolg und Fehler umgeschaltet wird.
 - Die vorhandenen SMS-Hinweise zum Zurückstellen der vorherigen Standard-SMS-App bleiben erhalten.
 - Die Simulation führt weiterhin keine Datenänderungen auf dem Gerät oder NAS aus.
+
+
+## Wiederherstellungsassistent – Fortschrittssimulation – 07.12.2026
+- Nach Bestätigung über den Swipe-Regler wird eine zusätzliche Seite 6 „Wiederherstellung läuft“ angezeigt; die bisherige Ergebnismeldung rückt auf Seite 7.
+- Die Seite zeigt den Informationsblock mit Modul, Backup-Datum und Methode, einen animierten Ladekreis, einen Fortschrittsbalken, Prozentwert, Statusphase und einen modulabhängigen simulierten Eintragszähler.
+- Die Simulation läuft ungefähr sechs Sekunden und wechselt danach automatisch auf die Ergebnisseite.
+- Alle angezeigten Fortschrittswerte sind ausdrücklich simuliert. Es werden keine Daten vom NAS gelesen und keine Daten auf Gerät oder NAS geschrieben, kopiert oder gelöscht.
+- Die sieben Fortschrittssegmente bilden die sieben Assistentenseiten ab. Während der Fortschrittssimulation ist die Rücknavigation deaktiviert.

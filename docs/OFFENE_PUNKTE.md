@@ -98,3 +98,12 @@ Build-291-Referenzen:
 - [ ] „zurück“ auf Seite 6 muss ausgegraut und ohne Funktion sein; der Schalter darunter muss bedienbar bleiben.
 - [ ] Vorhandene SMS-Hinweise zum Zurückstellen der Standard-SMS-App prüfen.
 - Status: Code implementiert; Build/Signaturprüfung und manuelle Geräteprüfung ausstehend.
+
+
+## Wiederherstellungsassistent – Fortschrittsseite
+- [ ] Neue Seite 6 nach dem Swipe auf Seite 5 prüfen: Ladekreis, Fortschrittsbalken, Prozentwert und modulabhängiger Zähler.
+- [ ] Prüfen, dass der Simulationslauf automatisch zur bisherigen Ergebnismeldung auf Seite 7 wechselt.
+- [ ] Erfolg-/Fehlerumschalter auf Seite 7 prüfen.
+- [ ] Sicherstellen, dass während und nach der Simulation keinerlei Gerätedaten oder NAS-Daten verändert werden.
+- [ ] Prüfen, dass der Zurück-Eintrag während des Fortschritts und auf der Ergebnisseite deaktiviert bleibt.
+- Status: Code committed; Build und manuelle Geräteprüfung ausstehend.

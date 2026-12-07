@@ -85,3 +85,16 @@ Build-291-Referenzen:
 - [ ] Bestätigen, dass das Wischen weiterhin nur „Ablauf simuliert“ öffnet und keinerlei Daten auf dem Handy oder NAS verändert.
 - Quellcode vor der Änderung: `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
 - Status der Korrektur vom 07.12.2026: Code implementiert und committet; Build ausstehend; manuelle Geräteprüfung offen.
+
+
+## Wiederherstellungsassistent – Ergebnisgestaltung Seiten 3, 5 und 6
+- [ ] Seite 3 prüfen: Die zusätzliche Zeile „Ausgewähltes Backup: Datum Uhrzeit“ ist entfernt; Auswahlkarten und übriges Layout bleiben unverändert.
+- [ ] Seite 5 prüfen: dritte Informationszeile lautet „Methode: Nur fehlende Einträge“ bzw. „Methode: Vollständiger Ersatz“.
+- [ ] Seite 6 prüfen: oberer Informationsblock entspricht Seite 5; kein doppelter unterer Informationsblock und keine Testmodus-Abschlusszeile.
+- [ ] Erfolg und Fehler über den Schalter unter „zurück“ manuell umschalten.
+- [ ] Erfolgssymbol (grünes Häkchen) und Fehlersymbol (rotes X) auf gleiche Größe, Position und Abstände prüfen.
+- [ ] Ergebnistext für SMS, Anrufliste sowie Dateien (Signal/WhatsApp) prüfen; Beispielanzahlen und Backup-Vollständigkeit sind simuliert.
+- [ ] Fehlertext prüfen: modulbezogene Fehlermeldung und Hinweis, die Log-Datei an den Ersteller zu senden.
+- [ ] „zurück“ auf Seite 6 muss ausgegraut und ohne Funktion sein; der Schalter darunter muss bedienbar bleiben.
+- [ ] Vorhandene SMS-Hinweise zum Zurückstellen der Standard-SMS-App prüfen.
+- Status: Code implementiert; Build/Signaturprüfung und manuelle Geräteprüfung ausstehend.

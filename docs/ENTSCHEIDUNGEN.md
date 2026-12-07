@@ -294,3 +294,15 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Der Countdown beträgt zehn Sekunden. Währenddessen wird ausschließlich die Countdown-Zahl angezeigt; ihre Schriftgröße beträgt 24 sp. Danach erscheint ausschließlich „Zum Starten wischen“ mit unveränderter Schriftgröße 15 sp.
 - Diese Festlegung ersetzt für die genannten Eigenschaften die früheren Angaben zum Sandton im Informationsblock, zum 54-dp-Swipe-Regler und zum zusätzlichen Abstand vor dem Swipe-Regler.
 - Der Swipe führt weiterhin ausschließlich zum Testschritt „Ablauf simuliert“; eine echte Datenwiederherstellung ist nicht implementiert.
+
+
+## Wiederherstellungsassistent – Ergebnisgestaltung – 07.12.2026
+- Seite 3 zeigt oberhalb der Auswahlkarten keine zusätzliche Zeile „Ausgewähltes Backup: Datum Uhrzeit“.
+- Auf Seite 5 lautet die dritte Informationszeile „Methode: Nur fehlende Einträge“ oder „Methode: Vollständiger Ersatz“.
+- Seite 6 verwendet denselben oberen Informationsblock wie Seite 5: Modul, Backup-Datum und Methode. Ein zweiter Informationsblock und die bisherige Testmodus-Abschlusszeile entfallen.
+- Das Ergebnis steht unter dem Informationsblock als großes Symbol mit Beschreibungstext. Erfolg: grünes Häkchen; Fehler: rotes X. Beide Symbole haben dieselbe Größe (76 dp), Position und Abstände.
+- Der Erfolgstext unterscheidet SMS-Einträge, Anruflisteneinträge und Dateien. Signal und WhatsApp gehören zur Dateivariante. Anzahl und Vollständigkeit des Backups sind während der Designphase frei simulierte Beispieldaten.
+- Der Fehlertext benennt die betroffene Datenart und fordert zum Senden der Log-Datei an den Ersteller auf.
+- Auf Seite 6 ist „zurück“ klein, ausgegraut und funktionslos. Direkt darunter steht ein Schalter, mit dem die Ergebnisansicht manuell zwischen Erfolg und Fehler umgeschaltet wird.
+- Die vorhandenen SMS-Hinweise zum Zurückstellen der vorherigen Standard-SMS-App bleiben erhalten.
+- Die Simulation führt weiterhin keine Datenänderungen auf dem Gerät oder NAS aus.

@@ -90,6 +90,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -2162,6 +2163,7 @@ private fun RestoreWizard(config: BackupConfig?) {
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
+    var simulatedRestoreSuccess by remember { mutableStateOf(true) }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -2207,6 +2209,7 @@ private fun RestoreWizard(config: BackupConfig?) {
         "sms" -> "SMS"
         "calls" -> "Anrufliste"
         "signal" -> "Signal"
+        "whatsapp" -> "WhatsApp"
         else -> "Modul"
     }
     val selectedBackup = restoreBackups.firstOrNull { it.path == selectedBackupPath }
@@ -2216,7 +2219,7 @@ private fun RestoreWizard(config: BackupConfig?) {
         2 -> "Wiederherstellungsmodus"
         3 -> "Berechtigungen"
         4 -> "Wiederherstellung starten"
-        else -> "Ablauf simuliert"
+        else -> "Wiederherstellung"
     }
 
     LaunchedEffect(step, selectedModule, config) {
@@ -2425,7 +2428,6 @@ private fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 2 -> {
-                    Text("Ausgewähltes Backup: ${selectedBackup?.displayTimestamp.orEmpty()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     RestoreModeCard(
                         selected = restoreMode == "merge",
                         title = if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge",
@@ -2593,8 +2595,8 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 RestoreInfoRow("Modul", moduleLabel)
                                 RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
                                 RestoreInfoRow(
-                                    "Wiederherstellungsmethode",
-                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Zusammenführung"
+                                    "Methode",
+                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge"
                                 )
                             }
                         }
@@ -2619,62 +2621,104 @@ private fun RestoreWizard(config: BackupConfig?) {
                     }
                 }
                 5 -> {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = "Simuliert", tint = Color(0xFF2E7D32), modifier = Modifier.size(26.dp))
-                        Text("Ablauf simuliert", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            RestoreResultRow(moduleLabel, "Nur simuliert")
-                            Text(
-                                "Ausgewähltes Backup: ${selectedBackup?.displayTimestamp.orEmpty()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "Modus: ${if (restoreMode == "merge") if (selectedModule == "signal") "Zusammenführung" else "Nur fehlende Einträge" else "Vollständiger Ersatz"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    val resultText = if (simulatedRestoreSuccess) {
+                        when (selectedModule) {
+                            "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
+                            "calls" -> "8 Anruflisteneinträge wurden wiederhergestellt. Das Backup war nicht vollständig."
+                            "signal", "whatsapp" -> "24 Dateien wurden wiederhergestellt. Das Backup war vollständig."
+                            else -> "Die Wiederherstellung wurde erfolgreich abgeschlossen."
+                        }
+                    } else {
+                        when (selectedModule) {
+                            "sms" -> "Die SMS-Einträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
+                            "calls" -> "Die Anruflisteneinträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
+                            "signal", "whatsapp" -> "Die Backup-Dateien konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
+                            else -> "Die Wiederherstellung ist fehlgeschlagen. Bitte sende die Log-Datei an den Ersteller."
                         }
                     }
-                    if (selectedModule == "sms") {
-                        Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
-                        Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F1)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow(
+                                    "Methode",
+                                    if (restoreMode == "replace") "Vollständiger Ersatz" else "Nur fehlende Einträge"
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = if (simulatedRestoreSuccess) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                            contentDescription = if (simulatedRestoreSuccess) "Erfolgreich" else "Fehlgeschlagen",
+                            tint = if (simulatedRestoreSuccess) Color(0xFF2E7D32) else Color(0xFFB3261E),
+                            modifier = Modifier.padding(bottom = 12.dp).size(76.dp)
+                        )
+                        Text(
+                            resultText,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 21.dp),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = if (simulatedRestoreSuccess) MaterialTheme.colorScheme.onSurface else Color(0xFFB3261E),
+                            textAlign = TextAlign.Center
+                        )
+                        if (selectedModule == "sms") {
+                            Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
+                            Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Button(
+                            onClick = {
+                                step = 0
+                                selectedModule = ""
+                                restoreBackups = emptyList()
+                                selectedBackupPath = ""
+                                restoreMode = "merge"
+                                countdownDone = false
+                                countdownValue = 10
+                                swipeProgress = 0f
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Abschließen") }
                     }
-                    Button(
-                        onClick = {
-                            step = 0
-                            selectedModule = ""
-                            restoreBackups = emptyList()
-                            selectedBackupPath = ""
-                            restoreMode = "merge"
-                            countdownDone = false
-                            countdownValue = 10
-                            swipeProgress = 0f
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Abschließen") }
                 }
             }
 
             Text(
-                "Zurück",
+                if (step == 5) "zurück" else "Zurück",
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = 12.dp)
-                    .alpha(if (step >= 1) 1f else 0.38f)
-                    .then(if (step >= 1) Modifier.clickable { step -= 1 } else Modifier),
-                color = if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    .alpha(if (step == 5) 0.45f else if (step >= 1) 1f else 0.38f)
+                    .then(if (step in 1..4) Modifier.clickable { step -= 1 } else Modifier),
+                color = if (step == 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
             if (step == 5) {
-                Text("Testmodus: Es wurden keine Daten auf dem Gerät oder NAS verändert.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        "Ergebnis: ${if (simulatedRestoreSuccess) "Erfolgreich" else "Fehlgeschlagen"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = simulatedRestoreSuccess,
+                        onCheckedChange = { simulatedRestoreSuccess = it }
+                    )
+                }
             }
         }
     }

@@ -20,7 +20,7 @@ Stand: 07.12.2026
 - Der Build-291-Quellcode entspricht Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262`.
 - `main` enthält gegenüber dem Build-291-Codecommit ausschließlich Dokumentationsänderungen zur Baseline; der Anwendungscode entspricht weiterhin Build 291.
 - Der unveränderliche Rückkehrpunkt ist Branch `milestone/v3-build-291`, angelegt direkt auf dem Build-291-Codecommit.
-- `development/next` ist der aktive Entwicklungsbranch. Vor der aktuellen Seite-5-Korrektur stand der Branch auf Commit `3e2f2530c31f88048955b9e404d441d8f07bc88e` (Build 303 erfolgreich).
+- `development/next` ist der aktive Entwicklungsbranch. Der aktuelle Stand enthält die Korrekturen am Wiederherstellungsassistenten auf den Seiten 3, 5 und 6; Build und manuelle Geräteprüfung stehen für diese Änderungen noch aus.
 - `main` bleibt stabil; `milestone/v3-build-291` bleibt unverändert.
 - Die nachfolgend beschriebenen Berechtigungs- und Statuszeilenänderungen sind im Quellcode implementiert. Ein Build und die manuelle Geräteprüfung stehen noch aus.
 
@@ -139,3 +139,15 @@ Die verbindlichen Einzelheiten stehen in `docs/ENTSCHEIDUNGEN.md`. Besonders zu 
 - Ausschließlich die Countdown-Zahl wurde von 30 sp auf 24 sp verkleinert. „Zum Starten wischen“ bleibt bei 15 sp.
 - Countdown-Dauer bleibt zehn Sekunden.
 - Status: Quellcodeänderung implementiert und committet; Build ausstehend; manuelle Geräteprüfung ausstehend.
+
+
+## Wiederherstellungsassistent – Seiten 3, 5 und 6 – 07.12.2026
+- Seite 3: Die zusätzliche Zeile „Ausgewähltes Backup: Datum Uhrzeit“ oberhalb der Auswahlkarten wurde entfernt.
+- Seite 5: Die dritte Informationszeile heißt „Methode“ und zeigt „Nur fehlende Einträge“ oder „Vollständiger Ersatz“.
+- Seite 6: Der doppelte untere Informationsblock und die Testmodus-Abschlusszeile entfallen. Der obere Informationsblock entspricht optisch und inhaltlich dem Block auf Seite 5.
+- Das Ergebnis wird zentral mit einem 76-dp-Symbol dargestellt: grünes Häkchen bei Erfolg, rotes X bei Fehler. Beide Zustände verwenden dieselbe Position und Abstandsstruktur.
+- Der Ergebnistext ist nach SMS, Anrufliste und Dateien differenziert. Signal und WhatsApp verwenden die Dateivariante. Die Beispieldaten und Vollständigkeitsangaben sind ausschließlich simuliert.
+- Bei Fehlern fordert der Text dazu auf, die Log-Datei an den Ersteller zu senden.
+- „zurück“ ist auf Seite 6 ausgegraut und funktionslos. Darunter befindet sich ein Schalter zum manuellen Wechsel zwischen Erfolg und Fehler.
+- Die vorhandenen SMS-Hinweise zum Zurückstellen der Standard-SMS-App bleiben erhalten.
+- Status: Code und Dokumentation auf `development/next` committet; Build/Signaturprüfung und manuelle Geräteprüfung für diesen Stand noch ausstehend.

@@ -106,7 +106,11 @@ object SnapshotExporter {
         for (index in 0 until existingRecords.length()) {
             val record = existingRecords.optJSONObject(index)
                 ?: throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen ungültigen Datensatz.")
-            if (dataset == "calls") validateCallRecord(record, index)
+            if (dataset == "calls") {
+                normalizeNullableNumericField(record, "subscription_id", index)
+                normalizeNullableNumericField(record, "block_reason", index)
+                validateCallRecord(record, index)
+            }
             val timestamp = timestampOf(record, dataset, index)
             if (Instant.ofEpochMilli(timestamp).atZone(zone).year != year) {
                 throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen Eintrag aus einem anderen Kalenderjahr.")
@@ -200,9 +204,9 @@ object SnapshotExporter {
             .put("type", requiredLong(cursor, "type"))
             .put("duration", requiredLong(cursor, "duration"))
             .put("subject", nullableCursorValue(cursor, "subject"))
-            .put("subscription_id", nullableCursorValue(cursor, "subscription_id"))
+            .put("subscription_id", nullableNumericCursorValue(cursor, "subscription_id"))
             .put("phone_account_address", nullableCursorValue(cursor, "phone_account_address"))
-            .put("block_reason", nullableCursorValue(cursor, "block_reason"))
+            .put("block_reason", nullableNumericCursorValue(cursor, "block_reason"))
     }
 
     private fun normalizeNumber(rawNumber: String?, countryIso: String?): String {
@@ -227,6 +231,27 @@ object SnapshotExporter {
         val index = cursor.getColumnIndex(column)
         if (index < 0 || cursor.isNull(index)) return JSONObject.NULL
         return cursorJsonValue(cursor, index)
+    }
+
+    private fun nullableNumericCursorValue(cursor: Cursor, column: String): Any {
+        val index = cursor.getColumnIndex(column)
+        if (index < 0 || cursor.isNull(index)) return JSONObject.NULL
+        return when (cursor.getType(index)) {
+            Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+            Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
+            Cursor.FIELD_TYPE_STRING -> cursor.getString(index)?.trim()?.toLongOrNull()
+                ?: throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
+            else -> throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
+        }
+    }
+
+    private fun normalizeNullableNumericField(record: JSONObject, field: String, index: Int) {
+        val value = record.opt(field)
+        if (value is String) {
+            val normalized = value.trim().toLongOrNull()
+                ?: throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
+            record.put(field, normalized)
+        }
     }
 
     private fun cursorJsonValue(cursor: Cursor, index: Int): Any = when (cursor.getType(index)) {

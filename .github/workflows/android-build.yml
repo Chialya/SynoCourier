@@ -152,25 +152,44 @@ jobs:
           stat -c "Release-APK: %n (%s bytes)" "$APK"
           echo "APK-Signatur stimmt mit dem bei Google bestätigten SynoCourier-Zertifikat überein."
 
-      - name: Publish APK to the F-Droid repository and trigger indexing
-        if: github.event_name != 'pull_request'
+      - name: Publish named releases in both repositories and trigger F-Droid indexing
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-release]'))
         env:
-          GH_TOKEN: ${{ secrets.FDROID_REPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FDROID_REPO_TOKEN: ${{ secrets.FDROID_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN" || { echo "GitHub Secret FDROID_REPO_TOKEN fehlt."; exit 1; }
+          test -n "$GITHUB_TOKEN"
+          test -n "$FDROID_REPO_TOKEN" || { echo "GitHub Secret FDROID_REPO_TOKEN fehlt."; exit 1; }
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$APK"
+          RELEASE_APK="$RUNNER_TEMP/SynoCourier.apk"
+          cp "$APK" "$RELEASE_APK"
           TAG="synocourier-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "$APK" \
+          TITLE="SynoCourier – Version 3 (Build ${GITHUB_RUN_NUMBER})"
+          NOTES=$(cat <<'EOF'
+          ## SynoCourier für Android
+
+          SynoCourier sichert SMS, Anruflisten und Signal-Backups auf einem Synology-NAS und unterstützt die Wiederherstellung der gesicherten Daten.
+
+          **Version:** 3
+          **Build:** ${GITHUB_RUN_NUMBER}
+
+          Die APK ist mit dem offiziellen SynoCourier-App-Signaturschlüssel signiert.
+          EOF
+          )
+          GH_TOKEN="$GITHUB_TOKEN" gh release create "$TAG" "$RELEASE_APK" \
+            --repo Chialya/SynoCourier \
+            --title "$TITLE" \
+            --notes "$NOTES"
+          GH_TOKEN="$FDROID_REPO_TOKEN" gh release create "$TAG" "$RELEASE_APK" \
             --repo Chialya/FDroid-Repository \
-            --title "SynoCourier Build ${GITHUB_RUN_NUMBER}" \
-            --notes "Automatisch aus SynoCourier main veröffentlicht." \
-            --prerelease
-          gh api --method POST repos/Chialya/FDroid-Repository/dispatches \
+            --title "$TITLE" \
+            --notes "$NOTES"
+          GH_TOKEN="$FDROID_REPO_TOKEN" gh api --method POST repos/Chialya/FDroid-Repository/dispatches \
             -f event_type=synocourier-apk-ready \
             -F client_payload[tag]="$TAG"
-          echo "APK als Release $TAG übertragen; F-Droid-Indexierung angestoßen."
+          echo "SynoCourier-APK in beiden Repositories veröffentlicht; F-Droid-Indexierung angestoßen."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

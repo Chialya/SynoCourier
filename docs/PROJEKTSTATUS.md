@@ -1,6 +1,6 @@
 # SynoCourier – Projektstatus
 
-Stand: 07.12.2026
+Stand: 18.12.2026
 
 ## Projektidentität
 - GitHub-Repository: `Chialya/SynoCourier`
@@ -286,3 +286,13 @@ Das Feld `presentation` wird nicht gespeichert. Weitere Android-Call-Log-Felder 
 - Die Methodenauswahl wird für Anruflisten vollständig übersprungen, da nur „Nur fehlende Einträge“ verfügbar ist. Der Ablauf führt direkt zur Berechtigungsprüfung oder bei bereits erfüllter Berechtigung zur Bestätigungsseite.
 - SMS- und Signal-Auswahlabläufe bleiben unverändert.
 - Status: Quellcode auf `main` implementiert; Build und manuelle Geräteprüfung stehen aus.
+
+
+## Signal-Backup – NAS-Unterordner 'files' automatisch sicherstellen – 18.12.2026
+- Ursache: Die Signal-Synchronisierung legte bei Bedarf den Hauptordner 'SignalBackups' an, verwendete danach aber 'SignalBackups/files' direkt für Statistik und rekursiven Scan, ohne dessen Existenz zu prüfen oder den Unterordner anzulegen.
+- Vor der Statistik und vor dem rekursiven Abgleich wird jetzt der Inhalt von 'SignalBackups' aufgelistet. Fehlt 'files', wird es angelegt und durch eine erneute Auflistung verifiziert. Existiert 'files' als Datei, wird mit einer eindeutigen Fehlermeldung abgebrochen.
+- Die Prüfung erfolgt auch vor dem frühen Rücksprung bei unverändertem Nachrichten-Backup. Damit bleibt die erforderliche Ordnerstruktur unabhängig vom Änderungsindikator vorhanden.
+- Die bereits gelesene Ordnerliste wird für die Ermittlung der datierten Nachrichten-Backups wiederverwendet; unnötige zusätzliche NAS-Auflistungen entfallen.
+- NAS-Fehlercodes werden nur bei der DSM-Authentifizierungs-API als Passwort-/Kontofehler interpretiert. FileStation- und sonstige NAS-API-Fehler werden nicht mehr pauschal als Passwortablauf bezeichnet.
+- Bestehender Dateiabgleich, Upload, Verifikation, Retention und Löschschutz bleiben unverändert.
+- Status: Quellcode auf 'main' committet. Build wurde nicht ausgelöst; manuelle Prüfung mit fehlendem und bereits vorhandenem 'files'-Ordner steht aus.

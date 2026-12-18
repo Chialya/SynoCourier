@@ -90,9 +90,30 @@ object SignalBackupSynchronizer {
             }
         }
 
+        // Der gemeinsame Signal-Dateibestand muss auch bei einem neuen oder leeren
+        // SignalBackups-Ziel vorhanden sein, bevor Statistik oder Scan darauf zugreifen.
+        val rootEntries = diagnosticStep("NAS-Signal-Zielordner '$remoteRoot' auflisten") {
+            client.listDirectory(remoteRoot)
+        }
+        val filesEntry = rootEntries.firstOrNull { it.name == "files" }
+        if (filesEntry != null && !filesEntry.isDirectory) {
+            throw NasException("Signal-Dateibestand '$remoteRoot/files' existiert auf dem NAS als Datei statt als Ordner.", false)
+        }
+        if (filesEntry == null) {
+            diagnosticStep("NAS-Ordner '$remoteRoot/files' anlegen") {
+                client.createFolder(remoteRoot, "files")
+            }
+            val createdFilesEntry = diagnosticStep("NAS-Ordner '$remoteRoot/files' prüfen") {
+                client.listDirectory(remoteRoot).firstOrNull { it.name == "files" }
+            }
+            if (createdFilesEntry?.isDirectory != true) {
+                throw NasException("Signal-Dateibestand '$remoteRoot/files' konnte nicht erstellt und verifiziert werden.", false)
+            }
+        }
+
         // Der Zeitstempel der neuesten lokalen Nachrichtensicherung ist der Änderungsindikator.
-        // Solange diese Sicherung bereits erfolgreich synchronisiert wurde, bleibt 'files'
-        // vollständig unangetastet: keine NAS-Auflistung, keine Statistik und kein Dateisc scan.
+        // Solange diese Sicherung bereits erfolgreich synchronisiert wurde, bleibt der Inhalt von 'files'
+        // unangetastet: keine Inhaltsauflistung, keine Statistik und kein Dateiscan.
         val localBackupFolders = diagnosticStep("Lokale Signal-Nachrichtenordner ermitteln") {
             listLocalBackupFolders(app, uri)
         }
@@ -104,22 +125,20 @@ object SignalBackupSynchronizer {
 
         if (newestLocalBackup == lastSyncedBackup) {
             val totalLine = "Keine neue Signal-Chat-Sicherung (zuletzt synchronisiert: $newestLocalBackup); " +
-                "'files' vollständig übersprungen; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
+                "'files'-Inhalt nicht geprüft; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
             Log.i(TAG, totalLine)
             saveDiagnostic(totalLine)
-            return "Signal: Nachrichten-Backup bereits gesichert. Files nicht geprüft."
+            return "Signal: Nachrichten-Backup bereits gesichert. Files-Inhalt nicht geprüft."
         }
 
         // Erst bei einer neuen Nachrichtensicherung wird der NAS-Nachrichtenbestand
         // ermittelt und anschließend ausschließlich 'files' auf Änderungen geprüft.
-        val remoteBackupNames = if (rootEntry == null) emptySet() else
-            diagnosticStep("NAS-Nachrichtenordner ermitteln") {
-                client.listDirectory(remoteRoot).filter { it.isDirectory && it.name.startsWith(PREFIX) }
-                    .map { entry ->
-                        if (parse(entry.name) == null) throw IOException("Ungültiger NAS-Nachrichtenordner '${entry.name}'.")
-                        entry.name
-                    }.toSet()
-            }
+        val remoteBackupNames = rootEntries.asSequence()
+            .filter { it.isDirectory && it.name.startsWith(PREFIX) }
+            .map { entry ->
+                if (parse(entry.name) == null) throw IOException("Ungültiger NAS-Nachrichtenordner '${entry.name}'.")
+                entry.name
+            }.toSet()
         val retainedBackupNames = determineRetainedBackupNames(localBackupNames, remoteBackupNames)
 
         val localSummary = diagnosticStep("Lokale Statistik des Signal-Dateibestands 'files' ermitteln") {

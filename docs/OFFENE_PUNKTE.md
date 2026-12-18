@@ -1,6 +1,6 @@
 # SynoCourier – Offene Punkte und Prüfaufträge
 
-Stand: 07.12.2026
+Stand: 18.12.2026
 
 ## Priorität 1 – Build 291 dauerhaft absichern und prüfen
 - [ ] Die Build-291-APK vor dem 05.01.2027 zusätzlich dauerhaft außerhalb der zeitlich begrenzten GitHub-Actions-Artefaktablage sichern.
@@ -185,3 +185,14 @@ Build-291-Referenzen:
 - [ ] Prüfen, dass bei fehlender Berechtigung direkt die Berechtigungsseite und bei bereits erfüllter Berechtigung direkt die Bestätigungsseite folgt.
 - [ ] SMS- und Signal-Wiederherstellung weiterhin mit unverändertem Methodenauswahl-Ablauf prüfen.
 - Status: Code implementiert; Build und manuelle Geräteprüfung offen.
+
+
+## Signal-Backup – NAS-Unterordner 'files' – 18.12.2026
+- [x] Vor Statistik und rekursivem Abgleich den Inhalt von 'SignalBackups' auflisten.
+- [x] Fehlenden Unterordner 'files' anlegen und durch erneute Auflistung verifizieren.
+- [x] Abbrechen, wenn 'files' auf dem NAS als Datei statt als Ordner existiert.
+- [x] DSM-Authentifizierungsfehler von FileStation-/NAS-API-Fehlern unterscheiden, damit Fehlercode 408 beim Ordnerzugriff nicht fälschlich als Passwortablauf erscheint.
+- [ ] Geräteprüfung mit vorhandenem, aber leerem NAS-Zielordner: 'SignalBackups/files' wird automatisch angelegt und der Signal-Abgleich läuft weiter.
+- [ ] Geräteprüfung mit bereits vorhandenem 'SignalBackups/files' einschließlich vorhandener Unterordner: Bestand bleibt erhalten und wird regulär abgeglichen.
+- [ ] Geräteprüfung bei fehlgeschlagener Erstellung: verständlicher Fehler; keine Bestandslöschung.
+- Status: Quellcode auf 'main' committet; Build nicht ausgelöst; Geräteprüfung offen.

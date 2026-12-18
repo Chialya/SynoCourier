@@ -127,7 +127,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             "format" to "sid"
         )
         val response = post(authPath, body)
-        ensureSuccess(response, "DSM-Anmeldung")
+        ensureSuccess(response, "DSM-Anmeldung", authApi = true)
         val sid = response.optJSONObject("data")?.optString("sid").orEmpty()
         if (sid.isBlank()) {
             throw NasException("DSM hat keine Session-ID zurückgegeben.", false)
@@ -674,10 +674,10 @@ class SynologyFileStationClient(private val context: Context, private val config
     }
 
 
-    private fun ensureSuccess(response: JSONObject, operation: String) {
+    private fun ensureSuccess(response: JSONObject, operation: String, authApi: Boolean = false) {
         if (response.optBoolean("success", false)) return
         val code = response.optJSONObject("error")?.optInt("code", -1) ?: -1
-        throw NasException("$operation fehlgeschlagen: ${describeError(code)}", code == 106 || code == 107)
+        throw NasException("$operation fehlgeschlagen: ${describeError(code, authApi)}", code == 106 || code == 107)
     }
 
     private fun requireSession() {
@@ -696,16 +696,22 @@ class SynologyFileStationClient(private val context: Context, private val config
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
-    private fun describeError(code: Int): String = when (code) {
-        105 -> "keine Berechtigung (105)"
-        106, 107 -> "Sitzung abgelaufen oder unterbrochen ($code)"
-        400 -> "Benutzername oder Passwort falsch (400)"
-        401 -> "Konto ist deaktiviert (401)"
-        402 -> "Zugriff auf diesen DSM-Dienst verweigert (402)"
-        403, 404, 406 -> "2-Faktor-Authentifizierung verlangt ($code); DSM-Konto ohne 2FA verwenden"
-        407 -> "IP-Adresse wurde von der NAS blockiert (407)"
-        408, 409, 410 -> "Passwort abgelaufen oder muss geändert werden ($code)"
-        else -> "DSM-Fehlercode $code"
+    private fun describeError(code: Int, authApi: Boolean): String {
+        if (!authApi) {
+            return when (code) {
+                106, 107 -> "Sitzung abgelaufen oder unterbrochen ($code)"
+                else -> "NAS-API-Fehlercode $code"
+            }
+        }
+        return when (code) {
+            400 -> "Benutzername oder Passwort falsch (400)"
+            401 -> "Konto ist deaktiviert (401)"
+            402 -> "Zugriff auf diesen DSM-Dienst verweigert (402)"
+            403, 404, 406 -> "2-Faktor-Authentifizierung verlangt ($code); DSM-Konto ohne 2FA verwenden"
+            407 -> "IP-Adresse wurde von der NAS blockiert (407)"
+            408, 409, 410 -> "Passwort abgelaufen oder muss geändert werden ($code)"
+            else -> "DSM-Authentifizierungsfehler $code"
+        }
     }
 
     private data class PinnedTls(val socketFactory: SSLSocketFactory, val trustManager: X509TrustManager)

@@ -1,11 +1,11 @@
 name: Commit-Check
 
 # Läuft bei jedem Push auf main. Baut selbst nichts und hat eine eigene
-# Laufnummer, damit Commits die Build-Nummer von "SynoCourier Android APK" nicht erhöhen.
+# Laufnummer, damit Commits die Build-Nummer von "Android CI" nicht erhöhen.
 #
 # Enthält die Commit-Nachricht eine EIGENE, EXAKTE Zeile mit der Debug-Marke
 # (siehe grep unten; Groß-/Kleinschreibung und Leerraum drumherum egal),
-# startet dieser Workflow "SynoCourier Android APK" per workflow_dispatch mit mode=debug.
+# startet dieser Workflow "Android CI" per workflow_dispatch mit mode=debug.
 # Ein Teiltreffer im Fließtext zählt nicht. Release ist hierüber NIE auslösbar.
 on:
   push:

@@ -6,7 +6,7 @@
 - Secrets: `DSK_SIGNING` (Base64-JKS), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `FDROID_REPO_TOKEN`. Nie auslesen/ausgeben/committen.
 - Workflow prüft Zertifikat-SHA-256 `76bc7f61…808a` per `apksigner`.
 
-## Workflow `.github/workflows/android-build.yml` („SynoCourier Android APK“)
+## Workflow `.github/workflows/android-build.yml` („Android CI“)
 - Nur `workflow_dispatch` mit Auswahl `debug`/`release`. Dateiname nicht ändern: `run_number` = versionCode/Build-Nummer gehört zur Datei.
 - Push auf main → `commit-check.yml` (eigene Laufnummer, baut nichts). Bei exakter eigener Zeile (grep `^\s*Build-Mode:\s*debug\s*$`) startet er `android-build.yml` mit `mode=debug`. Release nie per Commit.
 - Debug: `assembleDebug` → Artifact `SynoCourier-debug-APK` (14 Tage). Release: `assembleRelease` (R8 + Shrink) → `SynoCourier-APK` (30 Tage) → Job `publish-release`.

@@ -1,4 +1,4 @@
-name: SynoCourier Android APK
+name: Android CI
 
 # Nur manuell startbar. Commits auf main lösen diesen Workflow NICHT direkt aus,
 # damit run_number (= versionCode / "Build N") nur bei echten Builds steigt.

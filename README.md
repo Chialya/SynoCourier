@@ -2,17 +2,17 @@
 
 Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.
 
-SynoCourier sichert deine Anrufliste und deine Nachrichten (z. B. SMS, Signal, WhatsApp) regelmäßig auf dein eigenes Synology NAS und stellt sie bei Bedarf wieder her. Deine Daten bleiben bei dir: Die Übertragung geht per HTTPS direkt an dein NAS, ohne Server Dritter.
+SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Synology NAS und stellt sie bei Bedarf wieder her. Die App ist privat gedacht: keine Cloud, kein Konto, keine Werbung und kein Tracking. Deine Daten gehen nur an dein NAS.
 
 ## Funktionen
 
-- **Automatisches Backup:** täglich zu einer festen Uhrzeit, wahlweise energiesparend (WorkManager) oder zeitgenau (AlarmManager), optional nur während des Ladens.
-- **Module:** Anrufliste, SMS und Signal-Backups lassen sich einzeln ein- und ausschalten. Weitere Messenger wie WhatsApp sind als Modul vorgesehen.
-- **Fortlaufendes Backup:** Auf Wunsch werden nur neue Einträge ergänzt, statt jedes Mal alles neu zu sichern.
-- **Sichere Übertragung:** Neue Daten werden zuerst temporär hochgeladen und geprüft. Erst dann ersetzen sie die vorhandene Sicherung. Bei einem Fehler bleibt das alte Backup erhalten.
-- **Wiederherstellung:** Ein Assistent führt Schritt für Schritt durch die Wiederherstellung. Du wählst zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“. Ein Fortschritt zeigt den Stand, am Ende steht das Ergebnis.
-- **Übersicht:** Die Startseite zeigt Berechtigungen, Verbindungsstatus zum NAS, aktivierte Module und das Ergebnis des letzten Backups.
-- **Protokoll:** Alle Vorgänge werden protokolliert und lassen sich als Textdatei speichern.
+- **Automatisches Backup:** täglich zur gewählten Uhrzeit, energiesparend (WorkManager) oder zeitgenau (AlarmManager), optional nur während des Ladens.
+- **Messenger-Backup:** SMS, Signal und weitere Messenger wie WhatsApp als Module, einzeln ein- und ausschaltbar.
+- **Anrufliste:** sichern und wiederherstellen.
+- **Fortlaufendes Backup:** auf Wunsch werden nur neue Einträge ergänzt.
+- **Sichere Übertragung:** Neue Daten werden zuerst temporär hochgeladen und geprüft, erst dann ersetzen sie die vorhandene Sicherung. Bei Fehlern bleibt das alte Backup erhalten.
+- **Wiederherstellung:** Ein Assistent führt durch die Schritte. Du wählst zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“, mit Fortschritt und Ergebnis.
+- **Übersicht und Protokoll:** Berechtigungen, NAS-Verbindung und letztes Backup auf einen Blick, alle Vorgänge als Protokoll (als Textdatei speicherbar).
 
 ## Screenshots
 

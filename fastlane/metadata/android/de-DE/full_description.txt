@@ -1,21 +1,22 @@
-<i>SynoCourier</i> sichert deine Anrufliste und deine Nachrichten (z. B. SMS, Signal, WhatsApp) regelmäßig auf dein eigenes Synology NAS und stellt sie bei Bedarf wieder her. Deine Daten bleiben bei dir: Die Übertragung geht per HTTPS direkt an dein NAS, ohne Server Dritter.
+<i>SynoCourier</i> sichert Anrufliste und Nachrichten automatisch auf dein eigenes Synology NAS und stellt sie bei Bedarf wieder her. Die App ist privat gedacht: keine Cloud, kein Konto, keine Werbung und kein Tracking. Deine Daten gehen nur an dein NAS.
 
-<b>Funktionen</b>
+<b>Privat und unter deiner Kontrolle</b>
 <ul>
-<li>Automatisches Backup täglich zu einer festen Uhrzeit, energiesparend oder zeitgenau, optional nur während des Ladens</li>
-<li>Module für Anrufliste, SMS und Signal-Backups, einzeln ein- und ausschaltbar</li>
-<li>Fortlaufendes Backup: auf Wunsch werden nur neue Einträge ergänzt</li>
-<li>Sichere Übertragung: erst temporär hochladen und prüfen, dann die alte Sicherung ersetzen. Bei Fehlern bleibt das alte Backup erhalten</li>
-<li>Wiederherstellungsassistent: „Nur fehlende Einträge“ oder „Vollständiger Ersatz“, mit Fortschritt und Ergebnis</li>
-<li>Übersicht über Berechtigungen, NAS-Verbindung und letztes Backup</li>
-<li>Protokoll, als Textdatei speicherbar</li>
+<li>Übertragung per HTTPS direkt an dein NAS, kein Server Dritter</li>
+<li>Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert (AES-256-GCM, Android Keystore)</li>
+<li>Selbstsignierte NAS-Zertifikate lassen sich optional per Fingerprint absichern</li>
+<li>Alte Sicherungen bleiben bei Fehlern erhalten</li>
 </ul>
 
-<b>Datenschutz und Sicherheit</b>
+<b>Das kann die App</b>
 <ul>
-<li>Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert (AES-256-GCM, Android Keystore)</li>
-<li>Selbstsignierte NAS-Zertifikate optional mit Fingerprint absicherbar</li>
-<li>Keine Werbung, kein Tracking</li>
+<li>Automatisches Backup: täglich zur gewählten Uhrzeit, energiesparend oder zeitgenau, optional nur während des Ladens</li>
+<li>Messenger-Backup: SMS, Signal und weitere Messenger wie WhatsApp als Module, einzeln ein- und ausschaltbar</li>
+<li>Anrufliste sichern und wiederherstellen</li>
+<li>Fortlaufendes Backup: auf Wunsch nur neue Einträge ergänzen</li>
+<li>Wiederherstellung per Assistent: nur fehlende Einträge ergänzen oder vollständig ersetzen, mit Fortschritt und Ergebnis</li>
+<li>Übersicht über Berechtigungen, NAS-Verbindung und letztes Backup</li>
+<li>Protokoll aller Vorgänge, als Textdatei speicherbar</li>
 </ul>
 
 <b>Voraussetzungen</b>

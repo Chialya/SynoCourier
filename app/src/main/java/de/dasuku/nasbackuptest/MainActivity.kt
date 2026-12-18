@@ -526,10 +526,8 @@ private fun BackupScreen() {
 
     val appVersion = remember {
         runCatching {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            info.versionName ?: "unbekannt"
-        }.getOrDefault("unbekannt") + " (Build " +
-            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode + ")"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "unbekannt"
     }
 
     LaunchedEffect(saving) {

@@ -12,7 +12,7 @@ android {
         minSdk = 36
         targetSdk = 37
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = providers.gradleProperty("appVersion").getOrElse("1.3.0")
+        versionName = System.getenv("APP_VERSION_NAME") ?: "Build 1 (dev)"
     }
 
     buildFeatures {

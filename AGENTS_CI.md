@@ -16,6 +16,6 @@
 - Claude Code kann per `gh api` Debug-Läufe starten (`POST actions/workflows/android-build.yml/dispatches`, `inputs[mode]=debug`) – nur auf ausdrücklichen Wunsch des Nutzers.
 
 ## Veröffentlichung
-- `publish-release`: GitHub-Release (Tag `synocourier-build-N`, Titel „SynoCourier – Version 3 (Build N)“) hier und in `Chialya/FDroid-Repository`, dann `repository_dispatch` `synocourier-apk-ready`.
+- `publish-release`: GitHub-Release (Tag `synocourier-build-N`, Titel „SynoCourier – Build N“) hier und in `Chialya/FDroid-Repository`, dann `repository_dispatch` `synocourier-apk-ready`.
 - Metadaten: `FDroid-Repository/fdroid/metadata/de.dasuku.synocourier.yml`.
 - Releases nur aus `main`.

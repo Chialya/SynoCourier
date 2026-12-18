@@ -9,7 +9,7 @@
 - Bibliotheks- und Action-Versionen vor Änderungen per Suche prüfen, nie aus dem Gedächtnis.
 
 ## Plattform
-- minSdk 36 (Android 16), compile/targetSdk 37. App-Anzeige nur `Version 3 (Build N)`, keine Unterversionen.
+- minSdk 36 (Android 16), compile/targetSdk 37. App-Anzeige nur `Build N (TT.MM.JJJJ HH:MM)` (versionName aus CI), keine Versionsnummer.
 
 ## CI (Details `AGENTS_CI.md`)
 - Normaler Push baut nichts. Debug-Build nur per eigener Commit-Zeile `Build-Mode: debug` und nur nach Freigabe des Nutzers. Doku-Änderungen: nie bauen.

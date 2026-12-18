@@ -159,6 +159,8 @@ jobs:
           APP_VERSION_CODE: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          # Versionsbezeichnung: nur Build, Datum und Uhrzeit (wie Shade/Calculator-inator).
+          export APP_VERSION_NAME="Build ${GITHUB_RUN_NUMBER} ($(TZ='Europe/Berlin' date +'%d.%m.%Y %H:%M'))"
           if [ "$IS_RELEASE" = "true" ]; then
             gradle assembleRelease 2>&1 | tee build.log
           else
@@ -237,13 +239,12 @@ jobs:
           test -n "$APK"
           RELEASE_APK="$RUNNER_TEMP/SynoCourier.apk"
           cp "$APK" "$RELEASE_APK"
-          TITLE="SynoCourier – Version 3 (Build ${GITHUB_RUN_NUMBER})"
+          TITLE="SynoCourier – Build ${GITHUB_RUN_NUMBER}"
           NOTES=$(cat <<EOF
           ## SynoCourier für Android
 
           SynoCourier sichert SMS, Anruflisten und Signal-Backups auf einem Synology-NAS und unterstützt die Wiederherstellung der gesicherten Daten.
 
-          **Version:** 3
           **Build:** ${GITHUB_RUN_NUMBER}
 
           Die APK ist mit dem offiziellen SynoCourier-App-Signaturschlüssel signiert.

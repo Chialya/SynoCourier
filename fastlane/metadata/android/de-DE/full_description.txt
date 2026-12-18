@@ -1,0 +1,16 @@
+<i>SynoCourier</i> sichert Anrufliste, SMS und Signal-Backups automatisch auf ein Synology NAS und stellt die Daten bei Bedarf wieder her.
+
+<b>Das kann die App</b>
+<ul>
+<li>Automatisches Backup nach Zeitplan (täglich), wahlweise energiesparend oder zeitgenau, optional nur während des Ladens</li>
+<li>Module: Anrufliste, SMS und Signal-Backups</li>
+<li>Fortlaufendes Backup: Es werden nur neue Einträge gesichert</li>
+<li>Wiederherstellung: nur fehlende Einträge ergänzen oder vollständig ersetzen</li>
+<li>Protokoll der Vorgänge, als Textdatei speicherbar</li>
+</ul>
+
+<b>Sicher und privat</b>
+<ul>
+<li>Die Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert</li>
+<li>Übertragung per HTTPS direkt an das eigene NAS, kein Server Dritter</li>
+</ul>

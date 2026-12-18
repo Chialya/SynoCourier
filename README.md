@@ -16,17 +16,19 @@ SynoCourier sichert deine Anrufliste und deine Nachrichten (z. B. SMS, Signal, W
 
 ## Screenshots
 
-|Übersicht|Berechtigungen|Verbindung|Backup|
-|---|---|---|---|
-|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" width="180">|
-
-|Zeitplan und Module|Wiederherstellung: Modul|Methode|Fortschritt|
-|---|---|---|---|
-|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width="180">|
-
-|Ergebnis|Protokoll|Über|
-|---|---|---|
-|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width="180">|<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width="180">|
+<p align="center">
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width=180>
+    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width=180>
+</p>
 
 ## Datenschutz und Sicherheit
 

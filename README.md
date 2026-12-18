@@ -24,20 +24,6 @@ Die Android-Paketkennung lautet `de.dasuku.synocourier`. Dadurch kann SynoCourie
 
 Workflow: https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml
 
-Bei jedem Push auf `main` und bei manuellem Start wird eine optimierte, signierte Release-APK als Artefakt `SynoCourier-APK` erzeugt. Die dreiteilige Versionsnummer (`versionName`) wird in `gradle.properties` gepflegt. Die Android-Buildnummer (`versionCode`) erhöht GitHub Actions automatisch über `github.run_number` bei jedem neuen Workflow-Lauf.
+Builds starten nur manuell („Run workflow“, Auswahl `debug` oder `release`) oder als Debug-Build über eine eigene Commit-Zeile (siehe `AGENTS_CI.md`). Ein Release veröffentlicht die signierte APK hier und im F-Droid-Repository. Die Build-Nummer (`versionCode`) steigt nur bei echten Builds.
 
-### Dauerhafte APK-Signatur
-
-Alle installierbaren Updates müssen mit demselben privaten Android-Keystore signiert werden.
-
-Der Workflow verwendet diese GitHub Actions Repository Secrets:
-
-- `DSK_SIGNING`: Base64-Inhalt der JKS-Keystore-Datei.
-- `ANDROID_KEYSTORE_PASSWORD`: Keystore-Passwort.
-- `ANDROID_KEY_PASSWORD`: Passwort des Schlüssels.
-
-Der Alias ist fest auf `synocourier` eingestellt. Der Workflow bricht ab, wenn der dauerhafte Schlüssel oder eines der Passwörter fehlt. Es wird keine versehentlich anders signierte Release-APK erzeugt.
-
-Nach dem Build prüft der Workflow den SHA-256-Fingerabdruck der APK gegen das bei Google bestätigte Zertifikat.
-
-**Wichtig:** Den Keystore und die Passwörter niemals committen oder in Chatnachrichten senden. Den Keystore zusätzlich offline und verschlüsselt sichern. Wer den privaten Schlüssel verliert, kann die installierte App nicht mehr mit einer neuen Signatur aktualisieren.
+Keystore und Passwörter niemals committen oder in Chatnachrichten senden. Details zu Signatur und Secrets: `AGENTS_CI.md`.

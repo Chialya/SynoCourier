@@ -1,0 +1,15 @@
+# SynoCourier – KI-Index (toolneutral)
+
+Privates Android-Projekt: Backup von SMS, Anrufliste und Signal-Backups auf ein Synology-NAS inkl. Wiederherstellung. Paket `de.dasuku.synocourier`, Veröffentlichung über eigenes F-Droid-Repo.
+
+## Dateien (nur gezielt lesen)
+- `AGENTS_REGELN.md` – feste Regeln. **Immer lesen.**
+- `AGENTS_STATUS.md` – Stand, Baseline, offene Punkte. Bei inhaltlichen Aufträgen.
+- `AGENTS_WISSEN.md` – Technik, Dateien, Rahmenbedingungen. Bei Bedarf.
+- `AGENTS_SPEZ.md` – verbindliche UI-/Fachspezifikation (groß!). Nur den betroffenen Abschnitt per Überschrift/grep lesen.
+- `AGENTS_CI.md` – CI, Signatur, Release/F-Droid. Nur bei CI-/Release-Themen.
+
+## Doku-Pflege
+- Historie steht in der Commit-Historie (`git log`), nicht in den MD-Dateien.
+- Veraltetes ersetzen, nichts anhängen. Keine Build-Listen, keine datierten Änderungsblöcke.
+- Nach jeder Änderung nur die betroffene Zeile in der passenden Datei anpassen.

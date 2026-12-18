@@ -38,7 +38,11 @@ android {
 
     buildTypes {
         debug {
-            // Lokale Debug-Builds verwenden den normalen Android-Debug-Keystore.
+            // CI: dauerhafter SynoCourier-Schlüssel, damit Debug- und Release-APKs
+            // übereinander installierbar sind. Lokal ohne Schlüssel: Android-Debug-Keystore.
+            if (!System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
         }
         release {
             val keyPath = System.getenv("ANDROID_KEYSTORE_PATH")

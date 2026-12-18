@@ -1,0 +1,28 @@
+# Wissen
+
+## Herkunft
+- Wiederaufbau der verlorenen App `de.dasuku.nasbackuptest` (läuft parallel, unabhängig). Keine erfundenen APIs/Endpunkte übernehmen.
+
+## Wichtige Dateien (`app/src/main/java/de/dasuku/…`)
+- `nasbackuptest/MainActivity.kt` (UI, Compose/Material 3)
+- `nasbackuptest/backup/BackupManager.kt`, `BackupScheduler.kt`, `BackupWorker.kt`
+- `synocourier/backup/BackupRuntimeSettings.kt` (zentrale Auto-Backup-Freigabe `evaluateAutoBackupAvailability`)
+- `synocourier/backup/SignalBackupSynchronizer.kt`
+- `synocourier/network/SynologyFileStationClient.kt`
+- `synocourier/permissions/PermissionStatusManager.kt`: Startseiten-Status `ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`.
+
+## Funktionsstand
+- DSM-FileStation-Login per Session-Cookie (`_sid`), HTTPS; keine unnötigen Neu-Logins/Trusted-Client-Einträge.
+- SMS/Anrufliste: Jahresdateien `sms_YYYY.json` / `calls_YYYY.json`; gemeinsamer Schalter „Fortlaufendes Backup“ (vollständiger vs. fortlaufender Jahresabgleich). Upload erst temporär, prüfen, dann ersetzen. Alte datierte SMS-Dateien weiter lesbar.
+- Anruflisten-JSON exakt: `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address`, `block_reason`.
+- Zeitplan: WorkManager; Exaktzeit (AlarmManager) als Alternative. Pflichtrechte modulabhängig, Benachrichtigung optional.
+- Signal: Sync nach `SignalBackups/files` (Ordner wird bei Bedarf angelegt); Retention-Fälle A/B in `AGENTS_SPEZ.md`. Wiederherstellung „Nur fehlende Einträge“ oder „Vollständiger Ersatz“.
+- Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE).
+
+## Leitlinien Technik
+- HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren. Signal inkrementell; DS-file-MD5 vor Voll-SHA-256.
+- Kotlin-String-Interpolation vor `_` immer `${name}_` (Build-315-Fehler).
+
+## Umgebung
+- Synology DS920+, DSM 7.4.1, NAS `192.168.0.31`, HTTPS-Port 5001.
+- Keine Play-Store-/ADB-Installation als Standard. Play-Protect-Sperre bei privater APK-Verteilung ungelöst (Diagnose nur mit exaktem Blockiertext).

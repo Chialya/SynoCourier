@@ -1,13 +1,6 @@
-# SynoCourier – Festgehaltene Entscheidungen und Sollverhalten
+# Spezifikation – Entscheidungen und Sollverhalten (UI + Fachlogik)
 
 Stand: 07.12.2026
-
-## Versionierung und Veröffentlichung
-- App-Anzeige ausschließlich `Version 3 (Build N)`.
-- Keine zusätzlichen Unterversionen wie `3.x` oder `1.3.x`.
-- APK als signiertes GitHub-Actions-Artefakt.
-- Kein Play-Store-/ADB-Installationsworkflow als Standard voraussetzen.
-- Paketname `de.dasuku.synocourier`; die ältere App mit anderem Paketnamen soll parallel installierbar bleiben.
 
 ## UI-Grundgestaltung
 - Compose / Material 3.
@@ -171,25 +164,6 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Diese Statusübersicht ist unabhängig von der Freigabe automatischer Backups. `BackupRuntimeSettings`, Scheduler und Worker werden dadurch nicht verändert.
 
 
-## Rückkehrpunkt Baseline 1 – Version 3 (Build 291) – 06.12.2026
-- Der Entwicklungsstand Build 291 ist über den Commit `431e4eac8082de9b3ff5de2ce2fb585d4ef75262` festgelegt.
-- Der Branch `milestone/v3-build-291` dient als separater Wiederherstellungspunkt und darf nicht für normale Weiterentwicklung verwendet oder verschoben werden.
-- `main` bleibt der stabile Integrationsstand. Die nächste reguläre Entwicklungsphase erfolgt auf `development/next`; dieser Branch wird erst beim ausdrücklichen Start der nächsten Entwicklungsarbeiten angelegt.
-- Bei fehlgeschlagener Folgeentwicklung wird der Meilenstein-Branch als Basis für die Wiederaufnahme verwendet. Ein Rücksetzen von `main` erfolgt nicht automatisch; spätere Commits bleiben in der Git-Historie erhalten.
-- Das zugehörige GitHub-Actions-Artefakt ist zeitlich begrenzt und ersetzt keine zusätzliche dauerhafte APK-Sicherung.
-
-
-## Arbeitsweise auf GitHub
-- Ausschließlich `main` ist Arbeits- und Integrationsbranch.
-- Keine neuen Entwicklungsbranches, Hilfsbranches, Forks oder Pull Requests anlegen.
-- Historische Branches bleiben unverändert und werden nicht für neue Arbeiten verwendet.
-- Commits und Builds erfolgen erst nach ausdrücklicher Freigabe.
-
-## Baseline 1 – Statusabgrenzung
-- Build 291 ist als Build erfolgreich und als Quellcode-Meilenstein gesichert.
-- Der erfolgreiche Build bestätigt Kompilierung, Signaturprüfung und Artefakterstellung, nicht automatisch die vollständige manuelle Geräteprüfung.
-- Das GitHub-Actions-Artefakt ist zeitlich begrenzt. Eine zusätzliche dauerhafte APK-Sicherung ist erforderlich und bleibt offen.
-
 ## Wiederherstellung – dynamische Berechtigungsprüfung auf Seite 4 – 06.12.2026
 - Seite 4 heißt „Berechtigungen“ und wird nur angezeigt, wenn die für das einzeln ausgewählte Wiederherstellungsmodul erforderliche Voraussetzung fehlt. Sind die zutreffenden Voraussetzungen erfüllt, wird Seite 4 übersprungen.
 - Es wird immer nur die Voraussetzung des aktuell ausgewählten Moduls geprüft; fehlende Berechtigungen anderer Module sind für diesen Wiederherstellungsvorgang irrelevant.
@@ -269,7 +243,7 @@ Diese Regeln dürfen nicht vereinfacht oder anders interpretiert werden. Vor dem
 - Während des fünfsekündigen Countdowns wird im Wischregler eine große weiße Zahl angezeigt. Nach Ablauf erscheint „Zum Starten wischen“.
 - Der bestehende „Zurück“-Eintrag bleibt unverändert.
 - Das Wischen führt weiterhin nur zum bestehenden Testschritt „Ablauf simuliert“. Eine echte Datenwiederherstellung ist damit nicht implementiert.
-- Der vorherige Quellcode ist in `docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md` unverändert gesichert.
+- Der vorherige Quellcode von Seite 5 (Build 299) liegt in der Git-Historie: `git show 7d44c22:docs/recovery/WIEDERHERSTELLUNG_SEITE_5_BUILD_299.md`.
 
 ## Wiederherstellungsseite 5 – Informations- und Warnansicht – 06.12.2026
 - Direkt unter den sechs grünen Fortschrittsbalken und oberhalb des Warnsymbols steht ein weißer Informationsblock.

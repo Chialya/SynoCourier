@@ -5,7 +5,7 @@
 
 ## Stand
 - Baseline 1: `Version 3 (Build 291)`, Commit `431e4ea`, Branch `milestone/v3-build-291` (Rückkehrpunkt, nicht verschieben). Geräteprüfung von Build 291 nicht bestätigt.
-- `main` enthält danach u. a.: Berechtigungs-Statusblock, Wiederherstellungsassistent (Seiten 2–7, Fortschritt/Ergebnis noch simuliert außer Signal), echte Signal-Wiederherstellung inkl. Diagnoseprotokoll, Jahresdateien SMS/Anrufliste, `SignalBackups/files`-Anlage.
+- `main` enthält danach u. a.: Berechtigungs-Statusblock, Wiederherstellungsassistent (Seiten 2–7, Fortschritt/Ergebnis simuliert außer Signal und Anrufliste), echte Signal-Wiederherstellung inkl. Diagnoseprotokoll, Jahresdateien SMS/Anrufliste, `SignalBackups/files`-Anlage.
 - Code implementiert, **letzter erfolgreicher Build und Geräteprüfung dieser Änderungen offen** (Build-315-Kompilierfehler behoben, noch nicht gebaut).
 - CI umgestellt: Build nur manuell (debug/release), Release veröffentlicht automatisch ins F-Droid-Repo.
 

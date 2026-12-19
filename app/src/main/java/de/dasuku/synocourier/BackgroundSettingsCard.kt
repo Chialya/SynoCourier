@@ -8,6 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -145,9 +148,19 @@ internal fun BackgroundSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-            PermissionLineRow("Akkunutzung der App → Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
-            PermissionLineRow("Mobile Datennutzung → Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
-            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
+            PermissionLineRow("Akkunutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
+            PermissionLineRow("Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
+            // Langer Name und Hinweistext: Name oben, darunter Status und Button.
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyMedium)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) { PermissionStatusText(unusedText, unusedColor) }
+                    Spacer(Modifier.width(10.dp))
+                    Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                        SettingsJumpButton(AppInfoKeys.HIBERNATION)
+                    }
+                }
+            }
 
             additionalContent()
 

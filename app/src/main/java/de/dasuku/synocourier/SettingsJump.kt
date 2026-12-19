@@ -43,7 +43,7 @@ private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 internal fun openAppInfoHighlighted(context: Context, key: String) {
     val pkg = Uri.fromParts("package", context.packageName, null)
     val direct: Intent? = when (key) {
-        AppInfoKeys.BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+        AppInfoKeys.BATTERY -> Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", pkg)
         AppInfoKeys.ALARMS -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
         AppInfoKeys.DATA -> Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)
         AppInfoKeys.HIBERNATION ->

@@ -4,9 +4,7 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.Cursor
 import android.provider.CallLog
-import android.telephony.PhoneNumberUtils
 import androidx.core.content.ContextCompat
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.SynologyFileStationClient
@@ -16,7 +14,6 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 import java.util.UUID
 import de.dasuku.synocourier.permissions.Requirements
 
@@ -146,7 +143,7 @@ object CallLogBackupRestorer {
             cursor.use { c ->
                 availableColumns = c.columnNames.toSet()
                 while (c.moveToNext()) {
-                    val key = canonicalRecord(recordFromCursor(c))
+                    val key = canonicalRecord(SnapshotExporter.callRecord(c))
                     localOccurrences[key] = (localOccurrences[key] ?: 0) + 1
                 }
             }
@@ -259,44 +256,6 @@ object CallLogBackupRestorer {
         }
         return JSONObject().apply {
             backupFields.sorted().forEach { field -> put(field, input.opt(field) ?: JSONObject.NULL) }
-        }
-    }
-
-    private fun recordFromCursor(cursor: Cursor): JSONObject {
-        val numberIndex = cursor.getColumnIndex("number")
-        val countryIsoIndex = cursor.getColumnIndex("countryiso")
-        val rawNumber = numberIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }
-        val countryIso = countryIsoIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }
-        return JSONObject()
-            .put("number", normalizeNumber(rawNumber, countryIso))
-            .put("date", cursor.getLong(cursor.getColumnIndexOrThrow("date")))
-            .put("type", cursor.getLong(cursor.getColumnIndexOrThrow("type")))
-            .put("duration", cursor.getLong(cursor.getColumnIndexOrThrow("duration")))
-            .put("subject", nullableCursorValue(cursor, "subject"))
-            .put("subscription_id", nullableCursorValue(cursor, "subscription_id"))
-            .put("phone_account_address", nullableCursorValue(cursor, "phone_account_address"))
-            .put("block_reason", nullableCursorValue(cursor, "block_reason"))
-    }
-
-    private fun normalizeNumber(rawNumber: String?, countryIso: String?): String {
-        val number = rawNumber?.trim().orEmpty()
-        if (number.isEmpty()) return "unknown"
-        val iso = countryIso?.trim()?.takeIf { it.isNotEmpty() }
-        return if (iso != null) {
-            runCatching { PhoneNumberUtils.formatNumberToE164(number, iso.uppercase(Locale.ROOT)) }
-                .getOrNull() ?: number
-        } else number
-    }
-
-    private fun nullableCursorValue(cursor: Cursor, column: String): Any {
-        val index = cursor.getColumnIndex(column)
-        if (index < 0 || cursor.isNull(index)) return JSONObject.NULL
-        return when (cursor.getType(index)) {
-            Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
-            Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
-            Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
-            Cursor.FIELD_TYPE_BLOB -> android.util.Base64.encodeToString(cursor.getBlob(index), android.util.Base64.NO_WRAP)
-            else -> JSONObject.NULL
         }
     }
 

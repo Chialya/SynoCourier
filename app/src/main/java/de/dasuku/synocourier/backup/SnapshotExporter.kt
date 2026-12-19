@@ -192,7 +192,12 @@ object SnapshotExporter {
         return record
     }
 
-    private fun callRecord(cursor: Cursor): JSONObject {
+    /**
+     * Einzige Umwandlung eines Android-Anrufeintrags in das Anruflisten-JSON (Formatversion 2).
+     * Wird von Backup und Wiederherstellung (lokaler Abgleich) gemeinsam genutzt, damit beide
+     * dieselben Werte vergleichen (z. B. subscription_id als Zahl).
+     */
+    internal fun callRecord(cursor: Cursor): JSONObject {
         val numberIndex = cursor.getColumnIndex("number")
         val countryIsoIndex = cursor.getColumnIndex("countryiso")
         val rawNumber = numberIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }

@@ -1650,17 +1650,6 @@ private fun BackupScreen() {
                         )
                     }
                 )
-                Button(
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.fromParts("package", context.packageName, null)
-                            )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("App-Info öffnen") }
             }
         }
 
@@ -1703,9 +1692,12 @@ private fun BackupScreen() {
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
-                                // Android erlaubt keinen Dialog zum Abgeben der Rolle: Standard-Apps-Seite öffnen.
+                                // Rolle lässt sich nicht per Dialog abgeben: App-Info öffnen (dort „Standard-SMS-App“).
                                 context.startActivity(
-                                    Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+                                    Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.fromParts("package", context.packageName, null)
+                                    )
                                 )
                             },
                         contentAlignment = Alignment.Center

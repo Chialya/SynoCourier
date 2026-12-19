@@ -147,7 +147,7 @@ internal fun BackgroundSettingsSection(
     ) {
             PermissionLineRow("Akkunutzung der App → Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
             PermissionLineRow("Mobile Datennutzung → Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
-            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor)
+            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
 
             additionalContent()
 

@@ -50,8 +50,7 @@ internal fun openAppInfoHighlighted(context: Context, key: String) {
         AppInfoKeys.BATTERY -> Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", pkg)
         AppInfoKeys.ALARMS -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
         AppInfoKeys.DATA -> Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)
-        AppInfoKeys.HIBERNATION ->
-            androidx.core.content.IntentCompat.createManageUnusedAppRestrictionsIntent(context, context.packageName)
+        AppInfoKeys.HIBERNATION -> null // nur App-Info
         AppInfoKeys.PERMISSIONS ->
             Intent("android.intent.action.MANAGE_APP_PERMISSIONS")
                 .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)

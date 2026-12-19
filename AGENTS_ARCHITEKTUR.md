@@ -120,7 +120,7 @@ interface BackupModule {
 | 7 | Zeitplan-Suspend/Resume aus der UI in Scheduler/Worker verlagern | hoch | mittel | erledigt (Build 329: `BackupScheduler.reconcile`/`updateSuspension`; Kette läuft bei Sperre weiter; UI blockiert nicht mehr) |
 | 8 | Exaktzeit korrigieren (Entscheidung D: beibehalten): `ExactAlarmScheduler` mit AlarmManager + Receiver + Boot/Zeitänderung | hoch | mittel | erledigt (Build 331: `backup/ExactAlarmScheduler.kt` mit `ExactAlarmReceiver` + `ScheduleEventsReceiver`; Gerät ok mit Build 331) |
 | 9 | `TelephonyReader` (Cursor/Nummern-Helfer) aus Exporter + CallLog-Restorer zusammenführen | mittel | niedrig | erledigt (Build 333: Restorer nutzt `SnapshotExporter.callRecord`; behebt Doppel-Einträge durch Text-vs.-Zahl bei `subscription_id`; Gerät ok mit Build 333) |
-| 10 | `BackupModule`-Interface; SMS/Anrufe als `YearFileModule`, Signal als Modul; `BackupManager` → Orchestrator | hoch | mittel–hoch | offen |
+| 10 | `BackupModule`-Interface; SMS/Anrufe als `YearFileModule`, Signal als Modul; `BackupManager` → Orchestrator | hoch | mittel–hoch | teilweise (Backup-Seite: `backup/modules/` mit `BackupModule`, `YearFileModule` (SMS/Anrufe), `SignalModule`; `BackupManager` iteriert Modulliste. Offen: `listBackups`/`restore` im Interface, Wizard) |
 | 11 | `SafTree`-Helfer für Signal-Sync + Signal-Restore | mittel | mittel | offen |
 | 12 | `BackupConfig` trennen: NAS-Zugang (Vault) vs. Zeitplan (Settings) mit einmaliger Migration | mittel | mittel | offen |
 | 13 | UI zerlegen: je Seite eigene Datei + ViewModel; Wizard nutzt `module.listBackups/restore`; Theme-Konstanten zentral. Design 1:1 erhalten | mittel | mittel (nur Struktur) | offen |

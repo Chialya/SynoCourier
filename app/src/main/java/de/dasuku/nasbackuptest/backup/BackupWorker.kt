@@ -15,6 +15,10 @@ class BackupWorker(
         if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
             // Erst nach 5 s nochmals prüfen, danach einmal per WorkManager-Retry erneut starten.
             // Nur wenn das nichts ändert, gilt die Voraussetzung als fehlend.
+            BackupRuntimeSettings.recordNotice(
+                applicationContext,
+                "Voraussetzung (Berechtigung/Hintergrundeinstellung) wurde beim geplanten Lauf zunächst als fehlend erkannt und automatisch nachgeprüft (5 s, ggf. 1 Wiederholung)."
+            )
             val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
                 BackupRuntimeSettings.isAutoRunnable(applicationContext)
             if (!recovered && BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
@@ -24,6 +28,10 @@ class BackupWorker(
                 return Result.retry()
             }
             if (!recovered) return handleMissingRequirements()
+            BackupRuntimeSettings.recordNotice(
+                applicationContext,
+                "Voraussetzung wurde beim geplanten Lauf kurzzeitig als fehlend erkannt, nach der Nachprüfung war sie wieder in Ordnung. Das Backup wurde ausgeführt."
+            )
         }
         return runBackupNow(scheduled)
     }
@@ -38,6 +46,7 @@ class BackupWorker(
                 val message = "Backup nicht ausgeführt: Eine erforderliche Berechtigung oder " +
                     "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
                 BackupRuntimeSettings.recordRun(applicationContext, false, message)
+                BackupRuntimeSettings.recordNotice(applicationContext, message)
                 Notifier.show(applicationContext, false, message)
             }
             if (!isStopped) {

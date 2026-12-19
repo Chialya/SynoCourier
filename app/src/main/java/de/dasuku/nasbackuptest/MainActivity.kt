@@ -544,6 +544,8 @@ private fun BackupScreen() {
         )
     }
     var lastRunAt by remember { mutableStateOf(BackupRuntimeSettings.lastRunAt(context)) }
+    var noticeText by remember { mutableStateOf(BackupRuntimeSettings.noticeText(context)) }
+    var noticeAt by remember { mutableStateOf(BackupRuntimeSettings.noticeAt(context)) }
     var lastRunOk by remember { mutableStateOf(BackupRuntimeSettings.lastRunOk(context)) }
 
 
@@ -557,6 +559,8 @@ private fun BackupScreen() {
             connectionTestAt = CredentialVault.connectionTestAt(context)
             dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
             lastRunAt = BackupRuntimeSettings.lastRunAt(context)
+            noticeText = BackupRuntimeSettings.noticeText(context)
+            noticeAt = BackupRuntimeSettings.noticeAt(context)
             lastRunOk = BackupRuntimeSettings.lastRunOk(context)
             status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
             logText = BackupLog.read(context)
@@ -979,6 +983,18 @@ private fun BackupScreen() {
                             Text(formatTimestamp(lastRunAt), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (noticeText.isNotBlank()) {
+                            Text(
+                                "Hinweis (${formatTimestamp(noticeAt)}): $noticeText",
+                                color = dashboardError,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(onClick = {
+                                BackupRuntimeSettings.clearNotice(context)
+                                noticeText = ""
+                                noticeAt = 0L
+                            }) { Text("Hinweis ausblenden") }
                         }
                     }
                 }

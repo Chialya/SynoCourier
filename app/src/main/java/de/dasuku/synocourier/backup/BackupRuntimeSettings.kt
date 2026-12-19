@@ -34,6 +34,8 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
     private const val KEY_SIGNAL_DIAGNOSTICS = "signal_diagnostics"
+    private const val KEY_NOTICE_AT = "notice_at"
+    private const val KEY_NOTICE_TEXT = "notice_text"
     private const val KEY_BACKGROUND_LAST_KNOWN = "background_last_known"
 
     private fun prefs(context: Context) =
@@ -194,6 +196,26 @@ object BackupRuntimeSettings {
         val p = prefs(context)
         val old = p.getString(KEY_SIGNAL_DIAGNOSTICS, "").orEmpty()
         p.edit().putString(KEY_SIGNAL_DIAGNOSTICS, (old + line + "\n").takeLast(12000)).apply()
+    }
+
+    /**
+     * Hinweis auf Auffälligkeiten im Hintergrund (z. B. kurzzeitig nicht erkannte Voraussetzung).
+     * Wird von einem späteren erfolgreichen Backup NICHT überschrieben, sondern nur vom Nutzer gelöscht.
+     */
+    fun recordNotice(context: Context, text: String) {
+        prefs(context).edit()
+            .putLong(KEY_NOTICE_AT, System.currentTimeMillis())
+            .putString(KEY_NOTICE_TEXT, text)
+            .apply()
+    }
+
+    fun noticeText(context: Context): String =
+        prefs(context).getString(KEY_NOTICE_TEXT, "").orEmpty()
+
+    fun noticeAt(context: Context): Long = prefs(context).getLong(KEY_NOTICE_AT, 0L)
+
+    fun clearNotice(context: Context) {
+        prefs(context).edit().remove(KEY_NOTICE_AT).remove(KEY_NOTICE_TEXT).apply()
     }
 
     fun recordRun(context: Context, ok: Boolean, message: String) {

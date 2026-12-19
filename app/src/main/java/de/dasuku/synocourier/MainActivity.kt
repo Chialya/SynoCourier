@@ -1728,14 +1728,10 @@ private fun BackupScreen() {
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
-                                val manager = roleManager
-                                if (manager?.isRoleAvailable(RoleManager.ROLE_SMS) == true) {
-                                    roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_SMS))
-                                } else {
-                                    context.startActivity(
-                                        Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                                    )
-                                }
+                                // Rolle wird gerade gehalten: Abgeben geht nur über „Standard-Apps“ (kein Dialog).
+                                context.startActivity(
+                                    Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+                                )
                             },
                         contentAlignment = Alignment.Center
                     ) {

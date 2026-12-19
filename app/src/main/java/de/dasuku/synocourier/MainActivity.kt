@@ -1635,8 +1635,9 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text("Berechtigungen → SMS", style = MaterialTheme.typography.bodyMedium)
@@ -1653,11 +1654,14 @@ private fun BackupScreen() {
                         )
                     )
                 }
+                    SettingsJumpButton(AppInfoKeys.PERMISSIONS)
+                }
                 BackgroundSettingsSection(
                     onRequirementsChanged = { backgroundRequirementsGranted = it },
                     additionalContent = {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             horizontalAlignment = Alignment.Start,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -1677,6 +1681,8 @@ private fun BackupScreen() {
                                     fontWeight = FontWeight.Medium
                                 )
                             )
+                        }
+                            SettingsJumpButton(AppInfoKeys.ALARMS)
                         }
                     }
                 )

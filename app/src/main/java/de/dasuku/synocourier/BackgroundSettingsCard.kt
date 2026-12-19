@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -143,29 +145,31 @@ internal fun BackgroundSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(backgroundText, backgroundColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
+                    PermissionStatusText(backgroundText, backgroundColor)
+                }
+                SettingsJumpButton(AppInfoKeys.BATTERY)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(backgroundDataText, backgroundDataColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
+                    PermissionStatusText(backgroundDataText, backgroundDataColor)
+                }
+                SettingsJumpButton(AppInfoKeys.DATA)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(unusedText, unusedColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
+                    PermissionStatusText(unusedText, unusedColor)
+                }
+                SettingsJumpButton(AppInfoKeys.HIBERNATION)
             }
 
             additionalContent()
-
-            Button(
-                onClick = { openAppSettings() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("App-Info öffnen")
-            }
 
     }
 }

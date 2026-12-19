@@ -10,6 +10,8 @@
 - CI: Build nur manuell (debug/release), Release veröffentlicht automatisch ins F-Droid-Repo.
 
 ## Offen
+- Modularisierung nach `AGENTS_ARCHITEKTUR.md` läuft (hat Vorrang, siehe `AGENTS.md`).
+- Retention alter datierter SMS-Dateien (`SMS-Backup-YYYY-MM-DD…`) laut Spez ist nicht umgesetzt.
 - Wiederherstellungsassistent: echte SMS-Wiederherstellung fehlt noch (bisher simuliert); WhatsApp später separat.
 - Signal-Sync: Fehler „Software caused connection abort“ (zuletzt beim Auflisten `/home/phonebackup/signalbackups/files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
 - Signal-Retention Fall A/B gegen `SignalBackupSynchronizer.kt` prüfen (Fall B darf nicht ≥3 Tage auf NAS lassen).

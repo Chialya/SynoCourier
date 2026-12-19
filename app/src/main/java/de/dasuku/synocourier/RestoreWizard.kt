@@ -707,7 +707,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     val warningColor = if (restoreMode == "replace" && selectedModule != "calls") {
                         Color(0xFFB3261E)
                     } else {
-                        Color(0xFFB26A00)
+                        PermOrange
                     }
                     val warningText = if (selectedModule == "calls") {
                         buildAnnotatedString {

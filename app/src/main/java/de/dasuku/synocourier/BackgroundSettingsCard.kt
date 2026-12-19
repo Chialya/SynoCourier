@@ -93,7 +93,7 @@ internal fun BackgroundSettingsSection(
 
     val green = Color(0xFF2E7D32)
     val red = Color(0xFFB3261E)
-    val amber = Color(0xFFB26A00)
+    val amber = PermOrange
 
     val backgroundText = when (backgroundRestricted) {
         false -> "Aktiviert"

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -176,31 +177,43 @@ internal fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onC
     }
 }
 
+/** Orange für „nicht benötigt“ (kräftig, klar von Rot unterscheidbar). */
+internal val PermOrange = Color(0xFFFF8F00)
+
+/**
+ * Status eines Rechts: grün = benötigt und erteilt, rot = benötigt und fehlt,
+ * orange = wird aktuell nicht benötigt (egal ob erteilt).
+ */
+internal fun permissionColor(granted: Boolean, needed: Boolean): Color = when {
+    !needed -> PermOrange
+    granted -> Color(0xFF2E7D32)
+    else -> Color(0xFFB3261E)
+}
+
 @Composable
 internal fun PermissionStatusRow(
     label: String,
     granted: Boolean,
-    missingColor: Color = Color(0xFFB3261E),
+    needed: Boolean,
     jumpKey: String? = null
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(
-            if (granted) "Erteilt" else "Nicht erteilt",
-            color = if (granted) Color(0xFF2E7D32) else missingColor,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (granted) "Erteilt" else "Nicht erteilt",
+                color = permissionColor(granted, needed),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
             )
-        )
-        if (jumpKey != null) {
-            Spacer(Modifier.width(10.dp))
-            SettingsJumpButton(jumpKey, enabled = !granted)
         }
+        if (jumpKey != null) SettingsJumpButton(jumpKey, enabled = !granted)
     }
 }
 

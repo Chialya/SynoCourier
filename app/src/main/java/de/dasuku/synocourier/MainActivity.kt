@@ -875,7 +875,7 @@ private fun BackupScreen() {
                         val permissionStatusColor = when (dashboardPermissionStatus) {
                             PermissionStatusManager.Status.REQUIRED_MISSING -> dashboardError
                             PermissionStatusManager.Status.ALL_GRANTED -> Color(0xFF2E7D32)
-                            PermissionStatusManager.Status.OPTIONAL_MISSING -> Color(0xFFB26A00)
+                            PermissionStatusManager.Status.OPTIONAL_MISSING -> PermOrange
                         }
                         Text(
                             when (dashboardPermissionStatus) {
@@ -1593,19 +1593,15 @@ private fun BackupScreen() {
             ) {
                 Text("Automatisch", style = MaterialTheme.typography.titleMedium)
 
+                PermissionStatusRow("SMS", smsPermissionGranted, needed = smsModuleEnabled)
+                PermissionStatusRow("Anrufliste", callLogPermissionGranted, needed = callLogModuleEnabled)
                 PermissionStatusRow(
-                    "SMS",
-                    smsPermissionGranted,
-                    missingColor = if (smsModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00)
+                    "Benachrichtigungen",
+                    notificationPermissionGranted,
+                    needed = false,
+                    jumpKey = AppInfoKeys.NOTIFICATIONS
                 )
-                PermissionStatusRow(
-                    "Anrufliste",
-                    callLogPermissionGranted,
-                    missingColor = if (callLogModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00),
-                    jumpKey = AppInfoKeys.PERMISSIONS
-                )
-                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00), jumpKey = AppInfoKeys.PERMISSIONS)
-                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, jumpKey = AppInfoKeys.PERMISSIONS)
+                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, needed = true)
                 Button(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth(),
@@ -1657,11 +1653,10 @@ private fun BackupScreen() {
                             )
                             Text(
                                 if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
-                                color = when {
-                                    exactAlarmPermissionGranted -> Color(0xFF2E7D32)
-                                    backupExecutionMode == AppSettings.MODE_EXACT -> Color(0xFFB3261E)
-                                    else -> Color(0xFFB26A00)
-                                },
+                                color = permissionColor(
+                                    exactAlarmPermissionGranted,
+                                    backupExecutionMode == AppSettings.MODE_EXACT
+                                ),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium
@@ -1830,38 +1825,39 @@ private fun BackupScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Status", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                if (busy) {
-                    // Während des Backups zeigt nur das Fortschrittsfeld den Stand.
-                } else if (lastRunAt > 0L) {
-                    Text(
-                        buildAnnotatedString {
-                            append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
-                            withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
-                                append(if (lastRunOk) "erfolgreich" else "fehlgeschlagen")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                } else {
-                    Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
-                }
-                if (!busy) Text(
-                    status.ifBlank { "Noch kein Backup ausgeführt." },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (lastRunAt > 0L && !lastRunOk) Color(0xFFB3261E)
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (busy) {
+                // Feste Höhe: Fortschrittsfeld bleibt immer eingeplant (unsichtbar im Leerlauf).
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().alpha(if (busy) 1f else 0f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         OperationProgressPanel(
                             title = "Backup läuft",
-                            stage = backupProgressDetail,
-                            counter = backupProgressPhase,
-                            fraction = backupProgressFraction
+                            stage = if (busy) backupProgressDetail else "",
+                            counter = if (busy) backupProgressPhase else "",
+                            fraction = if (busy) backupProgressFraction else 0f
+                        )
+                    }
+                    if (!busy) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (lastRunAt > 0L) {
+                            Text(
+                                buildAnnotatedString {
+                                    append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
+                                    withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
+                                        append(if (lastRunOk) "erfolgreich" else "fehlgeschlagen")
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(
+                            status.ifBlank { "Noch kein Backup ausgeführt." },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (lastRunAt > 0L && !lastRunOk) Color(0xFFB3261E)
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

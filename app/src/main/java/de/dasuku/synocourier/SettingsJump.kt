@@ -32,6 +32,7 @@ internal object AppInfoKeys {
     const val DATA = "data_settings"
     const val HIBERNATION = "app_hibernation_info"
     const val ALARMS = "alarms_and_reminders"
+    const val NOTIFICATIONS = "notifications"
 }
 
 private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
@@ -44,6 +45,8 @@ private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 internal fun openAppInfoHighlighted(context: Context, key: String) {
     val pkg = Uri.fromParts("package", context.packageName, null)
     val direct: Intent? = when (key) {
+        AppInfoKeys.NOTIFICATIONS ->
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         AppInfoKeys.BATTERY -> Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", pkg)
         AppInfoKeys.ALARMS -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
         AppInfoKeys.DATA -> Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)

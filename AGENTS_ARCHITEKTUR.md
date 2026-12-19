@@ -60,7 +60,7 @@ Abhängigkeiten: UI ruft direkt Scheduler, BackupManager, Restorer, NAS-Client u
 - Unbenutzt: `BackupManager.cleanupDatedFiles`, `SignalBackupSynchronizer.scanLocal`, `latestLocalBackup`, `latestRemoteBackup`, `protectedByBackupRetention`. `SynologyFileStationClient.md5` unbenutzt, bleibt als NAS-API-Fähigkeit.
 - Abschlussblock „neue Nachrichtenordner übertragen / veraltete löschen / Stand merken“ dreifach kopiert in `SignalBackupSynchronizer.sync` (zweiter `scanLocalFiles`-Aufruf vor dem Löschen ist dagegen gewollt: Sicherheitsprüfung).
 - `cleanupDatedFiles` (unbenutzt) passt nicht zum Spez-Format `SMS-Backup-YYYY-MM-DD`; die Spez-Retention für alte datierte SMS-Dateien ist damit faktisch **nicht umgesetzt** (offen, außerhalb des Plans).
-- Ordner `nasbackuptest/` enthält Package `de.dasuku.synocourier.*` (Pfad ≠ Package).
+- ~~Ordner `nasbackuptest/` enthält Package `de.dasuku.synocourier.*` (Pfad ≠ Package).~~ Behoben in Schritt 14.
 
 ### G. UI
 - Ein Composable `BackupScreen` von ~1.800 Zeilen mit ~60 `remember`-States, Navigation per `currentPage`-Int; Restore-Assistent ~800 Zeilen inkl. NAS-Zugriff (`loadRestoreBackups`, `MainActivity.kt:2052`) direkt in der UI.
@@ -123,8 +123,8 @@ interface BackupModule {
 | 10 | `BackupModule`-Interface; SMS/Anrufe als `YearFileModule`, Signal als Modul; `BackupManager` → Orchestrator | hoch | mittel–hoch | Build 335 (Backup) + 340 (Wiederherstellung: `RestoreModule`/`RestoreModules` mit Anrufe+Signal, Liste in `RestoreCatalog`; SMS/WhatsApp bleiben Simulation) |
 | 11 | `SafTree`-Helfer für Signal-Sync + Signal-Restore | mittel | mittel | Build 341 (`backup/SafTree.kt`; Signal-Sync nutzt nur noch SafTree, Restore für Berechtigungsprüfung – Schreibpfad bleibt DocumentFile mit Cache) |
 | 12 | `BackupConfig` trennen: NAS-Zugang (Vault) vs. Zeitplan (Settings) mit einmaliger Migration | mittel | mittel | Build 342 (`AppSettings.Schedule` in `module_settings`; Vault ohne Zeitplan; Migration beim ersten Vault-Laden) |
-| 13 | UI zerlegen: je Seite eigene Datei + ViewModel; Wizard nutzt `module.listBackups/restore`; Theme-Konstanten zentral. Design 1:1 erhalten | mittel | mittel (nur Struktur) | offen |
-| 14 | Ordner `nasbackuptest/` → `synocourier/` verschieben (reiner Move) | niedrig | niedrig | offen |
+| 13 | UI zerlegen: je Seite eigene Datei + ViewModel; Wizard nutzt `module.listBackups/restore`; Theme-Konstanten zentral. Design 1:1 erhalten | mittel | mittel (nur Struktur) | teilweise, Build 343 (Wizard → `RestoreWizard.kt`, Bausteine → `CommonComponents.kt`, Wizard nutzt `RestoreModules`). Offen: `BackupScreen` (~1.800 Zeilen) in Seiten + ViewModel zerlegen |
+| 14 | Ordner `nasbackuptest/` → `synocourier/` verschieben (reiner Move) | niedrig | niedrig | erledigt (alle Dateien unter `synocourier/`, Pfad = Package) |
 | 15 | Unit-Tests für Policy, Jahresauswahl, Merge, Signal-Retention A/B | mittel | niedrig | offen |
 
 Empfohlene Reihenfolge: 1 → 2 → 3 → 4 → 7 → 6 → 8 → 5 → 9 → 10 → 11 → 12 → 13 → 14; 15 parallel ab 3. (5 war in der ersten Fassung vergessen.)

@@ -170,7 +170,7 @@ internal fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onC
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = if (ok) Color(0xFF2E7D32) else Color(0xFF8A5A00))
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = if (ok) Color(0xFF2E7D32) else PermOrange)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium)
         }

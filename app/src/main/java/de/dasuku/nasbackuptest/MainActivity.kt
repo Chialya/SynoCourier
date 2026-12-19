@@ -319,6 +319,7 @@ private fun BackupScreen() {
                     signalModuleEnabled = false
                     modulePreferences.edit().putBoolean("signal_enabled", false).apply()
                 }
+                FlowLog.event(context, "EINSTELLUNG", "Signal-Ordner gewählt: $selectedFolderDisplay (${if (selectedFolderValid) "gültig" else "ungültig"})")
                 modulePreferences.edit()
                     .putString("signal_folder_uri", uri.toString())
                     .putString("signal_folder_display", selectedFolderDisplay)
@@ -455,6 +456,7 @@ private fun BackupScreen() {
                 (context as? Activity)?.shouldShowRequestPermissionRationale(permission) == true)
     }
 
+    var lastPermissionLine by remember { mutableStateOf("") }
     fun refreshPermissionStatus() {
         smsPermissionGranted = ContextCompat.checkSelfPermission(
             context, Manifest.permission.READ_SMS
@@ -479,6 +481,13 @@ private fun BackupScreen() {
             ContextCompat.checkSelfPermission(
                 context, Manifest.permission.WRITE_CALL_LOG
             ) == PackageManager.PERMISSION_GRANTED
+        val permissionLine = "SMS=$smsPermissionGranted, Anrufliste=$callLogPermissionGranted, " +
+            "Benachrichtigungen=$notificationPermissionGranted, Lokales Netzwerk=$localNetworkGranted, " +
+            "Exaktalarm=$exactAlarmPermissionGranted"
+        if (permissionLine != lastPermissionLine) {
+            FlowLog.event(context, "BERECHTIGUNG", "Status: $permissionLine")
+            lastPermissionLine = permissionLine
+        }
     }
 
     suspend fun refreshBackgroundRequirements() {
@@ -489,6 +498,7 @@ private fun BackupScreen() {
     }
 
     LaunchedEffect(Unit) {
+        FlowLog.event(context, "APP", "App gestartet")
         refreshPermissionStatus()
         refreshBackgroundRequirements()
     }
@@ -649,6 +659,7 @@ private fun BackupScreen() {
     }
 
     fun resetNasConfig() {
+        FlowLog.event(context, "EINSTELLUNG", "NAS-Konfiguration zurückgesetzt")
         CredentialVault.clearAll(context)
         BackupScheduler.cancel(context)
         nasHost = ""
@@ -691,6 +702,7 @@ private fun BackupScreen() {
         val config = validatedConfig()
         CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
         securityText = CredentialVault.save(context, config, invalidateConnectionTest = true)
+        FlowLog.event(context, "EINSTELLUNG", "NAS-Einstellungen gespeichert (${config.nasUrl}), Verbindungstest zurückgesetzt")
         storedPassword = config.password
         passwordDraft = ""
         passwordInput = ""
@@ -712,6 +724,11 @@ private fun BackupScreen() {
         )
         config.validate()
         securityText = CredentialVault.save(context, config)
+        if (base.backupHour != config.backupHour || base.backupMinute != config.backupMinute ||
+            base.requireCharging != config.requireCharging
+        ) {
+            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${config.backupHour}:${config.backupMinute.toString().padStart(2, '0')} Uhr, nur beim Laden=${config.requireCharging}")
+        }
         savedConfig = config
         return config
     }
@@ -722,10 +739,12 @@ private fun BackupScreen() {
             .putStringSet("requested_runtime_permissions", updatedRequestedPermissions)
             .apply()
         requestedRuntimePermissions = updatedRequestedPermissions
+        FlowLog.event(context, "BERECHTIGUNG", "Anforderung gestartet: ${runtimePermissions.joinToString { it.substringAfterLast('.') }}")
         permissionLauncher.launch(runtimePermissions)
     }
 
     fun testConnection() {
+        FlowLog.event(context, "AKTION", "Verbindungstest gestartet")
         focusManager.clearFocus()
         if (hasUnsavedNasChanges()) {
             nasFeedback = "Bitte zuerst die geänderten NAS-Einstellungen speichern."
@@ -755,11 +774,13 @@ private fun BackupScreen() {
                     }
                 }
                 connectionTestSuccessful = true
+                FlowLog.event(context, "AKTION", "Verbindungstest erfolgreich")
                 CredentialVault.recordConnectionTest(context, true)
                 connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasFeedback = result.message
             } catch (e: Exception) {
                 connectionTestSuccessful = false
+                FlowLog.event(context, "AKTION", "Verbindungstest fehlgeschlagen: ${e.message.orEmpty().take(200)}")
                 CredentialVault.recordConnectionTest(context, false)
                 connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
@@ -774,6 +795,10 @@ private fun BackupScreen() {
     }
 
     fun runBackupNow() {
+        FlowLog.event(context, "AKTION", "Manuelles Backup angefordert (Module: " +
+            listOfNotNull(
+                "Anrufe".takeIf { callLogModuleEnabled }, "SMS".takeIf { smsModuleEnabled }, "Signal".takeIf { signalModuleEnabled }
+            ).ifEmpty { listOf("keine") }.joinToString() + ")")
         if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled) {
             status = "Kein Backup-Modul aktiviert. Es wurde nichts gesichert."
             return
@@ -811,6 +836,7 @@ private fun BackupScreen() {
                     status = BackupRuntimeSettings.lastRunMessage(context)
                     lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                     lastRunOk = outcome.ok
+                    FlowLog.event(context, "AKTION", "Manuelles Backup beendet: ${if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
                     logText = BackupLog.read(context)
                     logStartedAt = BackupLog.startedAt(context)
                     Notifier.show(context, outcome.ok, outcome.message)
@@ -1116,6 +1142,7 @@ private fun BackupScreen() {
                             checked = acceptSelfSignedCertificates,
                             onCheckedChange = {
                                 acceptSelfSignedCertificates = it
+                                FlowLog.event(context, "EINSTELLUNG", "Selbstsignierte Zertifikate akzeptieren: ${if (it) "an" else "aus"}")
                                 clearTransientNasFeedback()
                                 updateNasValidationMessage()
                             },
@@ -1262,6 +1289,7 @@ private fun BackupScreen() {
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             continuousBackupEnabled = enabled
+                            FlowLog.event(context, "EINSTELLUNG", "Fortlaufendes Backup: ${if (enabled) "an" else "aus"}")
                             modulePreferences.edit()
                                 .putBoolean("continuous_backup_enabled", enabled)
                                 .apply()
@@ -1305,6 +1333,7 @@ private fun BackupScreen() {
                             autoBackupAvailability.isAvailable,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
+                            FlowLog.event(context, "AKTION", "Schalter Automatisches Backup: ${if (enabled) "an" else "aus"}")
                             scope.launch {
                                 scheduleBusy = true
                                 try {
@@ -1386,6 +1415,7 @@ private fun BackupScreen() {
                         colors = switchColors,
                         onCheckedChange = {
                             requireCharging = it
+                            FlowLog.event(context, "EINSTELLUNG", "Nur beim Laden ausführen: ${if (it) "an" else "aus"}")
                             if (dailyEnabled) {
                                 scope.launch {
                                     scheduleBusy = true
@@ -1409,6 +1439,7 @@ private fun BackupScreen() {
                     Card(
                         modifier = Modifier.weight(1f).clickable {
                             backupExecutionMode = "work"
+                            FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Energiesparend (WorkManager)")
                             modulePreferences.edit().putString("backup_execution_mode", "work").apply()
                         },
                         colors = CardDefaults.cardColors(
@@ -1431,6 +1462,7 @@ private fun BackupScreen() {
                     Card(
                         modifier = Modifier.weight(1f).clickable {
                             backupExecutionMode = "exact"
+                            FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Exaktzeit")
                             modulePreferences.edit().putString("backup_execution_mode", "exact").apply()
                         },
                         colors = CardDefaults.cardColors(
@@ -1524,6 +1556,7 @@ private fun BackupScreen() {
                         Text("Anrufliste", style = MaterialTheme.typography.bodyLarge)
                         Switch(checked = callLogModuleEnabled, onCheckedChange = {
                             callLogModuleEnabled = it
+                            FlowLog.event(context, "EINSTELLUNG", "Modul Anrufliste: ${if (it) "an" else "aus"}")
                             modulePreferences.edit().putBoolean("call_log_enabled", it).apply()
                         }, colors = switchColors)
                     }
@@ -1535,6 +1568,7 @@ private fun BackupScreen() {
                         Text("SMS", style = MaterialTheme.typography.bodyLarge)
                         Switch(checked = smsModuleEnabled, onCheckedChange = {
                             smsModuleEnabled = it
+                            FlowLog.event(context, "EINSTELLUNG", "Modul SMS: ${if (it) "an" else "aus"}")
                             modulePreferences.edit().putBoolean("sms_enabled", it).apply()
                         }, colors = switchColors)
                     }
@@ -1545,6 +1579,7 @@ private fun BackupScreen() {
                     ) {
                         Text("Signal", style = MaterialTheme.typography.bodyLarge)
                         Switch(checked = signalModuleEnabled, onCheckedChange = { enabled ->
+                            FlowLog.event(context, "EINSTELLUNG", "Modul Signal: ${if (enabled && signalFolderValid) "an" else if (enabled) "abgelehnt (Ordner ungültig)" else "aus"}")
                             if (enabled && !signalFolderValid) {
                                 signalModuleEnabled = false
                                 showSignalPathError = true

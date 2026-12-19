@@ -43,7 +43,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Schalter „Fortlaufendes Backup“ im Block „Einstellungen“ (siehe SMS/Anrufliste).
 
 ## Log
-- Separate Seite „Log“ mit zwei untereinander liegenden Feldern (je ca. 50 % der Bildschirmhöhe, intern scrollbar, Seite scrollt nach unten): „Ablaufprotokoll“ (`FlowLog`: Worker, Zeitplan, Voraussetzungsprüfung, Ein-/Ausschalten Auto-Backup; wird nie geleert, max. 60.000 Zeichen) und „Backup-Protokoll“ (`BackupLog`, nur der Backup-Vorgang). Bezeichnung „Vorgang“ zeigt Startdatum/-zeit des Backup-Protokolls. TXT-Export enthält beide.
+- Separate Seite „Log“ mit zwei untereinander liegenden Feldern (je ca. 50 % der Bildschirmhöhe, intern scrollbar, Seite scrollt nach unten): „Ablaufprotokoll“ (`FlowLog`: Worker, Zeitplan, Voraussetzungsprüfung, alle Aktionen und Einstellungsänderungen (Module, Schalter, Zeitplan, NAS, Berechtigungsstatus, Verbindungstest, manuelles Backup); wird nie geleert, max. 60.000 Zeichen) und „Backup-Protokoll“ (`BackupLog`, nur der Backup-Vorgang). Bezeichnung „Vorgang“ zeigt Startdatum/-zeit des Backup-Protokolls. TXT-Export enthält beide.
 - Vor jedem Lauf alte Einträge löschen. Phasen und NAS-Pfade nachvollziehbar; NAS-Ordner in Sammelmeldungen je 25; Dateilisten nur als Anzahl; sonstige Antworten max. 500 Zeichen; Gesamtlog max. 60.000 Zeichen.
 
 ## SMS und Anrufliste

@@ -118,7 +118,20 @@ object SignalBackupSynchronizer {
             ?: throw IOException("Neuester Signal-Nachrichtenordner konnte nicht bestimmt werden.")
         val lastSyncedBackup = AppSettings.lastSyncedSignalBackup(app, base)
 
-        if (newestLocalBackup == lastSyncedBackup) {
+        // Überspringen nur, wenn der NAS-Stand noch plausibel ist: neueste Sicherung als Ordner
+        // vorhanden und 'files' existierte bereits und ist nicht leer (eine Auflistung, kein Scan).
+        // Sonst (z. B. NAS-Ordner gelöscht) vollständiger Abgleich trotz gemerktem Stand.
+        val nasStillComplete = newestLocalBackup == lastSyncedBackup &&
+            rootEntries.any { it.isDirectory && it.name == newestLocalBackup } &&
+            filesEntry != null &&
+            diagnosticStep("NAS-Ordner '$remoteRoot/files' auf Inhalt prüfen") {
+                client.listDirectory("$remoteRoot/files").isNotEmpty()
+            }
+        if (newestLocalBackup == lastSyncedBackup && !nasStillComplete) {
+            saveDiagnostic("Gemerkter Stand '$newestLocalBackup' fehlt auf dem NAS oder 'files' ist leer; vollständiger Abgleich.")
+        }
+
+        if (nasStillComplete) {
             val totalLine = "Keine neue Signal-Chat-Sicherung (zuletzt synchronisiert: $newestLocalBackup); " +
                 "'files'-Inhalt nicht geprüft; Gesamtdauer: ${(System.nanoTime() - syncStarted) / 1_000_000L} ms"
             Log.i(TAG, totalLine)

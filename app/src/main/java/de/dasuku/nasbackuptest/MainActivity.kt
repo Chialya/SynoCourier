@@ -128,6 +128,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.backup.BackupLog
+import de.dasuku.synocourier.backup.FlowLog
 import de.dasuku.synocourier.backup.SignalBackupRestorer
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
@@ -225,13 +226,14 @@ private fun BackupScreen() {
     val scope = rememberCoroutineScope()
     var logText by remember { mutableStateOf(BackupLog.read(context)) }
     var logStartedAt by remember { mutableStateOf(BackupLog.startedAt(context)) }
+    var flowLogText by remember { mutableStateOf(FlowLog.read(context)) }
     val logExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri != null) {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(BackupLog.read(context))
+                    it.write("=== Ablaufprotokoll ===\n" + FlowLog.read(context) + "\n=== Backup-Protokoll ===\n" + BackupLog.read(context))
                 } ?: throw java.io.IOException("Logdatei konnte nicht geschrieben werden.")
             }.onSuccess {
                 logText = BackupLog.read(context)
@@ -1883,32 +1885,48 @@ private fun BackupScreen() {
         if (currentPage == 7) {
             logText = BackupLog.read(context)
             logStartedAt = BackupLog.startedAt(context)
+            flowLogText = FlowLog.read(context)
+            val logBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
             Text("Log", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     logText = BackupLog.read(context)
                     logStartedAt = BackupLog.startedAt(context)
+                    flowLogText = FlowLog.read(context)
                 }, modifier = Modifier.weight(1f)) {
                     Text("Aktualisieren")
                 }
                 Button(
                     onClick = { logExportLauncher.launch("SynoCourier-Backup-Log.txt") },
                     modifier = Modifier.weight(1f),
-                    enabled = logText.isNotBlank()
+                    enabled = logText.isNotBlank() || flowLogText.isNotBlank()
                 ) { Text("Als TXT speichern") }
             }
-            if (logStartedAt > 0L) {
-                Text(
-                    "Vorgang: ${formatTimestamp(logStartedAt)}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            Text("Ablaufprotokoll (Worker, Zeitplan, Einstellungen)", style = MaterialTheme.typography.bodyMedium)
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(logBoxHeight),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                SelectionContainer {
+                SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = flowLogText.ifBlank { "Noch kein Ablaufprotokoll vorhanden." },
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF2B2418)
+                    )
+                }
+            }
+            Text(
+                "Backup-Protokoll" + if (logStartedAt > 0L) " (Vorgang: ${formatTimestamp(logStartedAt)})" else "",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth().height(logBoxHeight),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         text = logText.ifBlank { "Noch kein Vorgangsprotokoll vorhanden." },
                         modifier = Modifier.fillMaxWidth().padding(16.dp),

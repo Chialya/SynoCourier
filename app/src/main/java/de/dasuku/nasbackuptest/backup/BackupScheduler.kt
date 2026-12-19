@@ -54,6 +54,7 @@ object BackupScheduler {
         val app = context.applicationContext
         BackupRuntimeSettings.setAutoEnabled(app, false)
         BackupRuntimeSettings.setAutoSuspended(app, false)
+        FlowLog.event(app, "ZEITPLAN", "Zeitplan beendet")
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
@@ -159,5 +160,6 @@ object BackupScheduler {
             request
         ).result.get()
         BackupRuntimeSettings.setScheduleToggle(app, nextIndex)
+        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target")
     }
 }

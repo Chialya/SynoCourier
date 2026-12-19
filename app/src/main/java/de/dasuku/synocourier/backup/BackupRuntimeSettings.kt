@@ -45,6 +45,9 @@ object BackupRuntimeSettings {
         prefs(context).getBoolean(KEY_AUTO_ENABLED, false)
 
     fun setAutoEnabled(context: Context, enabled: Boolean) {
+        if (isAutoEnabled(context) != enabled) {
+            FlowLog.event(context, "EINSTELLUNG", "Automatisches Backup ${if (enabled) "eingeschaltet" else "ausgeschaltet"}")
+        }
         prefs(context).edit().putBoolean(KEY_AUTO_ENABLED, enabled).apply()
     }
 
@@ -52,6 +55,9 @@ object BackupRuntimeSettings {
         prefs(context).getBoolean(KEY_AUTO_SUSPENDED, false)
 
     fun setAutoSuspended(context: Context, suspended: Boolean) {
+        if (isAutoSuspended(context) != suspended) {
+            FlowLog.event(context, "ZEITPLAN", if (suspended) "Zeitplan ausgesetzt (Voraussetzung fehlt)" else "Zeitplan fortgesetzt")
+        }
         prefs(context).edit().putBoolean(KEY_AUTO_SUSPENDED, suspended).apply()
     }
 
@@ -90,7 +96,9 @@ object BackupRuntimeSettings {
 
         // Nicht ermittelbar (null, z. B. Timeout im Doze-Modus) ist kein definitives Nein:
         // dann gilt der zuletzt sicher ermittelte Wert.
-        val backgroundGranted = areBackgroundRequirementsGranted(app) ?: lastKnownBackgroundRequirements(app)
+        val backgroundGranted = areBackgroundRequirementsGranted(app) ?: lastKnownBackgroundRequirements(app).also {
+            FlowLog.event(app, "PRÜFUNG", "Hintergrundvoraussetzungen nicht ermittelbar, letzter sicherer Wert: ${if (it) "erfüllt" else "fehlen"}")
+        }
         if (!backgroundGranted) return false
 
         return isExactAlarmPermissionAvailable(app)
@@ -103,6 +111,10 @@ object BackupRuntimeSettings {
     fun areBackgroundRequirementsGranted(context: Context): Boolean? {
         val result = readBackgroundRequirements(context)
         if (result != null) {
+            val previous = if (prefs(context).contains(KEY_BACKGROUND_LAST_KNOWN)) prefs(context).getBoolean(KEY_BACKGROUND_LAST_KNOWN, false) else null
+            if (previous != result) {
+                FlowLog.event(context, "PRÜFUNG", "Hintergrundvoraussetzungen: ${if (result) "erfüllt" else "fehlen"}")
+            }
             prefs(context).edit().putBoolean(KEY_BACKGROUND_LAST_KNOWN, result).apply()
         }
         return result

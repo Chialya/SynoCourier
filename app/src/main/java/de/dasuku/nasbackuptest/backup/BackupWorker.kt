@@ -12,6 +12,7 @@ class BackupWorker(
 
     override fun doWork(): Result {
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
+        FlowLog.event(applicationContext, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
         if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
             // Erst nach 5 s nochmals prüfen, danach einmal per WorkManager-Retry erneut starten.
             // Nur wenn das nichts ändert, gilt die Voraussetzung als fehlend.
@@ -21,10 +22,12 @@ class BackupWorker(
             )
             val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
                 BackupRuntimeSettings.isAutoRunnable(applicationContext)
+            FlowLog.event(applicationContext, "WORKER", "Voraussetzung zunächst fehlend, Nachprüfung nach ${RECHECK_DELAY_MS / 1000} s: ${if (recovered) "in Ordnung" else "weiterhin fehlend"}")
             if (!recovered && BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
                 !BackupRuntimeSettings.isAutoSuspended(applicationContext) &&
                 runAttemptCount < MAX_RECHECK_RETRIES
             ) {
+                FlowLog.event(applicationContext, "WORKER", "Wiederholung durch WorkManager angefordert")
                 return Result.retry()
             }
             if (!recovered) return handleMissingRequirements()
@@ -37,6 +40,7 @@ class BackupWorker(
     }
 
     private fun handleMissingRequirements(): Result {
+        FlowLog.event(applicationContext, "WORKER", "Backup nicht ausgeführt: Voraussetzung fehlt. Benachrichtigung, nächster Lauf wird eingeplant")
         // Kette nie lautlos abbrechen: bei fehlender Voraussetzung warnen und den
         // nächsten Lauf trotzdem einplanen, damit sich die App selbst erholt.
         if (BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
@@ -68,6 +72,7 @@ class BackupWorker(
         }
 
         val outcome = BackupManager.runBackup(applicationContext, config)
+        FlowLog.event(applicationContext, "WORKER", "Backup beendet: ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
             return Result.success()

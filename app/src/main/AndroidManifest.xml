@@ -24,14 +24,6 @@
         android:name="android.hardware.telephony"
         android:required="false" />
 
-    <queries>
-        <!-- Andere SMS-Apps finden (Standard-SMS-App zurückgeben) -->
-        <intent>
-            <action android:name="android.intent.action.SENDTO" />
-            <data android:scheme="smsto" />
-        </intent>
-    </queries>
-
     <application android:theme="@style/Theme.SynoCourier"
         android:allowBackup="false"
         android:label="SynoCourier"

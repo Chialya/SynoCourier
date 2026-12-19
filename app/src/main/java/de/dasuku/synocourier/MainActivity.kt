@@ -1642,30 +1642,12 @@ private fun BackupScreen() {
                 BackgroundSettingsSection(
                     onRequirementsChanged = { backgroundRequirementsGranted = it },
                     additionalContent = {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.Start,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                "Wecker und Erinnerungen",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
-                            )
-                            Text(
-                                if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
-                                color = permissionColor(
-                                    exactAlarmPermissionGranted,
-                                    backupExecutionMode == AppSettings.MODE_EXACT
-                                ),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            )
-                        }
-                            SettingsJumpButton(AppInfoKeys.ALARMS)
-                        }
+                        PermissionLineRow(
+                            "Wecker und Erinnerungen",
+                            if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
+                            permissionColor(exactAlarmPermissionGranted, backupExecutionMode == AppSettings.MODE_EXACT),
+                            AppInfoKeys.ALARMS
+                        )
                     }
                 )
                 Button(
@@ -1692,7 +1674,7 @@ private fun BackupScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Wiederherstellung", style = MaterialTheme.typography.titleMedium)
+                Text("Wiederherstellung (Schreibrechte)", style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
                         if (permissionDisplayDefaultSmsAppSelected) 1f else 0.45f
@@ -1721,20 +1703,10 @@ private fun BackupScreen() {
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
-                                // Rolle wird gehalten: Abgabe über den Android-Dialog „<andere App> als Standard festlegen?“.
-                                val other = context.packageManager
-                                    .queryIntentActivities(
-                                        Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")), 0
-                                    )
-                                    .map { it.activityInfo.packageName }
-                                    .firstOrNull { it != context.packageName }
-                                val intent = if (other != null) {
-                                    Intent(android.provider.Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT)
-                                        .putExtra(android.provider.Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, other)
-                                } else {
+                                // Android erlaubt keinen Dialog zum Abgeben der Rolle: Standard-Apps-Seite öffnen.
+                                context.startActivity(
                                     Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                                }
-                                context.startActivity(intent)
+                                )
                             },
                         contentAlignment = Alignment.Center
                     ) {

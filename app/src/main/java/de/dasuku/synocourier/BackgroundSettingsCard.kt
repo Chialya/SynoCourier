@@ -145,26 +145,9 @@ internal fun BackgroundSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                    PermissionStatusText(backgroundText, backgroundColor)
-                }
-                SettingsJumpButton(AppInfoKeys.BATTERY)
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Mobile Datennutzung → Hintergrunddaten", style = MaterialTheme.typography.bodyLarge)
-                    PermissionStatusText(backgroundDataText, backgroundDataColor)
-                }
-                SettingsJumpButton(AppInfoKeys.DATA)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(unusedText, unusedColor)
-            }
+            PermissionLineRow("Akkunutzung der App → Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
+            PermissionLineRow("Mobile Datennutzung → Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
+            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor)
 
             additionalContent()
 

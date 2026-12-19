@@ -219,6 +219,27 @@ internal fun PermissionStatusRow(
     }
 }
 
+/** Zeile wie bei „Automatisch“: Name links, Status rechtsbündig, rechts davon Platz für den Button. */
+@Composable
+internal fun PermissionLineRow(label: String, statusText: String, statusColor: Color, jumpKey: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            statusText,
+            color = statusColor,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+            if (jumpKey != null) SettingsJumpButton(jumpKey)
+        }
+    }
+}
+
 internal fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
 

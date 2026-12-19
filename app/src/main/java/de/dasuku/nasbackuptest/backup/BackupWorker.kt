@@ -13,13 +13,13 @@ class BackupWorker(
     override fun doWork(): Result {
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
         if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
-            // Erst nach 10 s nochmals prüfen, danach per WorkManager-Retry (Backoff) erneut starten.
+            // Erst nach 5 s nochmals prüfen, danach einmal per WorkManager-Retry erneut starten.
             // Nur wenn das nichts ändert, gilt die Voraussetzung als fehlend.
             val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
                 BackupRuntimeSettings.isAutoRunnable(applicationContext)
             if (!recovered && BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
                 !BackupRuntimeSettings.isAutoSuspended(applicationContext) &&
-                runAttemptCount < MAX_ATTEMPTS - 1
+                runAttemptCount < MAX_RECHECK_RETRIES
             ) {
                 return Result.retry()
             }
@@ -86,6 +86,7 @@ class BackupWorker(
     companion object {
         const val KEY_SCHEDULED = "scheduled"
         private const val MAX_ATTEMPTS = 4
-        private const val RECHECK_DELAY_MS = 10_000L
+        private const val RECHECK_DELAY_MS = 5_000L
+        private const val MAX_RECHECK_RETRIES = 1
     }
 }

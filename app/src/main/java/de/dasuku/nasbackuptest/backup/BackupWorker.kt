@@ -13,6 +13,23 @@ class BackupWorker(
     override fun doWork(): Result {
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
         if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
+            // Kette nie lautlos abbrechen: bei fehlender Voraussetzung warnen und den
+            // nächsten Lauf trotzdem einplanen, damit sich die App selbst erholt.
+            if (BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
+                !BackupRuntimeSettings.isAutoSuspended(applicationContext)
+            ) {
+                if (BackupRuntimeSettings.hasEnabledBackupModules(applicationContext)) {
+                    val message = "Backup nicht ausgeführt: Eine erforderliche Berechtigung oder " +
+                        "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
+                    BackupRuntimeSettings.recordRun(applicationContext, false, message)
+                    Notifier.show(applicationContext, false, message)
+                }
+                if (!isStopped) {
+                    runCatching {
+                        BackupScheduler.scheduleNext(applicationContext, fromWorker = true, force = true)
+                    }
+                }
+            }
             return Result.success()
         }
         val config = runCatching { CredentialVault.load(applicationContext) }.getOrNull() ?: run {

@@ -126,9 +126,9 @@ object BackupScheduler {
         }
     }
 
-    fun scheduleNext(context: Context, fromWorker: Boolean) {
+    fun scheduleNext(context: Context, fromWorker: Boolean, force: Boolean = false) {
         val app = context.applicationContext
-        if (!BackupRuntimeSettings.isAutoRunnable(app)) return
+        if (!force && !BackupRuntimeSettings.isAutoRunnable(app)) return
         val config = CredentialVault.load(app)
             ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
         config.validate()

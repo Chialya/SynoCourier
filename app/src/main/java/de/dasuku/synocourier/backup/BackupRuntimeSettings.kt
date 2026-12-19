@@ -34,6 +34,7 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
     private const val KEY_SIGNAL_DIAGNOSTICS = "signal_diagnostics"
+    private const val KEY_BACKGROUND_LAST_KNOWN = "background_last_known"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -85,7 +86,10 @@ object BackupRuntimeSettings {
             PackageManager.PERMISSION_GRANTED
         ) return false
 
-        if (areBackgroundRequirementsGranted(app) != true) return false
+        // Nicht ermittelbar (null, z. B. Timeout im Doze-Modus) ist kein definitives Nein:
+        // dann gilt der zuletzt sicher ermittelte Wert.
+        val backgroundGranted = areBackgroundRequirementsGranted(app) ?: lastKnownBackgroundRequirements(app)
+        if (!backgroundGranted) return false
 
         return isExactAlarmPermissionAvailable(app)
     }
@@ -95,6 +99,27 @@ object BackupRuntimeSettings {
      * null bedeutet, dass mindestens ein Status nicht zuverlässig ermittelt werden konnte.
      */
     fun areBackgroundRequirementsGranted(context: Context): Boolean? {
+        val result = readBackgroundRequirements(context)
+        if (result != null) {
+            prefs(context).edit().putBoolean(KEY_BACKGROUND_LAST_KNOWN, result).apply()
+        }
+        return result
+    }
+
+    /**
+     * Zuletzt sicher ermittelter Wert. Ohne gespeicherten Wert gilt: Ein aktives, nicht
+     * ausgesetztes automatisches Backup setzt voraus, dass die Voraussetzungen erfüllt waren.
+     */
+    private fun lastKnownBackgroundRequirements(context: Context): Boolean {
+        val p = prefs(context)
+        return if (p.contains(KEY_BACKGROUND_LAST_KNOWN)) {
+            p.getBoolean(KEY_BACKGROUND_LAST_KNOWN, false)
+        } else {
+            isAutoEnabled(context) && !isAutoSuspended(context)
+        }
+    }
+
+    private fun readBackgroundRequirements(context: Context): Boolean? {
         val app = context.applicationContext
 
         val activityManager = app.getSystemService(ActivityManager::class.java) ?: return null

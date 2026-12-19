@@ -14,8 +14,9 @@ object RunCoordinator {
     const val RESTORE_SIGNAL = "Signal-Wiederherstellung"
     const val RESTORE_CALLS = "Anruflisten-Wiederherstellung"
 
+    // Ohne Schlusspunkt: Aufrufer hängen die Meldung meist in einen Satz mit eigenem Punkt ein.
     class BusyException(val running: String) :
-        IOException("$running läuft bereits. Bitte warten, bis der Vorgang beendet ist.")
+        IOException("$running läuft bereits. Bitte warten, bis der Vorgang beendet ist")
 
     private val current = AtomicReference<String?>(null)
 

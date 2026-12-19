@@ -133,6 +133,7 @@ import de.dasuku.synocourier.backup.SignalBackupRestorer
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.BackupWorker
+import de.dasuku.synocourier.backup.RunCoordinator
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import de.dasuku.synocourier.backup.Notifier
@@ -2187,6 +2188,20 @@ private fun RestoreWizard(config: BackupConfig?) {
     val context = LocalContext.current
     var step by remember { mutableStateOf(0) }
     var selectedModule by remember { mutableStateOf("") }
+    // Sperre schon bei der Modulauswahl prüfen: läuft ein Backup, gar nicht erst starten.
+    var restoreBlockedMessage by remember { mutableStateOf("") }
+    fun selectRestoreModule(module: String): Boolean {
+        val running = RunCoordinator.running()
+        return if (running != null) {
+            selectedModule = ""
+            restoreBlockedMessage = "$running läuft gerade. Die Wiederherstellung ist erst danach möglich."
+            false
+        } else {
+            selectedModule = module
+            restoreBlockedMessage = ""
+            true
+        }
+    }
     var restoreBackups by remember { mutableStateOf<List<RestoreBackupItem>>(emptyList()) }
     var selectedBackupPath by remember { mutableStateOf("") }
     var restoreLoading by remember { mutableStateOf(false) }
@@ -2444,7 +2459,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             modifier = Modifier.weight(1f),
                             title = "SMS",
                             selected = selectedModule == "sms",
-                            onClick = { selectedModule = "sms" }
+                            onClick = { selectRestoreModule("sms") }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_sms),
@@ -2457,7 +2472,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             modifier = Modifier.weight(1f),
                             title = "Anrufliste",
                             selected = selectedModule == "calls",
-                            onClick = { selectedModule = "calls" }
+                            onClick = { selectRestoreModule("calls") }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_calls),
@@ -2470,7 +2485,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                             modifier = Modifier.weight(1f),
                             title = "Signal",
                             selected = selectedModule == "signal",
-                            onClick = { selectedModule = "signal" }
+                            onClick = { selectRestoreModule("signal") }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_signal),
@@ -2494,8 +2509,15 @@ private fun RestoreWizard(config: BackupConfig?) {
                             )
                         }
                     }
+                    if (restoreBlockedMessage.isNotBlank()) {
+                        Text(
+                            restoreBlockedMessage,
+                            color = Color(0xFFB3261E),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     Button(
-                        onClick = { step = 1 },
+                        onClick = { if (selectRestoreModule(selectedModule)) step = 1 },
                         enabled = selectedModule.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }

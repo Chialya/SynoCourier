@@ -155,7 +155,7 @@ internal fun BackgroundSettingsSection(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
+                    Text("Mobile Datennutzung → Hintergrunddaten", style = MaterialTheme.typography.bodyLarge)
                     PermissionStatusText(backgroundDataText, backgroundDataColor)
                 }
                 SettingsJumpButton(AppInfoKeys.DATA)

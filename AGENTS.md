@@ -3,7 +3,7 @@
 Privates Android-Projekt: Backup von SMS, Anrufliste und Signal-Backups auf ein Synology-NAS inkl. Wiederherstellung. Paket `de.dasuku.synocourier`, Veröffentlichung über eigenes F-Droid-Repo.
 
 ## Laufende Überarbeitung (Vorrang)
-- App wird nach `AGENTS_ARCHITEKTUR.md` (Abschnitt 4) schrittweise modularisiert. **Bis zum Abschluss keine anderen Code-Änderungen dazwischen** (keine Features/Fixes außerhalb des Plans), außer D gibt sie ausdrücklich frei.
+- App wird nach `AGENTS_ARCHITEKTUR.md` (Abschnitt 4) schrittweise modularisiert – **nur auf Branch `umbau/modular`**; `main` bleibt stabil für Releases, Zusammenführung erst nach Geräteprüfung durch D. Debug-Builds des Branches nur manuell (`workflow_dispatch` mit `ref=umbau/modular`); Commit-Check läuft dort nicht. **Bis zum Abschluss keine anderen Code-Änderungen dazwischen** (keine Features/Fixes außerhalb des Plans), außer D gibt sie ausdrücklich frei.
 - Vor jeder Arbeit `AGENTS_ARCHITEKTUR.md` lesen; Fortschritt dort in der Spalte „Status“ pflegen.
 
 ## Dateien (nur gezielt lesen)

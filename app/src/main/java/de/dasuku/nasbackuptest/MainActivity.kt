@@ -336,11 +336,12 @@ private fun BackupScreen() {
     }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
-    var hourText by remember { mutableStateOf((initialConfig?.backupHour ?: 3).toString()) }
+    val initialSchedule = remember { AppSettings.schedule(context) }
+    var hourText by remember { mutableStateOf(initialSchedule.hour.toString()) }
     var minuteText by remember {
-        mutableStateOf((initialConfig?.backupMinute ?: 0).toString().padStart(2, '0'))
+        mutableStateOf(initialSchedule.minute.toString().padStart(2, '0'))
     }
-    var requireCharging by remember { mutableStateOf(initialConfig?.requireCharging ?: false) }
+    var requireCharging by remember { mutableStateOf(initialSchedule.requireCharging) }
     var deviceIsCharging by remember {
         mutableStateOf(
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -550,9 +551,6 @@ private fun BackupScreen() {
         username = username.trim(),
         password = passwordDraft.ifEmpty { storedPassword },
         targetPath = targetPath.trim(),
-        backupHour = hourText.toIntOrNull() ?: -1,
-        backupMinute = minuteText.toIntOrNull() ?: -1,
-        requireCharging = requireCharging,
         certPin = certPin.trim(),
         acceptSelfSignedCertificates = acceptSelfSignedCertificates
     )
@@ -573,7 +571,7 @@ private fun BackupScreen() {
         require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
         require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
         require((passwordDraft.isNotBlank() || storedPassword.isNotBlank())) { "Das NAS-Passwort fehlt." }
-        currentConfig().copy(backupHour = 3, backupMinute = 0).validate()
+        currentConfig().validate()
     }.exceptionOrNull()?.message
 
     fun hasRequiredNasFields(): Boolean = nasValidationError() == null
@@ -597,6 +595,7 @@ private fun BackupScreen() {
     fun resetNasConfig() {
         FlowLog.event(context, "EINSTELLUNG", "NAS-Konfiguration zurückgesetzt")
         CredentialVault.clearAll(context)
+        AppSettings.clearSchedule(context)
         BackupScheduler.cancel(context)
         nasHost = ""
         nasPort = "5001"
@@ -628,11 +627,8 @@ private fun BackupScreen() {
     val nasInputValid = hasRequiredNasFields()
     val nasConfigValid = connectionTestSuccessful
 
-    fun nasConnectionPart(config: BackupConfig): BackupConfig =
-        config.copy(backupHour = 3, backupMinute = 0, requireCharging = false)
-
     fun hasUnsavedNasChanges(): Boolean =
-        savedConfig == null || nasConnectionPart(currentConfig()) != nasConnectionPart(savedConfig!!)
+        savedConfig == null || currentConfig() != savedConfig
 
     fun saveConfig(): BackupConfig {
         val config = validatedConfig()
@@ -651,21 +647,22 @@ private fun BackupScreen() {
         return config
     }
 
+    /** Zeitplan liegt in AppSettings (nicht mehr im Vault); NAS-Zugang wird nur gespeichert, falls noch keiner existiert. */
     fun saveScheduleConfig(): BackupConfig {
-        val base = savedConfig ?: validatedConfig()
-        val config = base.copy(
-            backupHour = hourText.toIntOrNull() ?: -1,
-            backupMinute = minuteText.toIntOrNull() ?: -1,
+        val config = savedConfig ?: validatedConfig().also {
+            securityText = CredentialVault.save(context, it)
+            savedConfig = it
+        }
+        val schedule = AppSettings.Schedule(
+            hour = hourText.toIntOrNull() ?: -1,
+            minute = minuteText.toIntOrNull() ?: -1,
             requireCharging = requireCharging
         )
-        config.validate()
-        securityText = CredentialVault.save(context, config)
-        if (base.backupHour != config.backupHour || base.backupMinute != config.backupMinute ||
-            base.requireCharging != config.requireCharging
-        ) {
-            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${config.backupHour}:${config.backupMinute.toString().padStart(2, '0')} Uhr, nur beim Laden=${config.requireCharging}")
+        val previous = AppSettings.schedule(context)
+        AppSettings.setSchedule(context, schedule)
+        if (previous != schedule) {
+            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}")
         }
-        savedConfig = config
         return config
     }
 
@@ -689,7 +686,7 @@ private fun BackupScreen() {
             return
         }
         val config = try {
-            currentConfig().copy(backupHour = 3, backupMinute = 0).also { it.validate() }
+            currentConfig().also { it.validate() }
         } catch (e: Exception) {
             connectionTestSuccessful = false
             CredentialVault.setSuccessfulConnectionTest(context, false)

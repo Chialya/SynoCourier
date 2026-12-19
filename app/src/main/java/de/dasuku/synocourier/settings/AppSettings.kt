@@ -2,11 +2,12 @@ package de.dasuku.synocourier.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 
 /**
  * Einzige Stelle für Nutzereinstellungen (Module, Modus, Ordner, Berechtigungsanfragen, Signal-Sync-Stand).
  * Datei- und Schlüsselnamen sind unverändert gegenüber früheren Versionen, damit keine Migration nötig ist.
- * Zugangsdaten bleiben im CredentialVault, Laufzeitdaten des Zeitplans in BackupRuntimeSettings.
+ * Zugangsdaten bleiben im CredentialVault (ohne Zeitplan), Laufzeitdaten des Zeitplans in BackupRuntimeSettings.
  */
 object AppSettings {
     const val MODE_WORK = "work"
@@ -26,6 +27,9 @@ object AppSettings {
     private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
     private const val KEY_REQUESTED_RUNTIME_PERMISSIONS = "requested_runtime_permissions"
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
+    private const val KEY_SCHEDULE_HOUR = "schedule_hour"
+    private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
+    private const val KEY_SCHEDULE_CHARGING = "schedule_require_charging"
 
     private fun modules(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(MODULE_PREFS, Context.MODE_PRIVATE)
@@ -65,6 +69,38 @@ object AppSettings {
         modules(context).edit().putString(KEY_EXECUTION_MODE, mode).apply()
     }
     fun isExactMode(context: Context): Boolean = executionMode(context) == MODE_EXACT
+
+    /** Täglicher Zeitplan (früher Teil der verschlüsselten BackupConfig). */
+    data class Schedule(val hour: Int = 3, val minute: Int = 0, val requireCharging: Boolean = false) {
+        fun validate() {
+            require(hour in 0..23) { "Die Stunde muss zwischen 0 und 23 liegen." }
+            require(minute in 0..59) { "Die Minute muss zwischen 0 und 59 liegen." }
+        }
+    }
+    fun schedule(context: Context): Schedule = modules(context).let {
+        Schedule(it.getInt(KEY_SCHEDULE_HOUR, 3), it.getInt(KEY_SCHEDULE_MINUTE, 0), it.getBoolean(KEY_SCHEDULE_CHARGING, false))
+    }
+    fun setSchedule(context: Context, schedule: Schedule) {
+        schedule.validate()
+        modules(context).edit()
+            .putInt(KEY_SCHEDULE_HOUR, schedule.hour)
+            .putInt(KEY_SCHEDULE_MINUTE, schedule.minute)
+            .putBoolean(KEY_SCHEDULE_CHARGING, schedule.requireCharging)
+            .commit()
+    }
+    fun clearSchedule(context: Context) {
+        modules(context).edit().remove(KEY_SCHEDULE_HOUR).remove(KEY_SCHEDULE_MINUTE).remove(KEY_SCHEDULE_CHARGING).commit()
+    }
+    /** Einmalige Übernahme aus dem alten Vault-JSON (backupHour/backupMinute/requireCharging), nur wenn noch kein Zeitplan gespeichert ist. */
+    fun migrateLegacySchedule(context: Context, vaultJson: JSONObject) {
+        if (modules(context).contains(KEY_SCHEDULE_HOUR) || !vaultJson.has("backupHour")) return
+        val legacy = Schedule(
+            vaultJson.optInt("backupHour", 3),
+            vaultJson.optInt("backupMinute", 0),
+            vaultJson.optBoolean("requireCharging", false)
+        )
+        runCatching { setSchedule(context, legacy) }
+    }
 
     // Ordner (SAF)
     fun signalFolderUri(context: Context): String? = modules(context).getString(KEY_SIGNAL_FOLDER_URI, null)

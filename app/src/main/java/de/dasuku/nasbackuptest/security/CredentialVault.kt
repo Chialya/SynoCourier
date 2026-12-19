@@ -8,6 +8,7 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.settings.AppSettings
 import org.json.JSONObject
 import java.security.KeyStore
 import java.security.ProviderException
@@ -215,7 +216,9 @@ object CredentialVault {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
             if (useAad) cipher.updateAAD(AAD)
             val clearText = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
-            BackupConfig.fromJson(JSONObject(clearText))
+            val json = JSONObject(clearText)
+            AppSettings.migrateLegacySchedule(context, json)
+            BackupConfig.fromJson(json)
         } catch (_: Exception) {
             null
         }

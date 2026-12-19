@@ -140,9 +140,10 @@ object BackupScheduler {
         val config = CredentialVault.load(app)
             ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
         config.validate()
+        val schedule = AppSettings.schedule(app)
 
         val now = ZonedDateTime.now()
-        var target = now.with(LocalTime.of(config.backupHour, config.backupMinute))
+        var target = now.with(LocalTime.of(schedule.hour, schedule.minute))
         if (!target.isAfter(now.plusSeconds(20))) target = target.plusDays(1)
 
         if (AppSettings.isExactMode(app) && ExactAlarmScheduler.canSchedule(app)) {
@@ -162,7 +163,7 @@ object BackupScheduler {
         WorkManager.getInstance(app).enqueueUniqueWork(
             dailyNames[nextIndex],
             ExistingWorkPolicy.REPLACE,
-            scheduledRequest(config.requireCharging, delayMillis, expedited = false)
+            scheduledRequest(schedule.requireCharging, delayMillis, expedited = false)
         ).result.get()
         BackupRuntimeSettings.setScheduleToggle(app, nextIndex)
         val modeNote = if (AppSettings.isExactMode(app)) " (Exaktzeit gewählt, Freigabe fehlt → WorkManager)" else ""
@@ -172,7 +173,8 @@ object BackupScheduler {
     /** Vom [ExactAlarmReceiver]: geplanten Lauf sofort über den Worker starten. */
     fun runExactAlarmNow(context: Context) {
         val app = context.applicationContext
-        val requireCharging = runCatching { CredentialVault.load(app)?.requireCharging }.getOrNull() ?: false
+        runCatching { CredentialVault.load(app) } // stößt ggf. die einmalige Zeitplan-Migration an
+        val requireCharging = AppSettings.schedule(app).requireCharging
         FlowLog.event(app, "ZEITPLAN", "Exaktzeit-Alarm ausgelöst")
         WorkManager.getInstance(app).enqueueUniqueWork(
             EXACT_NAME,

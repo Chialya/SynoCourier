@@ -10,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import de.dasuku.synocourier.settings.AppSettings
 
 data class SignalRestoreProgress(
     val completedFiles: Int,
@@ -55,8 +56,7 @@ object SignalBackupRestorer {
             throw IOException("Der ausgewählte Signal-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.")
         }
 
-        val preferences = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-        val rawTreeUri = preferences.getString("signal_folder_uri", null)
+        val rawTreeUri = AppSettings.signalFolderUri(app)
             ?: throw IOException("Der lokale SignalBackups-Ordner ist nicht ausgewählt.")
         val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
             ?: throw IOException("Der lokale SignalBackups-Ordnerzugriff ist ungültig.")

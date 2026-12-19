@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import java.util.concurrent.TimeUnit
+import de.dasuku.synocourier.settings.AppSettings
 
 /** Grund, aus dem ein automatisches Backup derzeit nicht freigegeben ist. */
 enum class AutoBackupUnavailableReason {
@@ -62,9 +63,7 @@ object BackupRuntimeSettings {
 
     fun isExactAlarmPermissionAvailable(context: Context): Boolean {
         val app = context.applicationContext
-        val executionMode = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-            .getString("backup_execution_mode", "work")
-        if (executionMode != "exact" || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        if (!AppSettings.isExactMode(app) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         return alarmManager?.canScheduleExactAlarms() == true
     }
@@ -76,9 +75,8 @@ object BackupRuntimeSettings {
     fun areRequiredPermissionsGranted(context: Context): Boolean {
         val app = context.applicationContext
 
-        val modulePreferences = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-        val smsModuleEnabled = modulePreferences.getBoolean("sms_enabled", false)
-        val callLogModuleEnabled = modulePreferences.getBoolean("call_log_enabled", false)
+        val smsModuleEnabled = AppSettings.isSmsEnabled(app)
+        val callLogModuleEnabled = AppSettings.isCallLogEnabled(app)
 
         if (smsModuleEnabled &&
             ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) !=
@@ -157,10 +155,7 @@ object BackupRuntimeSettings {
     }
 
     fun hasEnabledBackupModules(context: Context): Boolean {
-        val modulePreferences = context.applicationContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-        return modulePreferences.getBoolean("call_log_enabled", false) ||
-            modulePreferences.getBoolean("sms_enabled", false) ||
-            modulePreferences.getBoolean("signal_enabled", false)
+        return AppSettings.hasEnabledModules(context)
     }
 
     /**

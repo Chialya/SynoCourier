@@ -15,6 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
+import de.dasuku.synocourier.settings.AppSettings
 
 object BackupManager {
     data class ConnectionResult(val message: String, val apiInfo: String)
@@ -45,10 +46,9 @@ object BackupManager {
         try {
             config.validate()
             BackupLog.event(appContext, "KONFIGURATION", "Zielpfad: ${config.targetPath}")
-            val modulePreferences = appContext.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-            val smsEnabled = modulePreferences.getBoolean("sms_enabled", false)
-            val callLogEnabled = modulePreferences.getBoolean("call_log_enabled", false)
-            val signalEnabled = modulePreferences.getBoolean("signal_enabled", false)
+            val smsEnabled = AppSettings.isSmsEnabled(appContext)
+            val callLogEnabled = AppSettings.isCallLogEnabled(appContext)
+            val signalEnabled = AppSettings.isSignalEnabled(appContext)
             BackupLog.event(appContext, "MODULE", "Aktiv: SMS=$smsEnabled, Anrufliste=$callLogEnabled, Signal=$signalEnabled")
 
             if (!smsEnabled && !callLogEnabled && !signalEnabled) {
@@ -64,7 +64,7 @@ object BackupManager {
             }
 
             val zone = ZoneId.systemDefault()
-            val continuousBackup = modulePreferences.getBoolean("continuous_backup_enabled", false)
+            val continuousBackup = AppSettings.isContinuousBackup(appContext)
             BackupLog.event(
                 appContext,
                 "BACKUP_MODUS",

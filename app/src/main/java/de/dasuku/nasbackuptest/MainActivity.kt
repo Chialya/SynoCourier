@@ -149,6 +149,7 @@ import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import de.dasuku.synocourier.settings.AppSettings
 
 private val appBarTitleFontSize = 24.sp
 
@@ -263,12 +264,9 @@ private fun BackupScreen() {
             if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
         }.toTypedArray()
     }
-    val permissionPreferences = remember {
-        context.getSharedPreferences("permission_state", Context.MODE_PRIVATE)
-    }
     var requestedRuntimePermissions by remember {
         mutableStateOf(
-            permissionPreferences.getStringSet("requested_runtime_permissions", mutableSetOf()).orEmpty()
+            AppSettings.requestedRuntimePermissions(context)
         )
     }
 
@@ -289,15 +287,14 @@ private fun BackupScreen() {
     var showDeletePasswordDialog by remember { mutableStateOf(false) }
     var showDeleteFingerprintDialog by remember { mutableStateOf(false) }
     var showResetNasDialog by remember { mutableStateOf(false) }
-    val modulePreferences = remember { context.getSharedPreferences("module_settings", android.content.Context.MODE_PRIVATE) }
-    var callLogModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("call_log_enabled", false)) }
-    var smsModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("sms_enabled", false)) }
-    var signalModuleEnabled by remember { mutableStateOf(modulePreferences.getBoolean("signal_enabled", false)) }
+    var callLogModuleEnabled by remember { mutableStateOf(AppSettings.isCallLogEnabled(context)) }
+    var smsModuleEnabled by remember { mutableStateOf(AppSettings.isSmsEnabled(context)) }
+    var signalModuleEnabled by remember { mutableStateOf(AppSettings.isSignalEnabled(context)) }
     var continuousBackupEnabled by remember {
-        mutableStateOf(modulePreferences.getBoolean("continuous_backup_enabled", false))
+        mutableStateOf(AppSettings.isContinuousBackup(context))
     }
     var signalFolderDisplay by remember {
-        mutableStateOf(modulePreferences.getString("signal_folder_display", null) ?: "Nicht ausgewählt")
+        mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
     }
     var showSignalPathError by remember { mutableStateOf(false) }
     val signalFolderValid = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
@@ -317,13 +314,10 @@ private fun BackupScreen() {
                     showSignalPathError = false
                 } else if (signalModuleEnabled) {
                     signalModuleEnabled = false
-                    modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                    AppSettings.setSignalEnabled(context, false)
                 }
                 FlowLog.event(context, "EINSTELLUNG", "Signal-Ordner gewählt: $selectedFolderDisplay (${if (selectedFolderValid) "gültig" else "ungültig"})")
-                modulePreferences.edit()
-                    .putString("signal_folder_uri", uri.toString())
-                    .putString("signal_folder_display", selectedFolderDisplay)
-                    .apply()
+                AppSettings.setSignalFolder(context, uri.toString(), selectedFolderDisplay)
             }
         }
     }
@@ -407,7 +401,7 @@ private fun BackupScreen() {
         )
     }
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
-    var backupExecutionMode by remember { mutableStateOf(modulePreferences.getString("backup_execution_mode", "work") ?: "work") }
+    var backupExecutionMode by remember { mutableStateOf(AppSettings.executionMode(context)) }
     var busy by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
@@ -436,14 +430,14 @@ private fun BackupScreen() {
         smsPermissionGranted = smsPermissionGranted,
         callLogModuleEnabled = callLogModuleEnabled,
         callLogPermissionGranted = callLogPermissionGranted,
-        exactTimeModeSelected = backupExecutionMode == "exact",
+        exactTimeModeSelected = backupExecutionMode == AppSettings.MODE_EXACT,
         exactAlarmPermissionGranted = exactAlarmPermissionGranted,
         notificationPermissionGranted = notificationPermissionGranted,
         localNetworkGranted = localNetworkGranted,
         backgroundRequirementsGranted = backgroundRequirementsGranted
     )
     val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
-        (backupExecutionMode != "exact" || exactAlarmPermissionGranted)
+        (backupExecutionMode != AppSettings.MODE_EXACT || exactAlarmPermissionGranted)
     val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
     val autoBackupAvailability = BackupRuntimeSettings.evaluateAutoBackupAvailability(
         hasEnabledModules = hasEnabledBackupModules,
@@ -735,9 +729,7 @@ private fun BackupScreen() {
 
     fun requestRuntimePermissions() {
         val updatedRequestedPermissions = (requestedRuntimePermissions + runtimePermissions.toSet()).toMutableSet()
-        permissionPreferences.edit()
-            .putStringSet("requested_runtime_permissions", updatedRequestedPermissions)
-            .apply()
+        AppSettings.setRequestedRuntimePermissions(context, updatedRequestedPermissions)
         requestedRuntimePermissions = updatedRequestedPermissions
         FlowLog.event(context, "BERECHTIGUNG", "Anforderung gestartet: ${runtimePermissions.joinToString { it.substringAfterLast('.') }}")
         permissionLauncher.launch(runtimePermissions)
@@ -1290,9 +1282,7 @@ private fun BackupScreen() {
                         onCheckedChange = { enabled ->
                             continuousBackupEnabled = enabled
                             FlowLog.event(context, "EINSTELLUNG", "Fortlaufendes Backup: ${if (enabled) "an" else "aus"}")
-                            modulePreferences.edit()
-                                .putBoolean("continuous_backup_enabled", enabled)
-                                .apply()
+                            AppSettings.setContinuousBackup(context, enabled)
                         }
                     )
                 }
@@ -1438,16 +1428,16 @@ private fun BackupScreen() {
                 ) {
                     Card(
                         modifier = Modifier.weight(1f).clickable {
-                            backupExecutionMode = "work"
+                            backupExecutionMode = AppSettings.MODE_WORK
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Energiesparend (WorkManager)")
-                            modulePreferences.edit().putString("backup_execution_mode", "work").apply()
+                            AppSettings.setExecutionMode(context, AppSettings.MODE_WORK)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (backupExecutionMode == "work") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                            containerColor = if (backupExecutionMode == AppSettings.MODE_WORK) Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
-                            width = if (backupExecutionMode == "work") 2.dp else 1.dp,
-                            color = if (backupExecutionMode == "work") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                            width = if (backupExecutionMode == AppSettings.MODE_WORK) 2.dp else 1.dp,
+                            color = if (backupExecutionMode == AppSettings.MODE_WORK) Color(0xFF35A853) else Color(0xFFD2C5B1)
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
@@ -1461,16 +1451,16 @@ private fun BackupScreen() {
                     }
                     Card(
                         modifier = Modifier.weight(1f).clickable {
-                            backupExecutionMode = "exact"
+                            backupExecutionMode = AppSettings.MODE_EXACT
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Exaktzeit")
-                            modulePreferences.edit().putString("backup_execution_mode", "exact").apply()
+                            AppSettings.setExecutionMode(context, AppSettings.MODE_EXACT)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == "exact") Color(0xFFE4EAD9) else Color(0xFFECE1CE)
+                            containerColor = if (backupExecutionMode == AppSettings.MODE_EXACT && !exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == AppSettings.MODE_EXACT) Color(0xFFE4EAD9) else Color(0xFFECE1CE)
                         ),
                         border = androidx.compose.foundation.BorderStroke(
-                            width = if (backupExecutionMode == "exact") 2.dp else 1.dp,
-                            color = if (backupExecutionMode == "exact" && !exactAlarmPermissionGranted) Color(0xFFB3261E) else if (backupExecutionMode == "exact") Color(0xFF35A853) else Color(0xFFD2C5B1)
+                            width = if (backupExecutionMode == AppSettings.MODE_EXACT) 2.dp else 1.dp,
+                            color = if (backupExecutionMode == AppSettings.MODE_EXACT && !exactAlarmPermissionGranted) Color(0xFFB3261E) else if (backupExecutionMode == AppSettings.MODE_EXACT) Color(0xFF35A853) else Color(0xFFD2C5B1)
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
@@ -1483,7 +1473,7 @@ private fun BackupScreen() {
                         }
                     }
                 }
-                val executionDescription = if (backupExecutionMode == "work") {
+                val executionDescription = if (backupExecutionMode == AppSettings.MODE_WORK) {
                     "Android verwaltet den Backup-Zeitpunkt automatisch und berücksichtigt dabei Energiesparmechanismen und Gerätezustand. Dadurch kann das Backup auch deutlich später als zur eingestellten Uhrzeit starten."
                 } else {
                     "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
@@ -1499,7 +1489,7 @@ private fun BackupScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (backupExecutionMode == "work") {
+                    if (backupExecutionMode == AppSettings.MODE_WORK) {
                         Surface(
                             color = Color(0xFFE4F3E6),
                             contentColor = Color(0xFF236B35),
@@ -1557,7 +1547,7 @@ private fun BackupScreen() {
                         Switch(checked = callLogModuleEnabled, onCheckedChange = {
                             callLogModuleEnabled = it
                             FlowLog.event(context, "EINSTELLUNG", "Modul Anrufliste: ${if (it) "an" else "aus"}")
-                            modulePreferences.edit().putBoolean("call_log_enabled", it).apply()
+                            AppSettings.setCallLogEnabled(context, it)
                         }, colors = switchColors)
                     }
                     Row(
@@ -1569,7 +1559,7 @@ private fun BackupScreen() {
                         Switch(checked = smsModuleEnabled, onCheckedChange = {
                             smsModuleEnabled = it
                             FlowLog.event(context, "EINSTELLUNG", "Modul SMS: ${if (it) "an" else "aus"}")
-                            modulePreferences.edit().putBoolean("sms_enabled", it).apply()
+                            AppSettings.setSmsEnabled(context, it)
                         }, colors = switchColors)
                     }
                     Row(
@@ -1583,11 +1573,11 @@ private fun BackupScreen() {
                             if (enabled && !signalFolderValid) {
                                 signalModuleEnabled = false
                                 showSignalPathError = true
-                                modulePreferences.edit().putBoolean("signal_enabled", false).apply()
+                                AppSettings.setSignalEnabled(context, false)
                             } else {
                                 signalModuleEnabled = enabled
                                 if (enabled) showSignalPathError = false
-                                modulePreferences.edit().putBoolean("signal_enabled", enabled).apply()
+                                AppSettings.setSignalEnabled(context, enabled)
                             }
                         }, colors = switchColors)
                     }
@@ -1726,7 +1716,7 @@ private fun BackupScreen() {
                                 if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
                                 color = when {
                                     exactAlarmPermissionGranted -> Color(0xFF2E7D32)
-                                    backupExecutionMode == "exact" -> Color(0xFFB3261E)
+                                    backupExecutionMode == AppSettings.MODE_EXACT -> Color(0xFFB3261E)
                                     else -> Color(0xFFB26A00)
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(
@@ -2238,13 +2228,11 @@ private fun formatRestoreBackupSize(size: Long): String = when {
 }
 
 private fun hasWritableRestoreFolder(context: Context, module: String): Boolean {
-    val preferences = context.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-    val key = when (module) {
-        "signal" -> "signal_folder_uri"
-        "whatsapp" -> "whatsapp_folder_uri"
+    val rawUri = when (module) {
+        "signal" -> AppSettings.signalFolderUri(context)
+        "whatsapp" -> AppSettings.whatsappFolderUri(context)
         else -> return false
-    }
-    val rawUri = preferences.getString(key, null) ?: return false
+    } ?: return false
     val uri = runCatching { android.net.Uri.parse(rawUri) }.getOrNull() ?: return false
     val persistedWriteGrant = context.contentResolver.persistedUriPermissions.any {
         it.uri == uri && it.isWritePermission

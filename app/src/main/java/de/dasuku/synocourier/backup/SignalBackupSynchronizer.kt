@@ -15,6 +15,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
+import de.dasuku.synocourier.settings.AppSettings
 
 /** Sicherer Spiegelabgleich für den ausgewählten SignalBackups-Ordner. */
 object SignalBackupSynchronizer {
@@ -63,8 +64,7 @@ object SignalBackupSynchronizer {
         diagnosticContext = app
         Log.i(TAG, "Signal-Synchronisierung gestartet")
         saveDiagnostic("Signal-Synchronisierung gestartet")
-        val uri = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-            .getString("signal_folder_uri", null)?.let(Uri::parse)
+        val uri = AppSettings.signalFolderUri(app)?.let(Uri::parse)
             ?: throw IOException("Signal-Ordner ist nicht ausgewählt.")
         if (app.contentResolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) {
             throw IOException("Zugriffsrecht auf den Signal-Ordner fehlt.")
@@ -116,8 +116,7 @@ object SignalBackupSynchronizer {
         val localBackupNames = localBackupFolders.map { it.name }.toSet()
         val newestLocalBackup = newest(localBackupNames)
             ?: throw IOException("Neuester Signal-Nachrichtenordner konnte nicht bestimmt werden.")
-        val lastSyncedBackup = app.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
-            .getString("last_synced_backup:$base", null)
+        val lastSyncedBackup = AppSettings.lastSyncedSignalBackup(app, base)
 
         if (newestLocalBackup == lastSyncedBackup) {
             val totalLine = "Keine neue Signal-Chat-Sicherung (zuletzt synchronisiert: $newestLocalBackup); " +
@@ -428,10 +427,7 @@ object SignalBackupSynchronizer {
     }
 
     private fun rememberSyncedBackup(context: Context, base: String, newest: String) {
-        context.getSharedPreferences("signal_sync_state", Context.MODE_PRIVATE)
-            .edit()
-            .putString("last_synced_backup:$base", newest)
-            .apply()
+        AppSettings.setLastSyncedSignalBackup(context, base, newest)
     }
 
     private fun scanLocalFiles(context: Context, tree: Uri): LocalTree {

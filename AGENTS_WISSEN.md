@@ -9,6 +9,7 @@
 - `synocourier/backup/BackupRuntimeSettings.kt` (zentrale Auto-Backup-Freigabe `evaluateAutoBackupAvailability`)
 - `synocourier/backup/SignalBackupSynchronizer.kt`
 - `synocourier/network/SynologyFileStationClient.kt`
+- `synocourier/settings/AppSettings.kt` (einzige Stelle für Einstellungs-Prefs: Module, Modus, Ordner, Berechtigungsanfragen, Signal-Sync-Stand)
 - `synocourier/permissions/PermissionStatusManager.kt`: Startseiten-Status `ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`.
 
 ## Funktionsstand

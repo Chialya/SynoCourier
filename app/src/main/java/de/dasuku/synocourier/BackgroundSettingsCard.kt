@@ -161,12 +161,9 @@ internal fun BackgroundSettingsSection(
                 SettingsJumpButton(AppInfoKeys.DATA)
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                    PermissionStatusText(unusedText, unusedColor)
-                }
-                SettingsJumpButton(AppInfoKeys.HIBERNATION)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
+                PermissionStatusText(unusedText, unusedColor)
             }
 
             additionalContent()

@@ -1596,8 +1596,7 @@ private fun BackupScreen() {
                 PermissionStatusRow(
                     "SMS",
                     smsPermissionGranted,
-                    missingColor = if (smsModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00),
-                    jumpKey = AppInfoKeys.PERMISSIONS
+                    missingColor = if (smsModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00)
                 )
                 PermissionStatusRow(
                     "Anrufliste",

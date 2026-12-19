@@ -1860,14 +1860,6 @@ private fun BackupScreen() {
                     enabled = nasConfigValid && !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.width(10.dp))
-                    }
                     Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
                 }
             }
@@ -3050,7 +3042,8 @@ private fun RestoreWizard(config: BackupConfig?) {
 private fun OperationProgressPanel(title: String, stage: String, counter: String, fraction: Float) {
     CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
     Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    Text(stage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center)
+    // Feste Höhe: immer genau 2 Zeilen, längere Pfade werden gekürzt, damit das Feld nicht springt.
+    Text(stage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Fortschritt", style = MaterialTheme.typography.bodySmall)

@@ -21,7 +21,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 ## Berechtigungen: Pflicht vs. optional
 - Pflicht: SMS nur bei aktivem SMS-Modul; Anrufliste nur bei aktivem Anruflisten-Modul; Exaktalarm nur im Modus Exaktzeit; lokales Netzwerk (ab Android 17), Hintergrundnutzung, Hintergrunddaten, keine Auto-Pausierung immer.
 - Benachrichtigungen immer optional, dürfen Zeitplan nie sperren.
-- Nicht zuverlässig ermittelter Pflichtwert (`null`) gilt in der UI als nicht erfüllt, im Worker/Scheduler gilt der zuletzt sicher ermittelte Wert (Timeout im Doze ist kein Nein). Worker bricht die Kette nie lautlos ab: bei fehlender Voraussetzung Benachrichtigung + Protokoll und nächster Lauf wird trotzdem eingeplant. UI setzt aber während der ersten Prüfung nicht voreilig aus. Hintergrundvoraussetzungen beim App-Start und bei `ON_RESUME` prüfen (gemeinsame Funktion in `BackupRuntimeSettings`).
+- Nicht zuverlässig ermittelter Pflichtwert (`null`) gilt in der UI als nicht erfüllt, im Worker/Scheduler gilt der zuletzt sicher ermittelte Wert (Timeout im Doze ist kein Nein). Worker prüft bei Fehlen nach 10 s erneut, dann bis zu 3 WorkManager-Retries (Backoff); erst danach gilt es als fehlend und die Kette bricht nie lautlos ab: Benachrichtigung + Protokoll, bei fehlender Voraussetzung Benachrichtigung + Protokoll und nächster Lauf wird trotzdem eingeplant. UI setzt aber während der ersten Prüfung nicht voreilig aus. Hintergrundvoraussetzungen beim App-Start und bei `ON_RESUME` prüfen (gemeinsame Funktion in `BackupRuntimeSettings`).
 
 ## Seite „App-Berechtigungen“
 - Statusmeldungen 15 sp, `FontWeight.Medium`. Erteilt grün; fehlend rot wenn Pflicht, orange wenn optional (Modul aus / WorkManager); unbekannt orange; „Nicht verfügbar – keine Einschränkung“ grün.

@@ -127,5 +127,5 @@ interface BackupModule {
 | 14 | Ordner `nasbackuptest/` → `synocourier/` verschieben (reiner Move) | niedrig | niedrig | offen |
 | 15 | Unit-Tests für Policy, Jahresauswahl, Merge, Signal-Retention A/B | mittel | niedrig | offen |
 
-Empfohlene Reihenfolge: 1 → 2 → 3 → 4 → 7 → 6 → 8 → 9 → 10 → 11 → 12 → 13 → 14; 15 parallel ab 3.
+Empfohlene Reihenfolge: 1 → 2 → 3 → 4 → 7 → 6 → 8 → 5 → 9 → 10 → 11 → 12 → 13 → 14; 15 parallel ab 3. (5 war in der ersten Fassung vergessen.)
 Nach jedem Schritt Debug-Build + kurze Geräteprüfung.

@@ -1822,7 +1822,9 @@ private fun BackupScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Status", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
-                if (lastRunAt > 0L) {
+                if (busy) {
+                    // Während des Backups zeigt nur das Fortschrittsfeld den Stand.
+                } else if (lastRunAt > 0L) {
                     Text(
                         buildAnnotatedString {
                             append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
@@ -1835,7 +1837,7 @@ private fun BackupScreen() {
                 } else {
                     Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(
+                if (!busy) Text(
                     status.ifBlank { "Noch kein Backup ausgeführt." },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (lastRunAt > 0L && !lastRunOk) Color(0xFFB3261E)

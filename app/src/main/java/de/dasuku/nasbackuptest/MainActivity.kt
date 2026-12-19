@@ -129,7 +129,10 @@ import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.backup.BackupLog
 import de.dasuku.synocourier.backup.FlowLog
-import de.dasuku.synocourier.backup.SignalBackupRestorer
+import de.dasuku.synocourier.backup.modules.RestoreCatalog
+import de.dasuku.synocourier.backup.modules.RestoreItem
+import de.dasuku.synocourier.backup.modules.RestoreModule
+import de.dasuku.synocourier.backup.modules.RestoreModules
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.BackupWorker
@@ -139,7 +142,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
-import de.dasuku.synocourier.backup.CallLogBackupRestorer
 import de.dasuku.synocourier.permissions.PermissionStatusManager
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.security.CredentialVault
@@ -2068,135 +2070,6 @@ private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestamp))
 
 
-private data class RestoreBackupItem(
-    val name: String,
-    val path: String,
-    val displayTimestamp: String,
-    val detail: String,
-    val sortTimestamp: Long
-)
-
-private fun loadRestoreBackups(
-    context: Context,
-    config: BackupConfig,
-    module: String
-): List<RestoreBackupItem> {
-    config.validate()
-    val basePath = BackupManager.normalizeBasePath(config.targetPath)
-    val moduleFolder = when (module) {
-        "sms" -> "SMS"
-        "calls" -> "Calls"
-        "signal" -> "SignalBackups"
-        else -> throw IllegalArgumentException("Unbekanntes Wiederherstellungsmodul.")
-    }
-
-    val client = SynologyFileStationClient(context.applicationContext, config)
-    try {
-        client.login()
-        val baseEntry = client.listDirectory(basePath)
-            .firstOrNull { it.name == moduleFolder }
-            ?: return emptyList()
-        if (!baseEntry.isDirectory) {
-            throw java.io.IOException("Der NAS-Ordner '$basePath/$moduleFolder' ist keine Verzeichnisstruktur.")
-        }
-
-        return client.listDirectory(baseEntry.path).mapNotNull { entry ->
-            when (module) {
-                "sms", "calls" -> {
-                    if (entry.isDirectory || !entry.name.endsWith(".json", ignoreCase = true)) {
-                        return@mapNotNull null
-                    }
-                    val prefix = if (module == "sms") "sms" else "calls"
-                    val dateMatch = Regex("""^${prefix}_(\d{4})(?:_(\d{8})(?:_(\d{6}))?)?\.json$""")
-                        .matchEntire(entry.name) ?: return@mapNotNull null
-                    if (module == "calls" && dateMatch.groupValues[2].isNotBlank()) {
-                        return@mapNotNull null
-                    }
-                    val yearText = dateMatch.groupValues[1]
-                    val dateText = dateMatch.groupValues[2].ifBlank { yearText + "0101" }
-                    val backupDate = runCatching {
-                        java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).apply {
-                            isLenient = false
-                        }.parse(dateText)?.takeIf {
-                            java.text.SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(it) == dateText
-                        }
-                    }.getOrNull()
-                    val filenameTimestamp = dateMatch.groupValues[3].takeIf { it.isNotBlank() }?.let { time ->
-                        runCatching {
-                            java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
-                                isLenient = false
-                            }.parse(dateText + "_" + time)?.takeIf {
-                                java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(it) == dateText + "_" + time
-                            }
-                        }.getOrNull()
-                    }
-                    val legacyTimestamp = if (filenameTimestamp == null) entry.creationTimeMillis?.let { Date(it) } else null
-                    val sortTime = filenameTimestamp?.time ?: legacyTimestamp?.time ?: backupDate?.time ?: 0L
-                    val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
-                        val timestampPattern = if (module == "calls") "dd.MM.yyyy HH:mm" else "dd.MM.yyyy HH:mm:ss"
-                        java.text.SimpleDateFormat(timestampPattern, Locale.GERMANY).format(it)
-                    } ?: backupDate?.let {
-                        if (module == "calls") {
-                            "Datum nicht verfügbar"
-                        } else if (dateMatch.groupValues[2].isBlank()) {
-                            java.text.SimpleDateFormat("yyyy", Locale.GERMANY).format(it)
-                        } else {
-                            java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
-                        }
-                    } ?: "Datum nicht lesbar"
-                    val displayTimestamp = if (module == "calls") "$yearText - $displayTime" else displayTime
-                    RestoreBackupItem(
-                        name = entry.name,
-                        path = entry.path,
-                        displayTimestamp = displayTimestamp,
-                        detail = "Datei · ${formatRestoreBackupSize(entry.size)}",
-                        sortTimestamp = sortTime
-                    )
-                }
-                else -> {
-                    if (!entry.isDirectory || !entry.name.startsWith("signal-backup-")) {
-                        return@mapNotNull null
-                    }
-                    val signalStamp = entry.name.removePrefix("signal-backup-")
-                    val parsed = parseRestoreSignalTimestamp(signalStamp)
-                    RestoreBackupItem(
-                        name = entry.name,
-                        path = entry.path,
-                        displayTimestamp = parsed?.second ?: "Datum nicht lesbar",
-                        detail = "Signal-Backup-Ordner",
-                        sortTimestamp = parsed?.first ?: 0L
-                    )
-                }
-            }
-        }.sortedWith(compareByDescending<RestoreBackupItem> { it.sortTimestamp }.thenByDescending { it.name })
-    } finally {
-        client.logoutQuietly()
-    }
-}
-
-private fun parseRestoreSignalTimestamp(value: String): Pair<Long, String>? {
-    val formats = listOf(
-        "yyyy-MM-dd-HH-mm-ss" to "dd.MM.yyyy HH:mm:ss",
-        "yyyy-MM-dd-HH-mm" to "dd.MM.yyyy HH:mm"
-    )
-    for ((inputPattern, outputPattern) in formats) {
-        val parser = java.text.SimpleDateFormat(inputPattern, Locale.ROOT).apply {
-            isLenient = false
-        }
-        val parsed = runCatching { parser.parse(value) }.getOrNull() ?: continue
-        if (parser.format(parsed) != value) continue
-        val display = java.text.SimpleDateFormat(outputPattern, Locale.GERMANY).format(parsed)
-        return parsed.time to display
-    }
-    return null
-}
-
-private fun formatRestoreBackupSize(size: Long): String = when {
-    size >= 1024L * 1024L -> String.format(Locale.GERMANY, "%.1f MB", size / (1024.0 * 1024.0))
-    size >= 1024L -> "${size / 1024L} KB"
-    else -> "${size} Byte"
-}
-
 private fun hasWritableRestoreFolder(context: Context, module: String): Boolean {
     val rawUri = when (module) {
         "signal" -> AppSettings.signalFolderUri(context)
@@ -2233,7 +2106,7 @@ private fun RestoreWizard(config: BackupConfig?) {
             true
         }
     }
-    var restoreBackups by remember { mutableStateOf<List<RestoreBackupItem>>(emptyList()) }
+    var restoreBackups by remember { mutableStateOf<List<RestoreItem>>(emptyList()) }
     var selectedBackupPath by remember { mutableStateOf("") }
     var restoreLoading by remember { mutableStateOf(false) }
     var restoreError by remember { mutableStateOf("") }
@@ -2244,14 +2117,10 @@ private fun RestoreWizard(config: BackupConfig?) {
     var simulatedRestoreSuccess by remember { mutableStateOf(true) }
     var simulatedRestoreProgress by remember { mutableStateOf(0f) }
     var simulatedRestoreStage by remember { mutableStateOf("Vorbereitung …") }
-    var actualSignalRestore by remember { mutableStateOf(false) }
-    var actualCallRestore by remember { mutableStateOf(false) }
-    var actualCallRestoreResult by remember { mutableStateOf<CallLogBackupRestorer.Result?>(null) }
-    var actualRestoreError by remember { mutableStateOf("") }
-    var actualRestoreResult by remember { mutableStateOf<de.dasuku.synocourier.backup.SignalRestoreResult?>(null) }
-    var restoreCompletedFiles by remember { mutableStateOf(0) }
-    var restoreTotalFiles by remember { mutableStateOf(0) }
-    var restoreScannedDirectories by remember { mutableStateOf(0) }
+    // Echte Wiederherstellung über RestoreModules (null = Simulation, z. B. SMS/WhatsApp).
+    var activeRestoreModule by remember { mutableStateOf<RestoreModule?>(null) }
+    var restoreCounter by remember { mutableStateOf("") }
+    var actualRestoreText by remember { mutableStateOf("") }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -2338,7 +2207,8 @@ private fun RestoreWizard(config: BackupConfig?) {
             restoreLoading = true
             try {
                 val found = withContext(Dispatchers.IO) {
-                    loadRestoreBackups(context.applicationContext, config, selectedModule)
+                    RestoreModules.byId(selectedModule)?.listBackups(context.applicationContext, config)
+                        ?: RestoreCatalog.list(context.applicationContext, config, selectedModule)
                 }
                 restoreBackups = found
                 selectedBackupPath = found.firstOrNull()?.path.orEmpty()
@@ -2364,74 +2234,32 @@ private fun RestoreWizard(config: BackupConfig?) {
     LaunchedEffect(step, selectedModule, selectedBackupPath, restoreMode) {
         if (step != 5) return@LaunchedEffect
         simulatedRestoreProgress = 0f
-        restoreCompletedFiles = 0
-        restoreTotalFiles = 0
-        restoreScannedDirectories = 0
-        actualRestoreResult = null
-        actualCallRestoreResult = null
-        actualSignalRestore = false
-        actualCallRestore = false
-        actualRestoreError = ""
+        restoreCounter = ""
+        actualRestoreText = ""
+        val module = RestoreModules.byId(selectedModule)
+        activeRestoreModule = module
 
-        if (selectedModule == "signal") {
-            actualSignalRestore = true
-            simulatedRestoreStage = "NAS-Verbindung wird aufgebaut …"
+        if (module != null) {
+            val replace = restoreMode == "replace"
+            simulatedRestoreStage = module.initialStage
             try {
                 val restoreConfig = config
                     ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
-                val result = withContext(Dispatchers.IO) {
-                    SignalBackupRestorer.restore(
-                        context.applicationContext,
-                        restoreConfig,
-                        selectedBackupPath,
-                        replaceExisting = restoreMode == "replace"
-                    ) { progress ->
+                val outcome = withContext(Dispatchers.IO) {
+                    module.restore(context.applicationContext, restoreConfig, selectedBackupPath, replace) { progress ->
                         withContext(Dispatchers.Main) {
-                            restoreCompletedFiles = progress.completedFiles
-                            restoreTotalFiles = progress.totalFiles
-                            restoreScannedDirectories = progress.scannedDirectories
+                            restoreCounter = progress.counter
                             simulatedRestoreProgress = progress.fraction
                             simulatedRestoreStage = progress.stage
                         }
                     }
                 }
-                actualRestoreResult = result
+                actualRestoreText = outcome.summary
                 simulatedRestoreSuccess = true
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                actualRestoreError = e.message?.takeIf { it.isNotBlank() }
-                    ?: "Unbekannter Fehler bei der Signal-Wiederherstellung."
-                simulatedRestoreSuccess = false
-            }
-            step = 6
-        } else if (selectedModule == "calls") {
-            actualCallRestore = true
-            simulatedRestoreStage = "Anruflisten-Backup wird geladen …"
-            try {
-                val restoreConfig = config
-                    ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
-                val result = withContext(Dispatchers.IO) {
-                    CallLogBackupRestorer.restore(
-                        context.applicationContext,
-                        restoreConfig,
-                        selectedBackupPath
-                    ) { progress ->
-                        withContext(Dispatchers.Main) {
-                            restoreCompletedFiles = progress.completedRecords
-                            restoreTotalFiles = progress.totalRecords
-                            simulatedRestoreProgress = progress.fraction
-                            simulatedRestoreStage = progress.stage
-                        }
-                    }
-                }
-                actualCallRestoreResult = result
-                simulatedRestoreSuccess = true
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                actualRestoreError = e.message?.takeIf { it.isNotBlank() }
-                    ?: "Unbekannter Fehler bei der Anruflisten-Wiederherstellung."
+                actualRestoreText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
                 simulatedRestoreSuccess = false
             }
             step = 6
@@ -2865,10 +2693,8 @@ private fun RestoreWizard(config: BackupConfig?) {
                         "calls" -> 8
                         else -> 24
                     }
-                    val actualRestoreActive = actualSignalRestore || actualCallRestore
-                    val progressTotal = if (actualRestoreActive) restoreTotalFiles else simulatedTotal
-                    val progressCompleted = if (actualRestoreActive) restoreCompletedFiles
-                        else (simulatedTotal * simulatedRestoreProgress).toInt()
+                    val runningModule = activeRestoreModule
+                    val simulatedCompleted = (simulatedTotal * simulatedRestoreProgress).toInt()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2888,20 +2714,12 @@ private fun RestoreWizard(config: BackupConfig?) {
                         OperationProgressPanel(
                             title = "Wiederherstellung läuft",
                             stage = simulatedRestoreStage,
-                            counter = if (actualSignalRestore && progressTotal == 0) "$restoreScannedDirectories Ordner geprüft"
-                            else if (actualSignalRestore) "$progressCompleted von $progressTotal Dateien"
-                            else if (actualCallRestore) "$progressCompleted von $progressTotal Einträge"
-                            else "$progressCompleted von $progressTotal",
+                            counter = if (runningModule != null) restoreCounter else "$simulatedCompleted von $simulatedTotal",
                             fraction = simulatedRestoreProgress
                         )
                         Text(
                             when {
-                                actualSignalRestore && restoreMode == "replace" ->
-                                    "Dateien des ausgewählten Backups werden lokal ersetzt oder ergänzt; zusätzliche lokale Dateien bleiben erhalten."
-                                actualSignalRestore ->
-                                    "Es werden ausschließlich fehlende Dateien in SignalBackups ergänzt."
-                                actualCallRestore ->
-                                    "Es werden ausschließlich fehlende Anruflisteneinträge ergänzt; vorhandene bleiben unverändert."
+                                runningModule != null -> runningModule.runningHint(restoreMode == "replace")
                                 else ->
                                     "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
                             },
@@ -2914,28 +2732,7 @@ private fun RestoreWizard(config: BackupConfig?) {
                 }
                 6 -> {
                     val resultText = when {
-                        actualSignalRestore -> {
-                            if (simulatedRestoreSuccess) {
-                                val result = actualRestoreResult
-                                if (restoreMode == "replace") {
-                                    "${result?.filesAdded ?: 0} Dateien wurden ergänzt und ${result?.filesReplaced ?: 0} vorhandene Dateien ersetzt. Zusätzliche lokale Dateien blieben erhalten. Öffne anschließend Signal und starte dort den Import."
-                                } else {
-                                    "${result?.filesAdded ?: 0} Dateien wurden ergänzt. ${result?.filesAlreadyPresent ?: 0} bereits vorhandene Dateien blieben unverändert. Öffne anschließend Signal und starte dort den Import."
-                                }
-                            } else if (restoreMode == "replace") {
-                                "Die Signal-Dateien konnten nicht vollständig ersetzt werden: $actualRestoreError. Bereits erfolgreich verarbeitete Dateien bleiben erhalten; zusätzliche lokale Dateien werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller."
-                            } else {
-                                "Die Signal-Dateien konnten nicht vollständig bereitgestellt werden: $actualRestoreError. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Lauf ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller."
-                            }
-                        }
-                        actualCallRestore -> {
-                            if (simulatedRestoreSuccess) {
-                                val result = actualCallRestoreResult
-                                "${result?.recordsInserted ?: 0} fehlende Anruflisteneinträge ergänzt. ${result?.recordsUnchanged ?: 0} bereits vorhandene Einträge blieben unverändert."
-                            } else {
-                                "Die Anruflisteneinträge konnten nicht vollständig ergänzt werden: $actualRestoreError. Vorhandene Anrufe blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
-                            }
-                        }
+                        activeRestoreModule != null -> actualRestoreText
                         simulatedRestoreSuccess -> when (selectedModule) {
                             "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
                             "calls" -> "8 Anruflisteneinträge wurden wiederhergestellt. Das Backup war nicht vollständig."

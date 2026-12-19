@@ -1726,10 +1726,20 @@ private fun BackupScreen() {
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = permissionDisplayDefaultSmsAppSelected) {
-                                // Rolle wird gerade gehalten: Abgeben geht nur über „Standard-Apps“ (kein Dialog).
-                                context.startActivity(
+                                // Rolle wird gehalten: Abgabe über den Android-Dialog „<andere App> als Standard festlegen?“.
+                                val other = context.packageManager
+                                    .queryIntentActivities(
+                                        Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")), 0
+                                    )
+                                    .map { it.activityInfo.packageName }
+                                    .firstOrNull { it != context.packageName }
+                                val intent = if (other != null) {
+                                    Intent(android.provider.Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT)
+                                        .putExtra(android.provider.Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, other)
+                                } else {
                                     Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                                )
+                                }
+                                context.startActivity(intent)
                             },
                         contentAlignment = Alignment.Center
                     ) {

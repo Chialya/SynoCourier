@@ -150,6 +150,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.permissions.PermissionState
+import de.dasuku.synocourier.permissions.RequirementInput
+import de.dasuku.synocourier.permissions.Requirements
 
 private val appBarTitleFontSize = 24.sp
 
@@ -367,39 +370,17 @@ private fun BackupScreen() {
                 .getOrDefault("Noch kein Android-Keystore-Schlüssel angelegt")
         )
     }
-    var smsPermissionGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
-    }
-    var callLogPermissionGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
-    }
-    var exactAlarmPermissionGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() == true
-        )
-    }
-    var notificationPermissionGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 33 ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionsGranted = smsPermissionGranted && callLogPermissionGranted
-    var isDefaultSmsApp by remember {
-        mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
-    }
-    // Rein informative Statuswerte für den Berechtigungsbildschirm.
+    // Alle Berechtigungs-Rohwerte kommen ausschließlich aus Requirements.readPermissions.
+    var permissionState by remember { mutableStateOf(Requirements.readPermissions(context)) }
+    val smsPermissionGranted = permissionState.sms
+    val callLogPermissionGranted = permissionState.callLog
+    val exactAlarmPermissionGranted = permissionState.exactAlarm
+    val notificationPermissionGranted = permissionState.notifications
+    val localNetworkGranted = permissionState.localNetwork
+    // Rein informative Statuswerte für den Berechtigungsbildschirm (Block „Wiederherstellung“).
     // Sie werden nicht für Freigabe- oder Pflichtprüfungen verwendet.
-    var permissionDisplayDefaultSmsAppSelected by remember {
-        mutableStateOf(roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
-    }
-    var permissionDisplayWriteCallLogGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    val permissionDisplayDefaultSmsAppSelected = permissionState.defaultSmsApp
+    val permissionDisplayWriteCallLogGranted = permissionState.writeCallLog
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var backupExecutionMode by remember { mutableStateOf(AppSettings.executionMode(context)) }
     var busy by remember { mutableStateOf(false) }
@@ -411,77 +392,42 @@ private fun BackupScreen() {
     var connectionTestAt by remember { mutableStateOf(CredentialVault.connectionTestAt(context)) }
     var nasValidationMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
-    var localNetworkGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 37 ||
-                ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
-        )
-    }
     var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
     var backgroundRequirementsInitialized by remember { mutableStateOf(false) }
     var writeCallLogRevocationPending by remember { mutableStateOf(false) }
-    val modulePermissionsGranted =
-        (!smsModuleEnabled || smsPermissionGranted) &&
-            (!callLogModuleEnabled || callLogPermissionGranted)
-    val necessaryPermissionsGranted = modulePermissionsGranted &&
-        localNetworkGranted && backgroundRequirementsGranted == true
-    val dashboardPermissionStatus = PermissionStatusManager.evaluate(
+    // Pflicht-/Optional-Regel und Freigabe ausschließlich über PermissionStatusManager.
+    val requirementInput = RequirementInput(
         smsModuleEnabled = smsModuleEnabled,
-        smsPermissionGranted = smsPermissionGranted,
         callLogModuleEnabled = callLogModuleEnabled,
-        callLogPermissionGranted = callLogPermissionGranted,
-        exactTimeModeSelected = backupExecutionMode == AppSettings.MODE_EXACT,
-        exactAlarmPermissionGranted = exactAlarmPermissionGranted,
-        notificationPermissionGranted = notificationPermissionGranted,
-        localNetworkGranted = localNetworkGranted,
-        backgroundRequirementsGranted = backgroundRequirementsGranted
+        exactModeSelected = backupExecutionMode == AppSettings.MODE_EXACT,
+        permissions = permissionState,
+        backgroundGranted = backgroundRequirementsGranted
     )
-    val requiredBackupPermissionsGranted = necessaryPermissionsGranted &&
-        (backupExecutionMode != AppSettings.MODE_EXACT || exactAlarmPermissionGranted)
-    val hasEnabledBackupModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled
+    val dashboardPermissionStatus = PermissionStatusManager.evaluate(requirementInput)
+    val requiredBackupPermissionsGranted = PermissionStatusManager.requiredGranted(requirementInput)
     val autoBackupAvailability = BackupRuntimeSettings.evaluateAutoBackupAvailability(
-        hasEnabledModules = hasEnabledBackupModules,
+        hasEnabledModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled,
         requiredPermissionsGranted = requiredBackupPermissionsGranted
     )
     val lifecycleOwner = context as? LifecycleOwner
     val hasRequestableRuntimePermissions = runtimePermissions.any { permission ->
-        ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED &&
+        !Requirements.isGranted(context, permission) &&
             (permission !in requestedRuntimePermissions ||
                 (context as? Activity)?.shouldShowRequestPermissionRationale(permission) == true)
     }
 
     var lastPermissionLine by remember { mutableStateOf("") }
-    fun refreshPermissionStatus() {
-        smsPermissionGranted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.READ_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-        callLogPermissionGranted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.READ_CALL_LOG
-        ) == PackageManager.PERMISSION_GRANTED
-        notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
-            ContextCompat.checkSelfPermission(
-                context, "android.permission.ACCESS_LOCAL_NETWORK"
-            ) == PackageManager.PERMISSION_GRANTED
-        exactAlarmPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)?.canScheduleExactAlarms() == true
-        isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
-        permissionDisplayDefaultSmsAppSelected =
-            roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
-        permissionDisplayWriteCallLogGranted =
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.WRITE_CALL_LOG
-            ) == PackageManager.PERMISSION_GRANTED
-        val permissionLine = "SMS=$smsPermissionGranted, Anrufliste=$callLogPermissionGranted, " +
-            "Benachrichtigungen=$notificationPermissionGranted, Lokales Netzwerk=$localNetworkGranted, " +
-            "Exaktalarm=$exactAlarmPermissionGranted"
+    fun refreshPermissionStatus(): PermissionState {
+        val current = Requirements.readPermissions(context)
+        permissionState = current
+        val permissionLine = "SMS=${current.sms}, Anrufliste=${current.callLog}, " +
+            "Benachrichtigungen=${current.notifications}, Lokales Netzwerk=${current.localNetwork}, " +
+            "Exaktalarm=${current.exactAlarm}"
         if (permissionLine != lastPermissionLine) {
             FlowLog.event(context, "BERECHTIGUNG", "Status: $permissionLine")
             lastPermissionLine = permissionLine
         }
+        return current
     }
 
     suspend fun refreshBackgroundRequirements() {
@@ -578,11 +524,11 @@ private fun BackupScreen() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        refreshPermissionStatus()
+        val current = refreshPermissionStatus()
         status = when {
-            !callLogPermissionGranted -> "Die Anruflistenberechtigung wurde nicht erteilt."
-            !localNetworkGranted -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
-            !notificationPermissionGranted -> "Benachrichtigungen sind noch nicht erlaubt."
+            !current.callLog -> "Die Anruflistenberechtigung wurde nicht erteilt."
+            !current.localNetwork -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
+            !current.notifications -> "Benachrichtigungen sind noch nicht erlaubt."
             else -> "Alle anforderbaren Berechtigungen wurden erteilt."
         }
     }
@@ -590,13 +536,8 @@ private fun BackupScreen() {
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        isDefaultSmsApp = roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
-        permissionDisplayDefaultSmsAppSelected = isDefaultSmsApp
-        permissionDisplayWriteCallLogGranted =
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.WRITE_CALL_LOG
-            ) == PackageManager.PERMISSION_GRANTED
-        status = if (result.resultCode == Activity.RESULT_OK && isDefaultSmsApp) {
+        val current = refreshPermissionStatus()
+        status = if (result.resultCode == Activity.RESULT_OK && current.defaultSmsApp) {
             "SynoCourier ist jetzt als Standard-SMS-App ausgewählt."
         } else {
             "Die Auswahl als Standard-SMS-App wurde nicht abgeschlossen."
@@ -2273,22 +2214,18 @@ private fun RestoreWizard(config: BackupConfig?) {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
     }
     var restoreCallWriteGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(Requirements.isGranted(context, Manifest.permission.WRITE_CALL_LOG))
     }
     var restoreCallReadGranted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(Requirements.isGranted(context, Manifest.permission.READ_CALL_LOG))
     }
     var restoreCallWriteDenied by remember { mutableStateOf(false) }
     var restoreSignalFolderValid by remember { mutableStateOf(hasWritableRestoreFolder(context, "signal")) }
     val restoreLifecycleOwner = context as? LifecycleOwner
     fun refreshRestoreRequirement() {
         restoreSmsRoleGranted = restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
-        restoreCallWriteGranted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.WRITE_CALL_LOG
-        ) == PackageManager.PERMISSION_GRANTED
-        restoreCallReadGranted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.READ_CALL_LOG
-        ) == PackageManager.PERMISSION_GRANTED
+        restoreCallWriteGranted = Requirements.isGranted(context, Manifest.permission.WRITE_CALL_LOG)
+        restoreCallReadGranted = Requirements.isGranted(context, Manifest.permission.READ_CALL_LOG)
         restoreCallWriteDenied = !restoreCallWriteGranted || !restoreCallReadGranted
         restoreSignalFolderValid = hasWritableRestoreFolder(context, "signal")
     }
@@ -2643,8 +2580,8 @@ private fun RestoreWizard(config: BackupConfig?) {
                             if (selectedModule == "calls") {
                                 refreshRestoreRequirement()
                                 val callsRestoreRequirementGranted =
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALL_LOG) == PackageManager.PERMISSION_GRANTED &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+                                    Requirements.isGranted(context, Manifest.permission.WRITE_CALL_LOG) &&
+                                        Requirements.isGranted(context, Manifest.permission.READ_CALL_LOG)
                                 if (callsRestoreRequirementGranted) {
                                     countdownDone = false
                                     countdownValue = 10

@@ -1,16 +1,9 @@
 package de.dasuku.synocourier.backup
 
-import android.Manifest
-import android.app.ActivityManager
-import android.app.AlarmManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.os.Build
-import androidx.core.content.ContextCompat
-import androidx.core.content.PackageManagerCompat
-import androidx.core.content.UnusedAppRestrictionsConstants
-import java.util.concurrent.TimeUnit
+import de.dasuku.synocourier.permissions.BackgroundState
+import de.dasuku.synocourier.permissions.PermissionStatusManager
+import de.dasuku.synocourier.permissions.Requirements
 import de.dasuku.synocourier.settings.AppSettings
 
 /** Grund, aus dem ein automatisches Backup derzeit nicht freigegeben ist. */
@@ -61,52 +54,29 @@ object BackupRuntimeSettings {
         prefs(context).edit().putBoolean(KEY_AUTO_SUSPENDED, suspended).apply()
     }
 
-    fun isExactAlarmPermissionAvailable(context: Context): Boolean {
-        val app = context.applicationContext
-        if (!AppSettings.isExactMode(app) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        return alarmManager?.canScheduleExactAlarms() == true
-    }
-
     /**
-     * Prüft alle für automatische Backups verpflichtenden Voraussetzungen.
-     * Benachrichtigungen sind ausdrücklich optional.
+     * Prüft alle für automatische Backups verpflichtenden Voraussetzungen (Regel: [PermissionStatusManager]).
+     * Nicht ermittelbare Hintergrundwerte (z. B. Timeout im Doze-Modus) sind kein definitives Nein:
+     * dann gilt der zuletzt sicher ermittelte Wert.
      */
     fun areRequiredPermissionsGranted(context: Context): Boolean {
         val app = context.applicationContext
-
-        val smsModuleEnabled = AppSettings.isSmsEnabled(app)
-        val callLogModuleEnabled = AppSettings.isCallLogEnabled(app)
-
-        if (smsModuleEnabled &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.READ_SMS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) return false
-        if (callLogModuleEnabled &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CALL_LOG) !=
-            PackageManager.PERMISSION_GRANTED
-        ) return false
-        if (Build.VERSION.SDK_INT >= 37 &&
-            ContextCompat.checkSelfPermission(app, "android.permission.ACCESS_LOCAL_NETWORK") !=
-            PackageManager.PERMISSION_GRANTED
-        ) return false
-
-        // Nicht ermittelbar (null, z. B. Timeout im Doze-Modus) ist kein definitives Nein:
-        // dann gilt der zuletzt sicher ermittelte Wert.
         val backgroundGranted = areBackgroundRequirementsGranted(app) ?: lastKnownBackgroundRequirements(app).also {
             FlowLog.event(app, "PRÜFUNG", "Hintergrundvoraussetzungen nicht ermittelbar, letzter sicherer Wert: ${if (it) "erfüllt" else "fehlen"}")
         }
-        if (!backgroundGranted) return false
-
-        return isExactAlarmPermissionAvailable(app)
+        return PermissionStatusManager.requiredGranted(Requirements.input(app, backgroundGranted))
     }
 
     /**
-     * Prüft die drei verpflichtenden Hintergrundvoraussetzungen.
+     * Prüft die drei verpflichtenden Hintergrundvoraussetzungen und merkt sich den letzten sicheren Wert.
      * null bedeutet, dass mindestens ein Status nicht zuverlässig ermittelt werden konnte.
      */
-    fun areBackgroundRequirementsGranted(context: Context): Boolean? {
-        val result = readBackgroundRequirements(context)
+    fun areBackgroundRequirementsGranted(context: Context): Boolean? =
+        rememberBackgroundState(context, Requirements.readBackground(context))
+
+    /** Übernimmt einen bereits gelesenen Hintergrundstatus (z. B. aus der UI) und merkt sich den sicheren Wert. */
+    fun rememberBackgroundState(context: Context, state: BackgroundState): Boolean? {
+        val result = state.granted
         if (result != null) {
             val previous = if (prefs(context).contains(KEY_BACKGROUND_LAST_KNOWN)) prefs(context).getBoolean(KEY_BACKGROUND_LAST_KNOWN, false) else null
             if (previous != result) {
@@ -128,30 +98,6 @@ object BackupRuntimeSettings {
         } else {
             isAutoEnabled(context) && !isAutoSuspended(context)
         }
-    }
-
-    private fun readBackgroundRequirements(context: Context): Boolean? {
-        val app = context.applicationContext
-
-        val activityManager = app.getSystemService(ActivityManager::class.java) ?: return null
-        val backgroundRestricted = runCatching {
-            activityManager.isBackgroundRestricted
-        }.getOrNull() ?: return null
-        if (backgroundRestricted) return false
-
-        val connectivityManager = app.getSystemService(ConnectivityManager::class.java) ?: return null
-        val backgroundDataStatus = runCatching {
-            connectivityManager.restrictBackgroundStatus
-        }.getOrNull() ?: return null
-        if (backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED &&
-            backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
-        ) return false
-
-        val unusedRestrictionsStatus = runCatching {
-            PackageManagerCompat.getUnusedAppRestrictionsStatus(app).get(5, TimeUnit.SECONDS)
-        }.getOrNull() ?: return null
-        return unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
-            unusedRestrictionsStatus == UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE
     }
 
     fun hasEnabledBackupModules(context: Context): Boolean {

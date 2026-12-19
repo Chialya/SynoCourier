@@ -16,6 +16,7 @@ import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.permissions.Requirements
 
 object BackupManager {
     data class ConnectionResult(val message: String, val apiInfo: String)
@@ -323,7 +324,7 @@ object BackupManager {
         (System.nanoTime() - startNanos) / 1_000_000L
 
     private fun checkPermission(context: Context, permission: String, label: String) {
-        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+        if (!Requirements.isGranted(context, permission)) {
             throw SecurityException("Die Berechtigung für $label fehlt.")
         }
     }

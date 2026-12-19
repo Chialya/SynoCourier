@@ -18,6 +18,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
+import de.dasuku.synocourier.permissions.Requirements
 
 data class CallLogRestoreProgress(
     val completedRecords: Int,
@@ -208,7 +209,7 @@ object CallLogBackupRestorer {
     }
 
     private fun requirePermission(context: Context, permission: String, label: String) {
-        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+        if (!Requirements.isGranted(context, permission)) {
             throw SecurityException("Die Berechtigung $label fehlt.")
         }
     }

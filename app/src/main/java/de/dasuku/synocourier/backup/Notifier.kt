@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import de.dasuku.synocourier.MainActivity
+import de.dasuku.synocourier.permissions.Requirements
 
 object Notifier {
     private const val CHANNEL_OK = "backup_ok"
@@ -31,9 +32,7 @@ object Notifier {
         // Erfolgreiche Routine-Backups werden nur in der App als letzter Status angezeigt.
         if (ok) return
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!Requirements.isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return
 
         ensureChannels(context)
         val pendingIntent = PendingIntent.getActivity(

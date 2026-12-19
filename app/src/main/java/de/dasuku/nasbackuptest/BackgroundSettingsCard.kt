@@ -1,6 +1,5 @@
 package de.dasuku.synocourier
 
-import android.app.ActivityManager
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -20,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,12 +27,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import de.dasuku.synocourier.permissions.BackgroundState
+import de.dasuku.synocourier.permissions.Requirements
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun BackgroundSettingsSection(
@@ -40,38 +43,19 @@ internal fun BackgroundSettingsSection(
     additionalContent: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val activityManager = remember {
-        context.getSystemService(ActivityManager::class.java)
-    }
-    val connectivityManager = remember {
-        context.getSystemService(ConnectivityManager::class.java)
-    }
     val lifecycleOwner = context as? LifecycleOwner
+    val scope = rememberCoroutineScope()
 
-    var backgroundRestricted by remember { mutableStateOf<Boolean?>(null) }
-    var unusedRestrictionsStatus by remember { mutableStateOf<Int?>(null) }
-    var backgroundDataStatus by remember { mutableStateOf<Int?>(null) }
+    // Rohwerte ausschließlich über Requirements (gleiche Logik wie Freigabe/Worker).
+    var backgroundState by remember { mutableStateOf(BackgroundState(null, null, null)) }
+    val backgroundRestricted = backgroundState.backgroundRestricted
+    val unusedRestrictionsStatus = backgroundState.unusedRestrictionsStatus
+    val backgroundDataStatus = backgroundState.backgroundDataStatus
 
     fun refreshStatus() {
-        backgroundRestricted = runCatching {
-            activityManager?.isBackgroundRestricted()
-        }.getOrNull()
-
-        backgroundDataStatus = runCatching {
-            connectivityManager?.restrictBackgroundStatus
-        }.getOrNull()
-
-        val future = PackageManagerCompat.getUnusedAppRestrictionsStatus(context)
-        future.addListener(
-            {
-                unusedRestrictionsStatus = try {
-                    future.get()
-                } catch (_: Exception) {
-                    UnusedAppRestrictionsConstants.ERROR
-                }
-            },
-            ContextCompat.getMainExecutor(context)
-        )
+        scope.launch {
+            backgroundState = withContext(Dispatchers.IO) { Requirements.readBackground(context) }
+        }
     }
 
     val settingsLauncher = rememberLauncherForActivityResult(
@@ -94,16 +78,8 @@ internal fun BackgroundSettingsSection(
         refreshStatus()
     }
 
-    LaunchedEffect(backgroundRestricted, unusedRestrictionsStatus, backgroundDataStatus) {
-        val statusKnown = backgroundRestricted != null &&
-            unusedRestrictionsStatus != null && backgroundDataStatus != null
-        val requirementsGranted = statusKnown &&
-            backgroundRestricted == false &&
-            (unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
-                unusedRestrictionsStatus == UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE) &&
-            (backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ||
-                backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED)
-        onRequirementsChanged(if (statusKnown) requirementsGranted else null)
+    LaunchedEffect(backgroundState) {
+        onRequirementsChanged(backgroundState.granted)
     }
 
     fun openAppSettings() {

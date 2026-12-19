@@ -10,7 +10,8 @@
 - `synocourier/backup/SignalBackupSynchronizer.kt`
 - `synocourier/network/SynologyFileStationClient.kt`
 - `synocourier/settings/AppSettings.kt` (einzige Stelle für Einstellungs-Prefs: Module, Modus, Ordner, Berechtigungsanfragen, Signal-Sync-Stand)
-- `synocourier/permissions/PermissionStatusManager.kt`: Startseiten-Status `ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`.
+- `synocourier/permissions/Requirements.kt`: einzige Stelle, die Berechtigungen/Hintergrundvoraussetzungen bei Android abfragt (`readPermissions`, `readBackground`, `isGranted`).
+- `synocourier/permissions/PermissionStatusManager.kt`: einzige Pflicht-/Optional-Regel (`requiredGranted`, `evaluate` → `ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`); genutzt von UI, Freigabe, Scheduler, Worker.
 
 ## Funktionsstand
 - DSM-FileStation-Login per Session-Cookie (`_sid`), HTTPS; keine unnötigen Neu-Logins/Trusted-Client-Einträge.

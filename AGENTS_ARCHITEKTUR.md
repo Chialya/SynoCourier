@@ -111,9 +111,9 @@ interface BackupModule {
 
 | # | Schritt | Prio | Risiko | Status |
 |---|---|---|---|---|
-| 1 | Toten Code entfernen (Liste F), dreifachen Signal-Abschlussblock zusammenlegen | hoch | niedrig | erledigt (Code) |
-| 2 | `SettingsRepository`: alle Prefs-Keys zentral, Aufrufer umstellen (Werte/Dateinamen unverändert → keine Migration) | hoch | niedrig | erledigt (Code, `settings/AppSettings.kt`) |
-| 3 | `Requirements`-Snapshot + `AutoBackupPolicy`; `PermissionStatusManager`, `BackupRuntimeSettings`, `BackgroundSettingsCard`, `MainActivity`, `runBackupNow` nutzen nur noch das | **sehr hoch** | mittel | offen |
+| 1 | Toten Code entfernen (Liste F), dreifachen Signal-Abschlussblock zusammenlegen | hoch | niedrig | erledigt (Build 325) |
+| 2 | `SettingsRepository`: alle Prefs-Keys zentral, Aufrufer umstellen (Werte/Dateinamen unverändert → keine Migration) | hoch | niedrig | erledigt (Build 326, `settings/AppSettings.kt`) |
+| 3 | `Requirements`-Snapshot + `AutoBackupPolicy`; `PermissionStatusManager`, `BackupRuntimeSettings`, `BackgroundSettingsCard`, `MainActivity`, `runBackupNow` nutzen nur noch das | **sehr hoch** | mittel | erledigt (Code: `permissions/Requirements.kt` liest, `PermissionStatusManager` entscheidet; `runBackupNow`-Meldungen bleiben UI-Vorprüfung) |
 | 4 | Gemeinsame Sperre + Lauf-Log für Backup und Restore (`RunCoordinator`); `signal_diagnostics` in `BackupLog` aufgehen lassen | hoch | niedrig | offen |
 | 5 | `BackupLog` auf Datei im App-Speicher umstellen (60k-Grenze bleibt) | mittel | niedrig | offen |
 | 6 | Manuelles Backup als expedited OneTimeWork über denselben Worker; Ergebnis/Notify nur noch dort | hoch | mittel | offen |

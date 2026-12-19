@@ -70,7 +70,7 @@ object SignalBackupRestorer {
             ?: throw IOException("Der lokale SignalBackups-Ordner ist nicht ausgewählt.")
         val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
             ?: throw IOException("Der lokale SignalBackups-Ordnerzugriff ist ungültig.")
-        if (app.contentResolver.persistedUriPermissions.none { it.uri == treeUri && it.isWritePermission }) {
+        if (!SafTree.hasPersistedPermission(app, treeUri, write = true)) {
             throw IOException("Die Schreibfreigabe für den lokalen SignalBackups-Ordner fehlt.")
         }
         val localRoot = DocumentFile.fromTreeUri(app, treeUri)

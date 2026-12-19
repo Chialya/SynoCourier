@@ -3,7 +3,6 @@ package de.dasuku.synocourier.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import androidx.documentfile.provider.DocumentFile
 import android.util.Log
 import de.dasuku.synocourier.network.NasException
@@ -79,7 +78,7 @@ object SignalBackupSynchronizer {
         saveDiagnostic("Signal-Synchronisierung gestartet")
         val uri = AppSettings.signalFolderUri(app)?.let(Uri::parse)
             ?: throw IOException("Signal-Ordner ist nicht ausgewählt.")
-        if (app.contentResolver.persistedUriPermissions.none { it.uri == uri && it.isReadPermission }) {
+        if (!SafTree.hasPersistedPermission(app, uri, write = false)) {
             throw IOException("Zugriffsrecht auf den Signal-Ordner fehlt.")
         }
         val root = DocumentFile.fromTreeUri(app, uri) ?: throw IOException("Signal-Ordner kann nicht geöffnet werden.")
@@ -335,24 +334,12 @@ object SignalBackupSynchronizer {
     }
 
     private fun listLocalBackupFolders(context: Context, tree: Uri): List<LocalBackupFolder> {
-        val parentId = DocumentsContract.getTreeDocumentId(tree)
-        val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        val cursor = context.contentResolver.query(childUri, columns, null, null, null)
-            ?: throw IOException("Signal-Ordner konnte nicht aufgelistet werden.")
-        val result = mutableListOf<LocalBackupFolder>()
-        cursor.use { c ->
-            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-            while (c.moveToNext()) {
-                val name = c.getString(nameCol).orEmpty()
-                if (c.getString(mimeCol) == Document.MIME_TYPE_DIR && name.startsWith(PREFIX)) {
-                    if (parse(name) == null) throw IOException("Ungültiges Zeitformat im Nachrichtenordner '$name'.")
-                    result += LocalBackupFolder(name, c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID."))
-                }
+        val result = SafTree.children(context, tree, SafTree.rootId(tree), "Signal-Ordner konnte nicht aufgelistet werden.")
+            .filter { it.isDirectory && it.name.startsWith(PREFIX) }
+            .map { child ->
+                if (parse(child.name) == null) throw IOException("Ungültiges Zeitformat im Nachrichtenordner '${child.name}'.")
+                LocalBackupFolder(child.name, child.id)
             }
-        }
         if (result.size != 2) throw IOException("Signal muss genau zwei datierte Nachrichtenordner enthalten; gefunden: ${result.size}.")
         return result
     }
@@ -365,32 +352,10 @@ object SignalBackupSynchronizer {
         // Nur den gemeinsamen, gehashten Signal-Dateibestand vergleichen.
         // Datierte Nachrichtenordner werden separat behandelt und können auf dem NAS
         // absichtlich zusätzliche, gemäß Aufbewahrungsregel geschützte Sicherungen enthalten.
-        val rootId = DocumentsContract.getTreeDocumentId(tree)
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
-        val columns = arrayOf(
-            Document.COLUMN_DOCUMENT_ID,
-            Document.COLUMN_DISPLAY_NAME,
-            Document.COLUMN_MIME_TYPE
-        )
-        val cursor = context.contentResolver.query(childrenUri, columns, null, null, null)
-            ?: throw IOException("Signal-Ordner konnte für die Statistik nicht aufgelistet werden.")
-        val filesId = cursor.use { c ->
-            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-            var found: String? = null
-            while (c.moveToNext()) {
-                if (c.getString(nameCol) == "files" &&
-                    c.getString(mimeCol) == Document.MIME_TYPE_DIR
-                ) {
-                    if (found != null) throw IOException("Mehrere 'files'-Ordner im Signal-Ordner gefunden.")
-                    found = c.getString(idCol)
-                }
-            }
-            found
-        } ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
+        val filesId = SafTree.findDirectory(context, tree, SafTree.rootId(tree), "files", "Signal-Ordner konnte für die Statistik nicht aufgelistet werden.")
+            ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
 
-        val documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, filesId)
+        val documentUri = SafTree.documentUri(tree, filesId)
         val metadata = DocumentsContract.getDocumentMetadata(context.contentResolver, documentUri)
             ?: throw IOException("Der Android-Dateisystemanbieter unterstützt keine Ordnerstatistik.")
 
@@ -416,38 +381,26 @@ object SignalBackupSynchronizer {
         val visited = hashSetOf<String>()
         fun walk(parentId: String, remoteParent: String) {
             if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz in '${folder.name}'.")
-            val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
-            val cursor = context.contentResolver.query(childUri, columns, null, null, null)
-                ?: throw IOException("Nachrichtenordner '${folder.name}' konnte nicht gelesen werden.")
-            cursor.use { c ->
-                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-                val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
-                while (c.moveToNext()) {
-                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID.")
-                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
-                        ?: throw IOException("Ungültiger Dateiname im Nachrichtenordner.")
-                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
-                        client.createFolder(remoteParent, name)
-                        walk(id, "$remoteParent/$name")
-                    } else {
-                        val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
-                        if (size < 0) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
-                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                        progress(null, "${folder.name}/$name")
-                        val temp = File(context.cacheDir, "signal-message-" + System.nanoTime() + ".tmp")
-                        try {
-                            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
-                                FileOutputStream(temp).use { output -> input.copyTo(output) }
-                            } ?: throw IOException("Datei-Stream '$name' wurde nicht geöffnet.")
-                            if (copied != size || temp.length() != size) throw IOException("Datei '$name' wurde unvollständig gelesen.")
-                            client.upload(temp, remoteParent, overwrite = false, remoteFileName = name)
-                            if (!client.verifySize(remoteParent, name, size)) throw IOException("Größenprüfung für '$name' fehlgeschlagen.")
-                        } finally {
-                            temp.delete()
-                        }
+            for (child in SafTree.children(context, tree, parentId, "Nachrichtenordner '${folder.name}' konnte nicht gelesen werden.")) {
+                val name = SafTree.safeName(child.name) ?: throw IOException("Ungültiger Dateiname im Nachrichtenordner.")
+                if (child.isDirectory) {
+                    client.createFolder(remoteParent, name)
+                    walk(child.id, "$remoteParent/$name")
+                } else {
+                    val size = child.size ?: -1L
+                    if (size < 0) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
+                    val uri = SafTree.documentUri(tree, child.id)
+                    progress(null, "${folder.name}/$name")
+                    val temp = File(context.cacheDir, "signal-message-" + System.nanoTime() + ".tmp")
+                    try {
+                        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { output -> input.copyTo(output) }
+                        } ?: throw IOException("Datei-Stream '$name' wurde nicht geöffnet.")
+                        if (copied != size || temp.length() != size) throw IOException("Datei '$name' wurde unvollständig gelesen.")
+                        client.upload(temp, remoteParent, overwrite = false, remoteFileName = name)
+                        if (!client.verifySize(remoteParent, name, size)) throw IOException("Größenprüfung für '$name' fehlgeschlagen.")
+                    } finally {
+                        temp.delete()
                     }
                 }
             }
@@ -460,53 +413,24 @@ object SignalBackupSynchronizer {
     }
 
     private fun scanLocalFiles(context: Context, tree: Uri): LocalTree {
-        val rootId = DocumentsContract.getTreeDocumentId(tree)
-        val childUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, rootId)
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        val cursor = context.contentResolver.query(childUri, columns, null, null, null)
-            ?: throw IOException("Signal-Ordner konnte nicht nach 'files' durchsucht werden.")
-        val filesId = cursor.use { c ->
-            val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-            val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-            val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-            var found: String? = null
-            while (c.moveToNext()) {
-                if (c.getString(nameCol) == "files" && c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
-                    if (found != null) throw IOException("Mehrere 'files'-Ordner im Signal-Ordner gefunden.")
-                    found = c.getString(idCol)
-                }
-            }
-            found
-        } ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
+        val filesId = SafTree.findDirectory(context, tree, SafTree.rootId(tree), "files", "Signal-Ordner konnte nicht nach 'files' durchsucht werden.")
+            ?: throw IOException("Der lokale Signal-Dateibestand 'files' fehlt.")
 
         val dirs = linkedSetOf<String>()
         val files = linkedMapOf<String, LocalFile>()
         val visited = hashSetOf<String>()
         fun walk(parentId: String, prefix: String) {
             if (!visited.add(parentId)) throw IOException("Doppelte Ordnerreferenz im Signal-Dateibestand 'files'.")
-            val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-            val childColumns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
-            val childCursor = context.contentResolver.query(uri, childColumns, null, null, null)
-                ?: throw IOException("Signal-Dateibestand 'files' konnte nicht gelesen werden.")
-            childCursor.use { c ->
-                val idCol = c.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)
-                val nameCol = c.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
-                val mimeCol = c.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE)
-                val sizeCol = c.getColumnIndexOrThrow(Document.COLUMN_SIZE)
-                while (c.moveToNext()) {
-                    val id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID in 'files'.")
-                    val name = c.getString(nameCol)?.takeIf { it.isNotBlank() && it != "." && it != ".." && !it.contains('/') && !it.contains('\\') }
-                        ?: throw IOException("Ungültiger Dateiname im Signal-Dateibestand 'files'.")
-                    val rel = if (prefix.isBlank()) name else "$prefix/$name"
-                    if (c.getString(mimeCol) == Document.MIME_TYPE_DIR) {
-                        if (!dirs.add(rel)) throw IOException("Doppelter Ordner in 'files': $rel")
-                        walk(id, rel)
-                    } else {
-                        val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
-                        if (size < 0L) throw IOException("Dateigröße von '$rel' konnte nicht gelesen werden.")
-                        val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                        if (files.put(rel, LocalFile(docUri, size)) != null) throw IOException("Doppelte Datei in 'files': $rel")
-                    }
+            for (child in SafTree.children(context, tree, parentId, "Signal-Dateibestand 'files' konnte nicht gelesen werden.")) {
+                val name = SafTree.safeName(child.name) ?: throw IOException("Ungültiger Dateiname im Signal-Dateibestand 'files'.")
+                val rel = if (prefix.isBlank()) name else "$prefix/$name"
+                if (child.isDirectory) {
+                    if (!dirs.add(rel)) throw IOException("Doppelter Ordner in 'files': $rel")
+                    walk(child.id, rel)
+                } else {
+                    val size = child.size ?: -1L
+                    if (size < 0L) throw IOException("Dateigröße von '$rel' konnte nicht gelesen werden.")
+                    if (files.put(rel, LocalFile(SafTree.documentUri(tree, child.id), size)) != null) throw IOException("Doppelte Datei in 'files': $rel")
                 }
             }
         }

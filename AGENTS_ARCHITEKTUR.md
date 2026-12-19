@@ -118,7 +118,7 @@ interface BackupModule {
 | 5 | `BackupLog` auf Datei im App-Speicher umstellen (60k-Grenze bleibt) | mittel | niedrig | offen |
 | 6 | Manuelles Backup als expedited OneTimeWork über denselben Worker; Ergebnis/Notify nur noch dort | hoch | mittel | erledigt (Code: `BackupScheduler.runNow` → `BackupWorker`, UI wartet nur auf Ergebnis) |
 | 7 | Zeitplan-Suspend/Resume aus der UI in Scheduler/Worker verlagern | hoch | mittel | erledigt (Build 329: `BackupScheduler.reconcile`/`updateSuspension`; Kette läuft bei Sperre weiter; UI blockiert nicht mehr) |
-| 8 | Exaktzeit korrigieren (Entscheidung D: beibehalten): `ExactAlarmScheduler` mit AlarmManager + Receiver + Boot/Zeitänderung | hoch | mittel | offen |
+| 8 | Exaktzeit korrigieren (Entscheidung D: beibehalten): `ExactAlarmScheduler` mit AlarmManager + Receiver + Boot/Zeitänderung | hoch | mittel | erledigt (Code: `backup/ExactAlarmScheduler.kt` mit `ExactAlarmReceiver` + `ScheduleEventsReceiver`) |
 | 9 | `TelephonyReader` (Cursor/Nummern-Helfer) aus Exporter + CallLog-Restorer zusammenführen | mittel | niedrig | offen |
 | 10 | `BackupModule`-Interface; SMS/Anrufe als `YearFileModule`, Signal als Modul; `BackupManager` → Orchestrator | hoch | mittel–hoch | offen |
 | 11 | `SafTree`-Helfer für Signal-Sync + Signal-Restore | mittel | mittel | offen |

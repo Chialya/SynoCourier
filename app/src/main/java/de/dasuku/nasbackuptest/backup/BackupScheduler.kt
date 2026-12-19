@@ -11,16 +11,18 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import de.dasuku.synocourier.security.CredentialVault
+import de.dasuku.synocourier.settings.AppSettings
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Tägliche OneTimeWorkRequests mit neu berechnetem Folgetermin und Sommer-/Winterzeit-Behandlung. */
+/** Täglicher Zeitplan (WorkManager oder Exaktzeit/AlarmManager) mit neu berechnetem Folgetermin. */
 object BackupScheduler {
     private val dailyNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
+    private const val EXACT_NAME = "synocourier-backup-exact"
     private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -37,7 +39,7 @@ object BackupScheduler {
         // Die Kette läuft auch bei fehlender Voraussetzung weiter: Der Worker prüft bei jedem
         // Termin selbst und setzt nach Behebung automatisch fort – ohne dass die App geöffnet wird.
         scheduleNext(app, fromWorker = false)
-        if (!hasActiveChain(manager)) {
+        if (!hasActiveChain(manager, app)) {
             BackupRuntimeSettings.setAutoEnabled(app, false)
             throw IllegalStateException("WorkManager hat keinen täglichen Backup-Auftrag angelegt.")
         }
@@ -48,8 +50,10 @@ object BackupScheduler {
         BackupRuntimeSettings.setAutoEnabled(app, false)
         BackupRuntimeSettings.setAutoSuspended(app, false)
         FlowLog.event(app, "ZEITPLAN", "Zeitplan beendet")
+        ExactAlarmScheduler.cancel(app)
         val manager = WorkManager.getInstance(app)
         dailyNames.forEach { manager.cancelUniqueWork(it) }
+        manager.cancelUniqueWork(EXACT_NAME)
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
     }
 
@@ -68,7 +72,7 @@ object BackupScheduler {
         val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return
         if (runCatching { config.validate() }.isFailure) return
         val manager = WorkManager.getInstance(app)
-        if (!runCatching { hasActiveChain(manager) }.getOrDefault(true)) {
+        if (!runCatching { hasActiveChain(manager, app) }.getOrDefault(true)) {
             scheduleNext(app, fromWorker = false)
         }
     }
@@ -116,8 +120,8 @@ object BackupScheduler {
             .result.get()
     }
 
-    private fun hasActiveChain(manager: WorkManager): Boolean =
-        dailyNames.any { name ->
+    private fun hasActiveChain(manager: WorkManager, context: Context): Boolean =
+        ExactAlarmScheduler.isSet(context) || (dailyNames.toList() + EXACT_NAME).any { name ->
             manager.getWorkInfosForUniqueWork(name).get().any {
                 it.state == WorkInfo.State.ENQUEUED ||
                     it.state == WorkInfo.State.RUNNING ||
@@ -125,7 +129,11 @@ object BackupScheduler {
             }
         }
 
-    /** Plant den nächsten täglichen Termin, solange das automatische Backup eingeschaltet ist. */
+    /**
+     * Plant den nächsten täglichen Termin, solange das automatische Backup eingeschaltet ist.
+     * Modus Exaktzeit (mit Freigabe „Wecker und Erinnerungen“): AlarmManager → [ExactAlarmReceiver] → Worker.
+     * Sonst (oder ohne Exaktalarm-Freigabe, damit die Kette weiterläuft): WorkManager mit Verzögerung.
+     */
     fun scheduleNext(context: Context, fromWorker: Boolean) {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return
@@ -133,32 +141,79 @@ object BackupScheduler {
             ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
         config.validate()
 
-        val currentToggle = BackupRuntimeSettings.scheduleToggle(app)
-        val nextIndex = if (fromWorker) 1 - currentToggle else currentToggle
-
         val now = ZonedDateTime.now()
         var target = now.with(LocalTime.of(config.backupHour, config.backupMinute))
         if (!target.isAfter(now.plusSeconds(20))) target = target.plusDays(1)
+
+        if (AppSettings.isExactMode(app) && ExactAlarmScheduler.canSchedule(app)) {
+            ExactAlarmScheduler.set(app, target.toInstant().toEpochMilli())
+            if (!fromWorker) {
+                val manager = WorkManager.getInstance(app)
+                dailyNames.forEach { manager.cancelUniqueWork(it) }
+            }
+            FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant (Exaktzeit/AlarmManager): $target")
+            return
+        }
+        ExactAlarmScheduler.cancel(app)
+
+        val currentToggle = BackupRuntimeSettings.scheduleToggle(app)
+        val nextIndex = if (fromWorker) 1 - currentToggle else currentToggle
         val delayMillis = Duration.between(now, target).toMillis().coerceAtLeast(0L)
-
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .setRequiresCharging(config.requireCharging)
-            .build()
-
-        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .setConstraints(constraints)
-            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, true).build())
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
-            .build()
-
         WorkManager.getInstance(app).enqueueUniqueWork(
             dailyNames[nextIndex],
             ExistingWorkPolicy.REPLACE,
-            request
+            scheduledRequest(config.requireCharging, delayMillis, expedited = false)
         ).result.get()
         BackupRuntimeSettings.setScheduleToggle(app, nextIndex)
-        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target")
+        val modeNote = if (AppSettings.isExactMode(app)) " (Exaktzeit gewählt, Freigabe fehlt → WorkManager)" else ""
+        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target$modeNote")
+    }
+
+    /** Vom [ExactAlarmReceiver]: geplanten Lauf sofort über den Worker starten. */
+    fun runExactAlarmNow(context: Context) {
+        val app = context.applicationContext
+        val requireCharging = runCatching { CredentialVault.load(app)?.requireCharging }.getOrNull() ?: false
+        FlowLog.event(app, "ZEITPLAN", "Exaktzeit-Alarm ausgelöst")
+        WorkManager.getInstance(app).enqueueUniqueWork(
+            EXACT_NAME,
+            ExistingWorkPolicy.KEEP,
+            // Beschleunigte Ausführung erlaubt keine Lade-Bedingung; dann normal ohne Verzögerung.
+            scheduledRequest(requireCharging, 0L, expedited = !requireCharging)
+        ).result.get()
+    }
+
+    /**
+     * Plant nach Moduswechsel, Neustart oder Zeit-/Zeitzonenänderung neu.
+     * Ein gerade laufender Backup-Auftrag wird nicht unterbrochen (er plant selbst weiter).
+     */
+    fun reschedule(context: Context) {
+        val app = context.applicationContext
+        val manager = WorkManager.getInstance(app)
+        val running = (dailyNames.toList() + EXACT_NAME).any { name ->
+            runCatching {
+                manager.getWorkInfosForUniqueWork(name).get().any { it.state == WorkInfo.State.RUNNING }
+            }.getOrDefault(false)
+        }
+        if (running) return
+        ExactAlarmScheduler.cancel(app)
+        dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
+        if (!BackupRuntimeSettings.isAutoEnabled(app)) return
+        updateSuspension(app)
+        runCatching { scheduleNext(app, fromWorker = false) }
+            .onFailure { FlowLog.event(app, "ZEITPLAN", "Neuplanung fehlgeschlagen: ${it.message}") }
+    }
+
+    private fun scheduledRequest(requireCharging: Boolean, delayMillis: Long, expedited: Boolean): OneTimeWorkRequest {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresCharging(requireCharging)
+            .build()
+        val builder = OneTimeWorkRequest.Builder(BackupWorker::class.java)
+            .setConstraints(constraints)
+            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, true).build())
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
+        if (delayMillis > 0L) builder.setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+        if (expedited) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        return builder.build()
     }
 }

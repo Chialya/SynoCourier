@@ -1365,6 +1365,8 @@ private fun BackupScreen() {
                             backupExecutionMode = AppSettings.MODE_WORK
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Energiesparend (WorkManager)")
                             AppSettings.setExecutionMode(context, AppSettings.MODE_WORK)
+                            // Zeitplan sofort auf den gewählten Mechanismus umstellen (WorkManager ↔ AlarmManager).
+                            scope.launch(Dispatchers.IO) { runCatching { BackupScheduler.reschedule(context) } }
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == AppSettings.MODE_WORK) Color(0xFFE4EAD9) else Color(0xFFECE1CE)
@@ -1388,6 +1390,8 @@ private fun BackupScreen() {
                             backupExecutionMode = AppSettings.MODE_EXACT
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Exaktzeit")
                             AppSettings.setExecutionMode(context, AppSettings.MODE_EXACT)
+                            // Zeitplan sofort auf den gewählten Mechanismus umstellen (WorkManager ↔ AlarmManager).
+                            scope.launch(Dispatchers.IO) { runCatching { BackupScheduler.reschedule(context) } }
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == AppSettings.MODE_EXACT && !exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == AppSettings.MODE_EXACT) Color(0xFFE4EAD9) else Color(0xFFECE1CE)

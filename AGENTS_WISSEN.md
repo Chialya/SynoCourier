@@ -18,7 +18,7 @@
 - DSM-FileStation-Login per Session-Cookie (`_sid`), HTTPS; keine unnötigen Neu-Logins/Trusted-Client-Einträge.
 - SMS/Anrufliste: Jahresdateien `sms_YYYY.json` / `calls_YYYY.json`; gemeinsamer Schalter „Fortlaufendes Backup“ (vollständiger vs. fortlaufender Jahresabgleich). Upload erst temporär, prüfen, dann ersetzen. Alte datierte SMS-Dateien weiter lesbar.
 - Anruflisten-JSON exakt: `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address`, `block_reason`.
-- Zeitplan: WorkManager; Exaktzeit (AlarmManager) als Alternative. Pflichtrechte modulabhängig, Benachrichtigung optional.
+- Zeitplan (`BackupScheduler`): WorkManager (verzögerter OneTimeWork) oder Exaktzeit (`ExactAlarmScheduler`: `setExactAndAllowWhileIdle` → `ExactAlarmReceiver` → `BackupWorker`). Ohne Exaktalarm-Freigabe läuft die Kette über WorkManager weiter. Neustart/Zeit-/Zeitzonenwechsel/Update/Freigabeänderung → `ScheduleEventsReceiver` → `reschedule`. Manuelles Backup ebenfalls über `BackupWorker` (`runNow`). Pflichtrechte modulabhängig, Benachrichtigung optional.
 - Signal: Sync nach `SignalBackups/files` (Ordner wird bei Bedarf angelegt); Retention-Fälle A/B in `AGENTS_SPEZ.md`. Wiederherstellung „Nur fehlende Einträge“ oder „Vollständiger Ersatz“.
 - Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE).
 

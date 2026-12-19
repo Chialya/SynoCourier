@@ -129,10 +129,6 @@ object BackupRuntimeSettings {
             requiredPermissionsGranted = areRequiredPermissionsGranted(context)
         )
 
-    fun isAutoRunnable(context: Context): Boolean =
-        isAutoEnabled(context) && !isAutoSuspended(context) &&
-            getAutoBackupAvailability(context).isAvailable
-
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)
 

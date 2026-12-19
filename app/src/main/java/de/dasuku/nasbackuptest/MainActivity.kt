@@ -409,6 +409,12 @@ private fun BackupScreen() {
         hasEnabledModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled,
         requiredPermissionsGranted = requiredBackupPermissionsGranted
     )
+    // Anzeige „Zeitplan aktiv“ aus UI-Zustand (kein blockierender Android-Aufruf im Main-Thread).
+    val scheduleActive = dailyEnabled && if (backgroundRequirementsInitialized) {
+        autoBackupAvailability.isAvailable
+    } else {
+        !BackupRuntimeSettings.isAutoSuspended(context)
+    }
     val lifecycleOwner = context as? LifecycleOwner
     val hasRequestableRuntimePermissions = runtimePermissions.any { permission ->
         !Requirements.isGranted(context, permission) &&
@@ -449,30 +455,14 @@ private fun BackupScreen() {
         backgroundRequirementsInitialized
     ) {
         if (!backgroundRequirementsInitialized) return@LaunchedEffect
-        when {
-            dailyEnabled && !autoBackupAvailability.isAvailable &&
-                !BackupRuntimeSettings.isAutoSuspended(context) -> {
-                scheduleBusy = true
-                try {
-                    withContext(Dispatchers.IO) { BackupScheduler.suspendForMissingRequirements(context) }
-                } finally {
-                    scheduleBusy = false
-                }
-            }
-            dailyEnabled && autoBackupAvailability.isAvailable &&
-                BackupRuntimeSettings.isAutoSuspended(context) -> {
-                scheduleBusy = true
-                try {
-                    withContext(Dispatchers.IO) { BackupScheduler.resumeAfterRequirementsMet(context) }
-                } catch (_: Exception) {
-                    // Die Nutzereinstellung bleibt eingeschaltet; der Zeitplan bleibt bei Fehlern gesperrt.
-                } finally {
-                    scheduleBusy = false
-                }
-            }
-            !dailyEnabled && BackupRuntimeSettings.isAutoSuspended(context) -> {
-                BackupRuntimeSettings.setAutoSuspended(context, false)
-            }
+        // Abgleich Zeitplan ↔ Freigabe ausschließlich im Scheduler (läuft auch ohne geöffnete App im Worker).
+        scheduleBusy = true
+        try {
+            withContext(Dispatchers.IO) { BackupScheduler.reconcile(context) }
+        } catch (_: Exception) {
+            // Die Nutzereinstellung bleibt unverändert; der Worker prüft beim nächsten Termin erneut.
+        } finally {
+            scheduleBusy = false
         }
     }
 
@@ -920,12 +910,12 @@ private fun BackupScreen() {
                         Spacer(Modifier.height(8.dp))
                         Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (BackupRuntimeSettings.isAutoRunnable(context)) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
+                            if (scheduleActive) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
                             else "Deaktiviert",
-                            color = if (BackupRuntimeSettings.isAutoRunnable(context)) Color(0xFF2E7D32) else dashboardError,
+                            color = if (scheduleActive) Color(0xFF2E7D32) else dashboardError,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        if (BackupRuntimeSettings.isAutoRunnable(context) && requireCharging) {
+                        if (scheduleActive && requireCharging) {
                             Text(
                                 "Wird nur während des Ladens ausgeführt!",
                                 color = dashboardError,

@@ -31,20 +31,11 @@ object BackupScheduler {
         dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
         BackupRuntimeSettings.setAutoEnabled(app, true)
-        if (!BackupRuntimeSettings.getAutoBackupAvailability(app).isAvailable) {
-            BackupRuntimeSettings.setAutoSuspended(app, true)
-            return
-        }
-        BackupRuntimeSettings.setAutoSuspended(app, false)
+        updateSuspension(app)
+        // Die Kette läuft auch bei fehlender Voraussetzung weiter: Der Worker prüft bei jedem
+        // Termin selbst und setzt nach Behebung automatisch fort – ohne dass die App geöffnet wird.
         scheduleNext(app, fromWorker = false)
-        val scheduled = dailyNames.any { name ->
-            runCatching {
-                manager.getWorkInfosForUniqueWork(name).get().any {
-                    it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING
-                }
-            }.getOrDefault(false)
-        }
-        if (!scheduled) {
+        if (!hasActiveChain(manager)) {
             BackupRuntimeSettings.setAutoEnabled(app, false)
             throw IllegalStateException("WorkManager hat keinen täglichen Backup-Auftrag angelegt.")
         }
@@ -60,31 +51,31 @@ object BackupScheduler {
         manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
     }
 
-    fun suspendForMissingRequirements(context: Context) {
-        val app = context.applicationContext
-        BackupRuntimeSettings.setAutoSuspended(app, true)
-        val manager = WorkManager.getInstance(app)
-        dailyNames.forEach { manager.cancelUniqueWork(it).result.get() }
-        manager.cancelUniqueWork(LEGACY_PERIODIC_NAME).result.get()
-    }
-
-    fun resumeAfterRequirementsMet(context: Context) {
+    /**
+     * Einzige Stelle, die den Zeitplan mit der fachlichen Freigabe abgleicht.
+     * Aufruf bei App-Start, ON_RESUME/Einstellungsänderung (UI) und – indirekt – im Worker.
+     * Blockiert (Hintergrundprüfung bis 5 s): nicht im Main-Thread aufrufen.
+     */
+    fun reconcile(context: Context) {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) {
             BackupRuntimeSettings.setAutoSuspended(app, false)
             return
         }
-        if (!BackupRuntimeSettings.getAutoBackupAvailability(app).isAvailable) {
-            BackupRuntimeSettings.setAutoSuspended(app, true)
-            return
-        }
-        BackupRuntimeSettings.setAutoSuspended(app, false)
-        try {
+        updateSuspension(app)
+        val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return
+        if (runCatching { config.validate() }.isFailure) return
+        val manager = WorkManager.getInstance(app)
+        if (!runCatching { hasActiveChain(manager) }.getOrDefault(true)) {
             scheduleNext(app, fromWorker = false)
-        } catch (error: Exception) {
-            BackupRuntimeSettings.setAutoSuspended(app, true)
-            throw error
         }
+    }
+
+    /** Setzt den Merker „ausgesetzt“ aus der zentralen Freigabe. Gibt true zurück, wenn freigegeben. */
+    fun updateSuspension(context: Context): Boolean {
+        val available = BackupRuntimeSettings.getAutoBackupAvailability(context).isAvailable
+        BackupRuntimeSettings.setAutoSuspended(context, !available)
+        return available
     }
 
     fun ensureScheduled(context: Context) {
@@ -105,31 +96,23 @@ object BackupScheduler {
             } catch (_: Exception) {
                 return@execute
             }
-
-            if (!BackupRuntimeSettings.isAutoRunnable(app)) return@execute
-            val config = runCatching { CredentialVault.load(app) }.getOrNull() ?: return@execute
-            if (runCatching { config.validate() }.isFailure) return@execute
-
-            try {
-                for (name in dailyNames) {
-                    val infos = manager.getWorkInfosForUniqueWork(name).get()
-                    val active = infos.any {
-                        it.state == WorkInfo.State.ENQUEUED ||
-                            it.state == WorkInfo.State.RUNNING ||
-                            it.state == WorkInfo.State.BLOCKED
-                    }
-                    if (active) return@execute
-                }
-            } catch (_: Exception) {
-                return@execute
-            }
-            scheduleNext(app, fromWorker = false)
+            runCatching { reconcile(app) }
         }
     }
 
-    fun scheduleNext(context: Context, fromWorker: Boolean, force: Boolean = false) {
+    private fun hasActiveChain(manager: WorkManager): Boolean =
+        dailyNames.any { name ->
+            manager.getWorkInfosForUniqueWork(name).get().any {
+                it.state == WorkInfo.State.ENQUEUED ||
+                    it.state == WorkInfo.State.RUNNING ||
+                    it.state == WorkInfo.State.BLOCKED
+            }
+        }
+
+    /** Plant den nächsten täglichen Termin, solange das automatische Backup eingeschaltet ist. */
+    fun scheduleNext(context: Context, fromWorker: Boolean) {
         val app = context.applicationContext
-        if (!force && !BackupRuntimeSettings.isAutoRunnable(app)) return
+        if (!BackupRuntimeSettings.isAutoEnabled(app)) return
         val config = CredentialVault.load(app)
             ?: throw IllegalStateException("Keine gespeicherten NAS-Zugangsdaten für den Backup-Zeitplan.")
         config.validate()

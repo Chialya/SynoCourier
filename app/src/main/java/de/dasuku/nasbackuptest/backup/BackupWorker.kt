@@ -11,53 +11,50 @@ class BackupWorker(
 ) : Worker(appContext, workerParams) {
 
     override fun doWork(): Result {
+        val app = applicationContext
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
-        FlowLog.event(applicationContext, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
-        if (scheduled && !BackupRuntimeSettings.isAutoRunnable(applicationContext)) {
-            // Erst nach 5 s nochmals prüfen, danach einmal per WorkManager-Retry erneut starten.
-            // Nur wenn das nichts ändert, gilt die Voraussetzung als fehlend.
-            BackupRuntimeSettings.recordNotice(
-                applicationContext,
-                "Voraussetzung (Berechtigung/Hintergrundeinstellung) wurde beim geplanten Lauf zunächst als fehlend erkannt und automatisch nachgeprüft (5 s, ggf. 1 Wiederholung)."
-            )
-            val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
-                BackupRuntimeSettings.isAutoRunnable(applicationContext)
-            FlowLog.event(applicationContext, "WORKER", "Voraussetzung zunächst fehlend, Nachprüfung nach ${RECHECK_DELAY_MS / 1000} s: ${if (recovered) "in Ordnung" else "weiterhin fehlend"}")
-            if (!recovered && BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
-                !BackupRuntimeSettings.isAutoSuspended(applicationContext) &&
-                runAttemptCount < MAX_RECHECK_RETRIES
-            ) {
-                FlowLog.event(applicationContext, "WORKER", "Wiederholung durch WorkManager angefordert")
-                return Result.retry()
+        FlowLog.event(app, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
+        if (scheduled) {
+            // Ausgeschaltet: Kette endet hier bewusst.
+            if (!BackupRuntimeSettings.isAutoEnabled(app)) return Result.success()
+            if (!BackupScheduler.updateSuspension(app)) {
+                // Erst nach 5 s nochmals prüfen, danach einmal per WorkManager-Retry erneut starten.
+                // Nur wenn das nichts ändert, gilt die Voraussetzung als fehlend.
+                BackupRuntimeSettings.recordNotice(
+                    app,
+                    "Voraussetzung (Berechtigung/Hintergrundeinstellung) wurde beim geplanten Lauf zunächst als fehlend erkannt und automatisch nachgeprüft (5 s, ggf. 1 Wiederholung)."
+                )
+                val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
+                    BackupScheduler.updateSuspension(app)
+                FlowLog.event(app, "WORKER", "Voraussetzung zunächst fehlend, Nachprüfung nach ${RECHECK_DELAY_MS / 1000} s: ${if (recovered) "in Ordnung" else "weiterhin fehlend"}")
+                if (!recovered && runAttemptCount < MAX_RECHECK_RETRIES) {
+                    FlowLog.event(app, "WORKER", "Wiederholung durch WorkManager angefordert")
+                    return Result.retry()
+                }
+                if (!recovered) return handleMissingRequirements()
+                BackupRuntimeSettings.recordNotice(
+                    app,
+                    "Voraussetzung wurde beim geplanten Lauf kurzzeitig als fehlend erkannt, nach der Nachprüfung war sie wieder in Ordnung. Das Backup wurde ausgeführt."
+                )
             }
-            if (!recovered) return handleMissingRequirements()
-            BackupRuntimeSettings.recordNotice(
-                applicationContext,
-                "Voraussetzung wurde beim geplanten Lauf kurzzeitig als fehlend erkannt, nach der Nachprüfung war sie wieder in Ordnung. Das Backup wurde ausgeführt."
-            )
         }
         return runBackupNow(scheduled)
     }
 
     private fun handleMissingRequirements(): Result {
-        FlowLog.event(applicationContext, "WORKER", "Backup nicht ausgeführt: Voraussetzung fehlt. Benachrichtigung, nächster Lauf wird eingeplant")
+        val app = applicationContext
+        FlowLog.event(app, "WORKER", "Backup nicht ausgeführt: Voraussetzung fehlt. Benachrichtigung, nächster Lauf wird eingeplant")
         // Kette nie lautlos abbrechen: bei fehlender Voraussetzung warnen und den
-        // nächsten Lauf trotzdem einplanen, damit sich die App selbst erholt.
-        if (BackupRuntimeSettings.isAutoEnabled(applicationContext) &&
-            !BackupRuntimeSettings.isAutoSuspended(applicationContext)
-        ) {
-            if (BackupRuntimeSettings.hasEnabledBackupModules(applicationContext)) {
-                val message = "Backup nicht ausgeführt: Eine erforderliche Berechtigung oder " +
-                    "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
-                BackupRuntimeSettings.recordRun(applicationContext, false, message)
-                BackupRuntimeSettings.recordNotice(applicationContext, message)
-                Notifier.show(applicationContext, false, message)
-            }
-            if (!isStopped) {
-                runCatching {
-                    BackupScheduler.scheduleNext(applicationContext, fromWorker = true, force = true)
-                }
-            }
+        // nächsten Termin trotzdem einplanen, damit sich die App nach Behebung selbst erholt.
+        if (BackupRuntimeSettings.hasEnabledBackupModules(app)) {
+            val message = "Backup nicht ausgeführt: Eine erforderliche Berechtigung oder " +
+                "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
+            BackupRuntimeSettings.recordRun(app, false, message)
+            BackupRuntimeSettings.recordNotice(app, message)
+            Notifier.show(app, false, message)
+        }
+        if (!isStopped) {
+            runCatching { BackupScheduler.scheduleNext(app, fromWorker = true) }
         }
         return Result.success()
     }

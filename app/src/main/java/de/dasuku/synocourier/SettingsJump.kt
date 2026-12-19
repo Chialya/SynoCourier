@@ -37,16 +37,28 @@ private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
 private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 
 /**
- * Öffnet die App-Info und lässt den Menüpunkt [key] aufblinken (gleiches Verfahren wie Shade).
- * Wird der Schlüssel vom Gerät nicht erkannt, öffnet sich die Seite einfach ohne Blinken.
+ * Öffnet direkt die passende Systemseite für [key]. Das Blinken per Extra wird auf manchen Geräten
+ * ignoriert und ist daher nur Zusatz. Scheitert ein Direktsprung, öffnet sich die App-Info.
  */
 internal fun openAppInfoHighlighted(context: Context, key: String) {
+    val pkg = Uri.fromParts("package", context.packageName, null)
+    val direct: Intent? = when (key) {
+        AppInfoKeys.ALARMS -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
+        AppInfoKeys.DATA -> Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg)
+        AppInfoKeys.HIBERNATION ->
+            androidx.core.content.IntentCompat.createManageUnusedAppRestrictionsIntent(context, context.packageName)
+        AppInfoKeys.PERMISSIONS ->
+            Intent("android.intent.action.MANAGE_APP_PERMISSIONS")
+                .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
+        else -> null
+    }
+    if (direct != null && runCatching { context.startActivity(direct) }.isSuccess) return
     val args = Bundle().apply { putString(EXTRA_FRAGMENT_ARG_KEY, key) }
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        .setData(Uri.fromParts("package", context.packageName, null))
-        .putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
-        .putExtra(EXTRA_SHOW_FRAGMENT_ARGS, args)
-    context.startActivity(intent)
+    context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            .putExtra(EXTRA_FRAGMENT_ARG_KEY, key)
+            .putExtra(EXTRA_SHOW_FRAGMENT_ARGS, args)
+    )
 }
 
 /** Runder Button (wie in „Wiederherstellung“) mit Sync-Symbol, führt zum Menüpunkt [key]. */

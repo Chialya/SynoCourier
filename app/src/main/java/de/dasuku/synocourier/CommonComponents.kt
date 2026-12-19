@@ -177,8 +177,8 @@ internal fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onC
     }
 }
 
-/** Orange für „nicht benötigt“ (kräftig, klar von Rot unterscheidbar). */
-internal val PermOrange = Color(0xFFFF8F00)
+/** Orange für „nicht benötigt“ (#FFA64D). */
+internal val PermOrange = Color(0xFFFFA64D)
 
 /**
  * Status eines Rechts: grün = benötigt und erteilt, rot = benötigt und fehlt,
@@ -195,25 +195,27 @@ internal fun PermissionStatusRow(
     label: String,
     granted: Boolean,
     needed: Boolean,
-    jumpKey: String? = null
+    jumpKey: String? = null,
+    jumpAlwaysEnabled: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                if (granted) "Erteilt" else "Nicht erteilt",
-                color = permissionColor(granted, needed),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                )
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            if (granted) "Erteilt" else "Nicht erteilt",
+            color = permissionColor(granted, needed),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
             )
+        )
+        // Platz für den Button ist immer reserviert, damit der Status in allen Zeilen gleich weit rechts steht.
+        Spacer(Modifier.width(10.dp))
+        Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+            if (jumpKey != null) SettingsJumpButton(jumpKey, enabled = jumpAlwaysEnabled || !granted)
         }
-        if (jumpKey != null) SettingsJumpButton(jumpKey, enabled = !granted)
     }
 }
 

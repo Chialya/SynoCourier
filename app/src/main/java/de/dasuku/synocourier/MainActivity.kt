@@ -1598,8 +1598,9 @@ private fun BackupScreen() {
                 PermissionStatusRow(
                     "Benachrichtigungen",
                     notificationPermissionGranted,
-                    needed = false,
-                    jumpKey = AppInfoKeys.NOTIFICATIONS
+                    needed = true,
+                    jumpKey = AppInfoKeys.NOTIFICATIONS,
+                    jumpAlwaysEnabled = true
                 )
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, needed = true)
                 Button(

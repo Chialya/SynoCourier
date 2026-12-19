@@ -7,6 +7,7 @@
 - `nasbackuptest/MainActivity.kt` (UI, Compose/Material 3)
 - `nasbackuptest/backup/BackupManager.kt`, `BackupScheduler.kt`, `BackupWorker.kt`
 - `synocourier/backup/BackupRuntimeSettings.kt` (zentrale Auto-Backup-Freigabe `evaluateAutoBackupAvailability`)
+- `synocourier/backup/RunCoordinator.kt`: gemeinsame Sperre für Backup und alle Wiederherstellungen (immer nur ein Vorgang; schützt NAS-Zugriff und Lauf-Log).
 - `synocourier/backup/SignalBackupSynchronizer.kt`
 - `synocourier/network/SynologyFileStationClient.kt`
 - `synocourier/settings/AppSettings.kt` (einzige Stelle für Einstellungs-Prefs: Module, Modus, Ordner, Berechtigungsanfragen, Signal-Sync-Stand)

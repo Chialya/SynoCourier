@@ -113,8 +113,8 @@ interface BackupModule {
 |---|---|---|---|---|
 | 1 | Toten Code entfernen (Liste F), dreifachen Signal-Abschlussblock zusammenlegen | hoch | niedrig | erledigt (Build 325) |
 | 2 | `SettingsRepository`: alle Prefs-Keys zentral, Aufrufer umstellen (Werte/Dateinamen unverändert → keine Migration) | hoch | niedrig | erledigt (Build 326, `settings/AppSettings.kt`) |
-| 3 | `Requirements`-Snapshot + `AutoBackupPolicy`; `PermissionStatusManager`, `BackupRuntimeSettings`, `BackgroundSettingsCard`, `MainActivity`, `runBackupNow` nutzen nur noch das | **sehr hoch** | mittel | erledigt (Code: `permissions/Requirements.kt` liest, `PermissionStatusManager` entscheidet; `runBackupNow`-Meldungen bleiben UI-Vorprüfung) |
-| 4 | Gemeinsame Sperre + Lauf-Log für Backup und Restore (`RunCoordinator`); `signal_diagnostics` in `BackupLog` aufgehen lassen | hoch | niedrig | offen |
+| 3 | `Requirements`-Snapshot + `AutoBackupPolicy`; `PermissionStatusManager`, `BackupRuntimeSettings`, `BackgroundSettingsCard`, `MainActivity`, `runBackupNow` nutzen nur noch das | **sehr hoch** | mittel | erledigt (Build 327: `permissions/Requirements.kt` liest, `PermissionStatusManager` entscheidet; `runBackupNow`-Meldungen bleiben UI-Vorprüfung) |
+| 4 | Gemeinsame Sperre + Lauf-Log für Backup und Restore (`RunCoordinator`); `signal_diagnostics` in `BackupLog` aufgehen lassen | hoch | niedrig | erledigt (Code: `backup/RunCoordinator.kt`; Signal-Diagnose bereits in Schritt 1 entfernt) |
 | 5 | `BackupLog` auf Datei im App-Speicher umstellen (60k-Grenze bleibt) | mittel | niedrig | offen |
 | 6 | Manuelles Backup als expedited OneTimeWork über denselben Worker; Ergebnis/Notify nur noch dort | hoch | mittel | offen |
 | 7 | Zeitplan-Suspend/Resume aus der UI in Scheduler/Worker verlagern | hoch | mittel | offen |

@@ -14,7 +14,6 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.locks.ReentrantLock
 import de.dasuku.synocourier.settings.AppSettings
 import de.dasuku.synocourier.permissions.Requirements
 
@@ -30,11 +29,16 @@ object BackupManager {
 
     private data class ExportFile(val file: File, val remoteDirectory: String, val overwrite: Boolean)
 
-    private val lock = ReentrantLock()
-
     fun runBackup(context: Context, config: BackupConfig): Outcome {
-        if (!lock.tryLock()) {
-            return Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
+        if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
+            val running = RunCoordinator.running() ?: "Ein anderer Vorgang"
+            // Läuft bereits ein Backup, entfällt dieser Lauf. Läuft eine Wiederherstellung,
+            // wird ein geplanter Lauf später wiederholt (retryable), statt den Tag auszulassen.
+            return if (running == RunCoordinator.BACKUP) {
+                Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
+            } else {
+                Outcome(false, true, false, "$running läuft gerade. Das Backup wurde nicht gestartet.")
+            }
         }
 
         val appContext = context.applicationContext
@@ -203,7 +207,7 @@ object BackupManager {
             BackupLog.event(appContext, "BACKUP", "Vorgang beendet; Gesamtdauer ${elapsedMs(backupStarted)} ms")
             client?.logoutQuietly()
             deleteContents(exportDirectory)
-            lock.unlock()
+            RunCoordinator.release(RunCoordinator.BACKUP)
         }
     }
 

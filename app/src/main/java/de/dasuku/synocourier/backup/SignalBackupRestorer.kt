@@ -42,6 +42,16 @@ object SignalBackupRestorer {
         selectedBackupPath: String,
         replaceExisting: Boolean = false,
         onProgress: suspend (SignalRestoreProgress) -> Unit
+    ): SignalRestoreResult = RunCoordinator.exclusive(RunCoordinator.RESTORE_SIGNAL) {
+        restoreExclusive(context, config, selectedBackupPath, replaceExisting, onProgress)
+    }
+
+    private suspend fun restoreExclusive(
+        context: Context,
+        config: BackupConfig,
+        selectedBackupPath: String,
+        replaceExisting: Boolean,
+        onProgress: suspend (SignalRestoreProgress) -> Unit
     ): SignalRestoreResult {
         val app = context.applicationContext
         BackupLog.begin(app, "Signal-Wiederherstellung gestartet")

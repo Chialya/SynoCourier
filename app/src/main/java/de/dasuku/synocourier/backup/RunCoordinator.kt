@@ -1,0 +1,40 @@
+package de.dasuku.synocourier.backup
+
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Gemeinsame Sperre für alle Vorgänge, die NAS und Lauf-Log ([BackupLog]) benutzen:
+ * Backup (manuell/automatisch) und Wiederherstellungen. Es läuft immer höchstens einer.
+ * Bewusst ohne Thread-Bindung (AtomicReference statt Lock), weil Wiederherstellungen als
+ * Coroutines den Thread wechseln können.
+ */
+object RunCoordinator {
+    const val BACKUP = "Backup"
+    const val RESTORE_SIGNAL = "Signal-Wiederherstellung"
+    const val RESTORE_CALLS = "Anruflisten-Wiederherstellung"
+
+    class BusyException(val running: String) :
+        IOException("$running läuft bereits. Bitte warten, bis der Vorgang beendet ist.")
+
+    private val current = AtomicReference<String?>(null)
+
+    /** Name des laufenden Vorgangs oder null. */
+    fun running(): String? = current.get()
+
+    fun tryAcquire(label: String): Boolean = current.compareAndSet(null, label)
+
+    fun release(label: String) {
+        current.compareAndSet(label, null)
+    }
+
+    /** Führt [block] exklusiv aus oder wirft [BusyException], ohne das Log anzufassen. */
+    inline fun <T> exclusive(label: String, block: () -> T): T {
+        if (!tryAcquire(label)) throw BusyException(running() ?: "Ein anderer Vorgang")
+        try {
+            return block()
+        } finally {
+            release(label)
+        }
+    }
+}

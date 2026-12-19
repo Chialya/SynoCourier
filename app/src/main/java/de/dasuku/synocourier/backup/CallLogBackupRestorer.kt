@@ -54,6 +54,15 @@ object CallLogBackupRestorer {
         config: BackupConfig,
         selectedBackupPath: String,
         onProgress: suspend (CallLogRestoreProgress) -> Unit
+    ): Result = RunCoordinator.exclusive(RunCoordinator.RESTORE_CALLS) {
+        restoreExclusive(context, config, selectedBackupPath, onProgress)
+    }
+
+    private suspend fun restoreExclusive(
+        context: Context,
+        config: BackupConfig,
+        selectedBackupPath: String,
+        onProgress: suspend (CallLogRestoreProgress) -> Unit
     ): Result {
         val app = context.applicationContext
         BackupLog.begin(app, "Anruflisten-Wiederherstellung gestartet")

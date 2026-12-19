@@ -124,8 +124,8 @@ interface BackupModule {
 | 11 | `SafTree`-Helfer für Signal-Sync + Signal-Restore | mittel | mittel | Build 341 (`backup/SafTree.kt`; Signal-Sync nutzt nur noch SafTree, Restore für Berechtigungsprüfung – Schreibpfad bleibt DocumentFile mit Cache) |
 | 12 | `BackupConfig` trennen: NAS-Zugang (Vault) vs. Zeitplan (Settings) mit einmaliger Migration | mittel | mittel | Build 342 (`AppSettings.Schedule` in `module_settings`; Vault ohne Zeitplan; Migration beim ersten Vault-Laden) |
 | 13 | UI zerlegen: je Seite eigene Datei + ViewModel; Wizard nutzt `module.listBackups/restore`; Theme-Konstanten zentral. Design 1:1 erhalten | mittel | mittel (nur Struktur) | teilweise, Build 343 (Wizard → `RestoreWizard.kt`, Bausteine → `CommonComponents.kt`, Wizard nutzt `RestoreModules`). Offen: `BackupScreen` (~1.800 Zeilen) in Seiten + ViewModel zerlegen |
-| 14 | Ordner `nasbackuptest/` → `synocourier/` verschieben (reiner Move) | niedrig | niedrig | erledigt (alle Dateien unter `synocourier/`, Pfad = Package) |
-| 15 | Unit-Tests für Policy, Jahresauswahl, Merge, Signal-Retention A/B | mittel | niedrig | offen |
+| 14 | Ordner `nasbackuptest/` → `synocourier/` verschieben (reiner Move) | niedrig | niedrig | Build 344 (alle Dateien unter `synocourier/`, Pfad = Package) |
+| 15 | Unit-Tests für Policy, Jahresauswahl, Merge, Signal-Retention A/B | mittel | niedrig | Build 345 (`app/src/test`: PermissionStatusManager, RunCoordinator, `selectYears`, `SignalBackupNames` A/B; CI-Debug führt `testDebugUnitTest` aus. Merge braucht Context → nicht getestet) |
 
 Empfohlene Reihenfolge: 1 → 2 → 3 → 4 → 7 → 6 → 8 → 5 → 9 → 10 → 11 → 12 → 13 → 14; 15 parallel ab 3. (5 war in der ersten Fassung vergessen.)
 Nach jedem Schritt Debug-Build + kurze Geräteprüfung.

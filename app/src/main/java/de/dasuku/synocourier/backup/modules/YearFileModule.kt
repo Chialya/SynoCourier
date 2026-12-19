@@ -93,24 +93,7 @@ class YearFileModule(
         remoteFiles: List<SynologyFileStationClient.RemoteEntry>,
         currentYear: Int,
         continuous: Boolean
-    ): List<Int> {
-        if (!continuous) return localYears
-        val yearPattern = Regex("^" + Regex.escape(filePrefix) + "(\\d{4})\\.json$")
-        val remoteYears = remoteFiles.mapNotNull { entry ->
-            val match = yearPattern.matchEntire(entry.name) ?: return@mapNotNull null
-            if (entry.isDirectory) {
-                throw IOException("NAS-Jahresdatei '${entry.name}' existiert als Ordner.")
-            }
-            match.groupValues[1].toIntOrNull()
-        }.filter { it <= currentYear }
-
-        if (currentYear in remoteYears) {
-            return localYears.filter { it == currentYear }
-        }
-
-        val startYear = remoteYears.maxOrNull() ?: localYears.minOrNull() ?: return emptyList()
-        return localYears.filter { it in startYear..currentYear }
-    }
+    ): List<Int> = selectYears(filePrefix, localYears, remoteFiles.map { YearFileEntry(it.name, it.isDirectory) }, currentYear, continuous)
 
     /**
      * Veröffentlicht eine aktualisierte Jahresdatei ohne das bisherige NAS-Backup
@@ -173,4 +156,33 @@ class YearFileModule(
                 }
         }
     }
+}
+
+/** Name + Ordner-Flag einer NAS-Datei; reicht für die Jahresauswahl. */
+data class YearFileEntry(val name: String, val isDirectory: Boolean)
+
+/** Reine Jahresauswahl (unit-getestet), siehe Beschreibung an [YearFileModule]. */
+fun selectYears(
+    filePrefix: String,
+    localYears: List<Int>,
+    remoteFiles: List<YearFileEntry>,
+    currentYear: Int,
+    continuous: Boolean
+): List<Int> {
+    if (!continuous) return localYears
+    val yearPattern = Regex("^" + Regex.escape(filePrefix) + "(\\d{4})\\.json$")
+    val remoteYears = remoteFiles.mapNotNull { entry ->
+        val match = yearPattern.matchEntire(entry.name) ?: return@mapNotNull null
+        if (entry.isDirectory) {
+            throw IOException("NAS-Jahresdatei '${entry.name}' existiert als Ordner.")
+        }
+        match.groupValues[1].toIntOrNull()
+    }.filter { it <= currentYear }
+
+    if (currentYear in remoteYears) {
+        return localYears.filter { it == currentYear }
+    }
+
+    val startYear = remoteYears.maxOrNull() ?: localYears.minOrNull() ?: return emptyList()
+    return localYears.filter { it in startYear..currentYear }
 }

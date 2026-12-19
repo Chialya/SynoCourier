@@ -53,11 +53,11 @@ object SignalBackupSynchronizer {
             )
         }
     }
-    private const val PREFIX = "signal-backup-"
-    private val formatters = listOf(
-        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss", Locale.ROOT),
-        DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm", Locale.ROOT)
-    )
+    private const val PREFIX = SignalBackupNames.PREFIX
+    private fun parse(name: String) = SignalBackupNames.parse(name)
+    private fun newest(names: Set<String>) = SignalBackupNames.newest(names)
+    private fun determineRetainedBackupNames(localNames: Set<String>, remoteNames: Set<String>) =
+        SignalBackupNames.retained(localNames, remoteNames)
     private data class LocalFile(val uri: Uri, val size: Long)
     private data class LocalBackupFolder(val name: String, val documentId: String)
     private data class LocalSummary(val count: Long, val totalSize: Long)
@@ -478,35 +478,4 @@ object SignalBackupSynchronizer {
 
     private fun same(a: LocalTree, b: LocalTree) =
         a.dirs == b.dirs && a.files.mapValues { it.value.size } == b.files.mapValues { it.value.size } && a.backups == b.backups
-
-    private fun parse(name: String): LocalDateTime? {
-        val value = name.removePrefix(PREFIX)
-        return formatters.firstNotNullOfOrNull { formatter ->
-            try {
-                LocalDateTime.parse(value, formatter)
-            } catch (_: DateTimeParseException) {
-                null
-            }
-        }
-    }
-
-    private fun newest(names: Set<String>): String? =
-        names.mapNotNull { name -> parse(name)?.let { name to it } }.maxByOrNull { it.second }?.first
-
-    private fun determineRetainedBackupNames(localNames: Set<String>, remoteNames: Set<String>): Set<String> {
-        val localDays = localNames.mapNotNull { parse(it)?.toLocalDate() }.toSet()
-        if (localDays.size != 1) return localNames
-
-        val currentDay = localDays.single()
-        val previousDay = remoteNames.mapNotNull { name ->
-            parse(name)?.toLocalDate()?.takeIf { it.isBefore(currentDay) }
-        }.maxOrNull() ?: return localNames
-
-        val previousDayBackups = remoteNames
-            .filter { parse(it)?.toLocalDate() == previousDay }
-            .sortedByDescending { parse(it) ?: LocalDateTime.MIN }
-            .take(2)
-            .toSet()
-        return localNames + previousDayBackups
-    }
 }

@@ -164,7 +164,8 @@ jobs:
           if [ "$IS_RELEASE" = "true" ]; then
             gradle assembleRelease 2>&1 | tee build.log
           else
-            gradle assembleDebug 2>&1 | tee build.log
+            # Debug: zuerst Unit-Tests (app/src/test), dann APK.
+            gradle testDebugUnitTest assembleDebug 2>&1 | tee build.log
           fi
 
       - name: Verify APK signature and size

@@ -7,6 +7,7 @@
 - `nasbackuptest/MainActivity.kt` (UI, Compose/Material 3)
 - `nasbackuptest/backup/BackupManager.kt`, `BackupScheduler.kt`, `BackupWorker.kt`
 - `synocourier/backup/modules/`: `BackupModule` (gemeinsame Schnittstelle), `BackupModules.all` (Registrierung/Reihenfolge), `YearFileModule` (SMS + Anrufliste: Jahresauswahl, Merge, sicheres Veröffentlichen), `SignalModule`. Neues Modul = Klasse + Eintrag in `BackupModules.all`.
+- Fortschritt manuelles Backup: Module melden über `RunContext.report` → `BackupProgress` → `BackupWorker.setProgressAsync` (250 ms gedrosselt) → `OperationProgressPanel` in MainActivity (gleiche Komponente wie Wiederherstellung).
 - `synocourier/backup/BackupRuntimeSettings.kt` (zentrale Auto-Backup-Freigabe `evaluateAutoBackupAvailability`)
 - `synocourier/backup/RunCoordinator.kt`: gemeinsame Sperre für Backup und alle Wiederherstellungen (immer nur ein Vorgang; schützt NAS-Zugriff und Lauf-Log).
 - `synocourier/backup/SignalBackupSynchronizer.kt`

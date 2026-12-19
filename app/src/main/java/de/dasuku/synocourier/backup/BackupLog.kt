@@ -10,6 +10,7 @@ import java.util.Locale
 object BackupLog {
     private const val PREFS = "backup_diagnostic_log"
     private const val KEY_TEXT = "entries"
+    private val log = TextLogFile("backup.log", 60_000, legacyPrefs = PREFS, legacyKey = KEY_TEXT)
     private const val KEY_STARTED = "started_at"
     @Volatile private var startedNanos: Long = 0L
     @Volatile private var lastEventNanos: Long = 0L
@@ -20,9 +21,9 @@ object BackupLog {
     fun begin(context: Context, label: String = "Neuer Backup-Vorgang gestartet") {
         startedNanos = System.nanoTime()
         lastEventNanos = startedNanos
+        log.clear(context)
         prefs(context).edit().clear()
             .putLong(KEY_STARTED, System.currentTimeMillis())
-            .putString(KEY_TEXT, "")
             .commit()
         event(context, "START", label)
     }
@@ -68,23 +69,19 @@ object BackupLog {
         event(context, category, "FEHLER: ${error.javaClass.simpleName}: ${error.message.orEmpty()}")
     }
 
-    fun read(context: Context): String =
-        prefs(context).getString(KEY_TEXT, "").orEmpty()
+    fun read(context: Context): String = log.read(context)
 
     fun startedAt(context: Context): Long =
         prefs(context).getLong(KEY_STARTED, 0L)
 
     fun clear(context: Context) {
+        log.clear(context)
         prefs(context).edit().clear().apply()
         startedNanos = 0L
         lastEventNanos = 0L
     }
 
-    private fun append(context: Context, line: String) {
-        val p = prefs(context)
-        val old = p.getString(KEY_TEXT, "").orEmpty()
-        p.edit().putString(KEY_TEXT, (old + line + "\n").takeLast(60_000)).apply()
-    }
+    private fun append(context: Context, line: String) = log.append(context, line)
 
     private fun redact(value: String): String {
         var result = value

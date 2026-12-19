@@ -10,22 +10,12 @@ import java.util.Locale
  * Wird nie durch einen Backup-Vorgang geleert (im Unterschied zum [BackupLog]).
  */
 object FlowLog {
-    private const val PREFS = "backup_flow_log"
-    private const val KEY_TEXT = "entries"
-    private const val MAX_CHARS = 60_000
-    private val lock = Any()
-
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val log = TextLogFile("flow.log", 60_000, legacyPrefs = "backup_flow_log", legacyKey = "entries")
 
     fun event(context: Context, category: String, message: String) {
         val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(Date())
-        synchronized(lock) {
-            val p = prefs(context)
-            val old = p.getString(KEY_TEXT, "").orEmpty()
-            p.edit().putString(KEY_TEXT, (old + "[$stamp] [$category] $message\n").takeLast(MAX_CHARS)).apply()
-        }
+        log.append(context, "[$stamp] [$category] $message")
     }
 
-    fun read(context: Context): String = prefs(context).getString(KEY_TEXT, "").orEmpty()
+    fun read(context: Context): String = log.read(context)
 }

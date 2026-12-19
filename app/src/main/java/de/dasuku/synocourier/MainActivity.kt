@@ -1595,13 +1595,7 @@ private fun BackupScreen() {
 
                 PermissionStatusRow("SMS", smsPermissionGranted, needed = smsModuleEnabled)
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted, needed = callLogModuleEnabled)
-                PermissionStatusRow(
-                    "Benachrichtigungen",
-                    notificationPermissionGranted,
-                    needed = true,
-                    jumpKey = AppInfoKeys.NOTIFICATIONS,
-                    jumpAlwaysEnabled = true
-                )
+                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, needed = true)
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, needed = true)
                 Button(
                     onClick = { requestRuntimePermissions() },
@@ -1629,16 +1623,6 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    "Öffne die App-Info für SynoCourier. Tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "Erteile anschließend die Berechtigung für:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 BackgroundSettingsSection(
                     onRequirementsChanged = { backgroundRequirementsGranted = it },
                     additionalContent = {
@@ -1661,7 +1645,7 @@ private fun BackupScreen() {
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text("Wiederherstellung (Schreibrechte)", style = MaterialTheme.typography.titleMedium)
                 Row(
@@ -1762,17 +1746,12 @@ private fun BackupScreen() {
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(16.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (writeCallLogRevocationPending) {
-                        Text(
-                            "Wird nach App-Neustart wirksam.",
-                            color = Color(0xFFB3261E),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                if (writeCallLogRevocationPending) {
+                    Text(
+                        "Wird nach App-Neustart wirksam.",
+                        color = Color(0xFFB3261E),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }

@@ -191,18 +191,13 @@ internal fun permissionColor(granted: Boolean, needed: Boolean): Color = when {
 }
 
 @Composable
-internal fun PermissionStatusRow(
-    label: String,
-    granted: Boolean,
-    needed: Boolean,
-    jumpKey: String? = null,
-    jumpAlwaysEnabled: Boolean = false
-) {
+internal fun PermissionStatusRow(label: String, granted: Boolean, needed: Boolean) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
         Text(
             if (granted) "Erteilt" else "Nicht erteilt",
             color = permissionColor(granted, needed),
@@ -211,32 +206,25 @@ internal fun PermissionStatusRow(
                 fontWeight = FontWeight.Medium
             )
         )
-        // Platz für den Button ist immer reserviert, damit der Status in allen Zeilen gleich weit rechts steht.
-        Spacer(Modifier.width(10.dp))
-        Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-            if (jumpKey != null) SettingsJumpButton(jumpKey, enabled = jumpAlwaysEnabled || !granted)
-        }
     }
 }
 
-/** Zeile wie bei „Automatisch“: Name links, Status rechtsbündig, rechts davon Platz für den Button. */
+/** Eintrag als enges Paar (Name, darunter Status linksbündig); Button rechts, vertikal mittig zum Paar. */
 @Composable
 internal fun PermissionLineRow(label: String, statusText: String, statusColor: Color, jumpKey: String? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            statusText,
-            color = statusColor,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        )
-        Spacer(Modifier.width(10.dp))
-        Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-            if (jumpKey != null) SettingsJumpButton(jumpKey)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                statusText,
+                color = statusColor,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            )
         }
+        if (jumpKey != null) SettingsJumpButton(jumpKey)
     }
 }
 

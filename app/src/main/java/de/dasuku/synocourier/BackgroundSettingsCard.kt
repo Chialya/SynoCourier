@@ -146,21 +146,11 @@ internal fun BackgroundSettingsSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
             PermissionLineRow("Akkunutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
             PermissionLineRow("Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
-            // Langer Name und Hinweistext: Name oben, darunter Status und Button.
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyMedium)
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f)) { PermissionStatusText(unusedText, unusedColor) }
-                    Spacer(Modifier.width(10.dp))
-                    Box(modifier = Modifier.width(56.dp), contentAlignment = Alignment.Center) {
-                        SettingsJumpButton(AppInfoKeys.HIBERNATION)
-                    }
-                }
-            }
+            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
 
             additionalContent()
 

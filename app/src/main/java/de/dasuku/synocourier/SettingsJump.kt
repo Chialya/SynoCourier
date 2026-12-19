@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -64,16 +65,17 @@ internal fun openAppInfoHighlighted(context: Context, key: String) {
 
 /** Runder Button (wie in „Wiederherstellung“) mit Sync-Symbol, führt zum Menüpunkt [key]. */
 @Composable
-internal fun SettingsJumpButton(key: String) {
+internal fun SettingsJumpButton(key: String, enabled: Boolean = true) {
     val context = LocalContext.current
     Box(
         modifier = Modifier
             .width(56.dp)
             .height(34.dp)
             .clip(CircleShape)
+            .alpha(if (enabled) 1f else 0.35f)
             .background(Color(0xFF303030))
             .border(2.dp, Color(0xFF202020), CircleShape)
-            .clickable { openAppInfoHighlighted(context, key) },
+            .clickable(enabled = enabled) { openAppInfoHighlighted(context, key) },
         contentAlignment = Alignment.Center
     ) {
         Icon(

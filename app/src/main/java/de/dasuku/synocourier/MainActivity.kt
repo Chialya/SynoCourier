@@ -269,6 +269,7 @@ private fun BackupScreen() {
     val roleManager = remember { context.getSystemService(RoleManager::class.java) }
     val runtimePermissions = remember {
         buildList {
+            add(Manifest.permission.READ_SMS)
             add(Manifest.permission.READ_CALL_LOG)
             add(Manifest.permission.POST_NOTIFICATIONS)
             if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
@@ -1593,12 +1594,19 @@ private fun BackupScreen() {
                 Text("Automatisch", style = MaterialTheme.typography.titleMedium)
 
                 PermissionStatusRow(
+                    "SMS",
+                    smsPermissionGranted,
+                    missingColor = if (smsModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00),
+                    jumpKey = AppInfoKeys.PERMISSIONS
+                )
+                PermissionStatusRow(
                     "Anrufliste",
                     callLogPermissionGranted,
-                    missingColor = if (callLogModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00)
+                    missingColor = if (callLogModuleEnabled) Color(0xFFB3261E) else Color(0xFFB26A00),
+                    jumpKey = AppInfoKeys.PERMISSIONS
                 )
-                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00))
-                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted)
+                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, missingColor = Color(0xFFB26A00), jumpKey = AppInfoKeys.PERMISSIONS)
+                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, jumpKey = AppInfoKeys.PERMISSIONS)
                 Button(
                     onClick = { requestRuntimePermissions() },
                     modifier = Modifier.fillMaxWidth(),
@@ -1635,27 +1643,6 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text("Berechtigungen → SMS", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (smsPermissionGranted) "Erteilt" else "Nicht erteilt",
-                        color = when {
-                            smsPermissionGranted -> Color(0xFF2E7D32)
-                            smsModuleEnabled -> Color(0xFFB3261E)
-                            else -> Color(0xFFB26A00)
-                        },
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-                }
-                    SettingsJumpButton(AppInfoKeys.PERMISSIONS)
-                }
                 BackgroundSettingsSection(
                     onRequirementsChanged = { backgroundRequirementsGranted = it },
                     additionalContent = {
@@ -1686,6 +1673,17 @@ private fun BackupScreen() {
                         }
                     }
                 )
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", context.packageName, null)
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("App-Info öffnen") }
             }
         }
 

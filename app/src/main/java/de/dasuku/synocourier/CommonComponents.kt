@@ -180,14 +180,15 @@ internal fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onC
 internal fun PermissionStatusRow(
     label: String,
     granted: Boolean,
-    missingColor: Color = Color(0xFFB3261E)
+    missingColor: Color = Color(0xFFB3261E),
+    jumpKey: String? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
             if (granted) "Erteilt" else "Nicht erteilt",
             color = if (granted) Color(0xFF2E7D32) else missingColor,
@@ -196,6 +197,10 @@ internal fun PermissionStatusRow(
                 fontWeight = FontWeight.Medium
             )
         )
+        if (jumpKey != null) {
+            Spacer(Modifier.width(10.dp))
+            SettingsJumpButton(jumpKey, enabled = !granted)
+        }
     }
 }
 

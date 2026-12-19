@@ -13,6 +13,8 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 
@@ -285,6 +287,36 @@ object BackupManager {
                 .onFailure {
                     Log.w("SynoCourierBackup", "Vorherige Jahresdatei bleibt zusätzlich erhalten: $previousPath", it)
                 }
+        }
+    }
+
+    private fun cleanupDatedFiles(
+        client: SynologyFileStationClient,
+        folder: String,
+        prefix: String
+    ) {
+        data class BackupFile(val entry: SynologyFileStationClient.RemoteEntry, val date: LocalDate, val year: String, val time: String)
+        val backups = client.listDirectory(folder).mapNotNull { entry ->
+            if (entry.isDirectory) return@mapNotNull null
+            val match = Regex("""^$prefix(\d{4})_(\d{8})(?:_(\d{6}))?\.json$""").matchEntire(entry.name)
+                ?: return@mapNotNull null
+            val year = match.groupValues[1]
+            val dateText = match.groupValues[2]
+            if (!dateText.startsWith(year)) return@mapNotNull null
+            val date = runCatching { LocalDate.parse(dateText, DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
+                ?: return@mapNotNull null
+            val time = match.groupValues[3].ifBlank { "000000" }
+            BackupFile(entry, date, year, time)
+        }
+        val keepDays = backups.map { it.date }.distinct().sortedDescending().take(2).toSet()
+        val latestByYearAndDay = backups.filter { it.date in keepDays }
+            .groupBy { it.date to it.year }
+            .mapValues { (_, files) -> files.maxOf { it.time } }
+        backups.forEach { backup ->
+            val latestTime = latestByYearAndDay[backup.date to backup.year]
+            if (backup.date !in keepDays || backup.time != latestTime) {
+                client.deletePath(backup.entry.path, recursive = false)
+            }
         }
     }
 

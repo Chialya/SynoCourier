@@ -33,6 +33,7 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_AT = "last_run_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
+    private const val KEY_SIGNAL_DIAGNOSTICS = "signal_diagnostics"
     private const val KEY_NOTICE_AT = "notice_at"
     private const val KEY_NOTICE_TEXT = "notice_text"
     private const val KEY_BACKGROUND_LAST_KNOWN = "background_last_known"
@@ -197,6 +198,16 @@ object BackupRuntimeSettings {
 
     fun setScheduleToggle(context: Context, value: Int) {
         prefs(context).edit().putInt(KEY_SCHEDULE_TOGGLE, value).apply()
+    }
+
+    fun beginSignalDiagnostics(context: Context) {
+        prefs(context).edit().putString(KEY_SIGNAL_DIAGNOSTICS, "").apply()
+    }
+
+    fun appendSignalDiagnostic(context: Context, line: String) {
+        val p = prefs(context)
+        val old = p.getString(KEY_SIGNAL_DIAGNOSTICS, "").orEmpty()
+        p.edit().putString(KEY_SIGNAL_DIAGNOSTICS, (old + line + "\n").takeLast(12000)).apply()
     }
 
     /**

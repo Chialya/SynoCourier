@@ -116,8 +116,8 @@ interface BackupModule {
 | 3 | `Requirements`-Snapshot + `AutoBackupPolicy`; `PermissionStatusManager`, `BackupRuntimeSettings`, `BackgroundSettingsCard`, `MainActivity`, `runBackupNow` nutzen nur noch das | **sehr hoch** | mittel | erledigt (Build 327: `permissions/Requirements.kt` liest, `PermissionStatusManager` entscheidet; `runBackupNow`-Meldungen bleiben UI-Vorprüfung) |
 | 4 | Gemeinsame Sperre + Lauf-Log für Backup und Restore (`RunCoordinator`); `signal_diagnostics` in `BackupLog` aufgehen lassen | hoch | niedrig | erledigt (Build 328: `backup/RunCoordinator.kt`; Signal-Diagnose bereits in Schritt 1 entfernt) |
 | 5 | `BackupLog` auf Datei im App-Speicher umstellen (60k-Grenze bleibt) | mittel | niedrig | offen |
-| 6 | Manuelles Backup als expedited OneTimeWork über denselben Worker; Ergebnis/Notify nur noch dort | hoch | mittel | offen |
-| 7 | Zeitplan-Suspend/Resume aus der UI in Scheduler/Worker verlagern | hoch | mittel | erledigt (Code: `BackupScheduler.reconcile`/`updateSuspension`; Kette läuft bei Sperre weiter; UI blockiert nicht mehr) |
+| 6 | Manuelles Backup als expedited OneTimeWork über denselben Worker; Ergebnis/Notify nur noch dort | hoch | mittel | erledigt (Code: `BackupScheduler.runNow` → `BackupWorker`, UI wartet nur auf Ergebnis) |
+| 7 | Zeitplan-Suspend/Resume aus der UI in Scheduler/Worker verlagern | hoch | mittel | erledigt (Build 329: `BackupScheduler.reconcile`/`updateSuspension`; Kette läuft bei Sperre weiter; UI blockiert nicht mehr) |
 | 8 | Exaktzeit korrigieren (Entscheidung D: beibehalten): `ExactAlarmScheduler` mit AlarmManager + Receiver + Boot/Zeitänderung | hoch | mittel | offen |
 | 9 | `TelephonyReader` (Cursor/Nummern-Helfer) aus Exporter + CallLog-Restorer zusammenführen | mittel | niedrig | offen |
 | 10 | `BackupModule`-Interface; SMS/Anrufe als `YearFileModule`, Signal als Modul; `BackupManager` → Orchestrator | hoch | mittel–hoch | offen |

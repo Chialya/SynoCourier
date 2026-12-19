@@ -7,6 +7,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import de.dasuku.synocourier.security.CredentialVault
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit
 /** Tägliche OneTimeWorkRequests mit neu berechnetem Folgetermin und Sommer-/Winterzeit-Behandlung. */
 object BackupScheduler {
     private val dailyNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
+    const val MANUAL_NAME = "synocourier-backup-manual"
     private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -98,6 +100,20 @@ object BackupScheduler {
             }
             runCatching { reconcile(app) }
         }
+    }
+
+    /**
+     * Manuelles Backup über denselben Worker (läuft weiter, auch wenn die App geschlossen wird).
+     * Ein bereits laufendes manuelles Backup wird nicht doppelt gestartet.
+     */
+    fun runNow(context: Context) {
+        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, false).build())
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(MANUAL_NAME, ExistingWorkPolicy.KEEP, request)
+            .result.get()
     }
 
     private fun hasActiveChain(manager: WorkManager): Boolean =

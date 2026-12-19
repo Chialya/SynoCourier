@@ -1,6 +1,7 @@
 package de.dasuku.synocourier.backup
 
 import android.content.Context
+import androidx.work.Data
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import de.dasuku.synocourier.security.CredentialVault
@@ -65,14 +66,14 @@ class BackupWorker(
             BackupRuntimeSettings.recordRun(applicationContext, false, message)
             Notifier.show(applicationContext, false, message)
             finishScheduledRun(scheduled)
-            return Result.failure()
+            return Result.failure(output(false, false, message))
         }
 
         val outcome = BackupManager.runBackup(applicationContext, config)
-        FlowLog.event(applicationContext, "WORKER", "Backup beendet: ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
+        FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
-            return Result.success()
+            return Result.success(output(false, true, outcome.message))
         }
 
         val shouldRetry = scheduled &&
@@ -85,8 +86,16 @@ class BackupWorker(
         Notifier.show(applicationContext, outcome.ok, outcome.message)
         finishScheduledRun(scheduled)
 
-        return if (outcome.ok) Result.success() else Result.failure()
+        val data = output(outcome.ok, false, outcome.message)
+        return if (outcome.ok) Result.success(data) else Result.failure(data)
     }
+
+    private fun output(ok: Boolean, skipped: Boolean, message: String): Data =
+        Data.Builder()
+            .putBoolean(KEY_OK, ok)
+            .putBoolean(KEY_SKIPPED, skipped)
+            .putString(KEY_MESSAGE, message.take(2_000))
+            .build()
 
     private fun finishScheduledRun(scheduled: Boolean) {
         if (scheduled && !isStopped) {
@@ -96,6 +105,9 @@ class BackupWorker(
 
     companion object {
         const val KEY_SCHEDULED = "scheduled"
+        const val KEY_OK = "ok"
+        const val KEY_SKIPPED = "skipped"
+        const val KEY_MESSAGE = "message"
         private const val MAX_ATTEMPTS = 4
         private const val RECHECK_DELAY_MS = 5_000L
         private const val MAX_RECHECK_RETRIES = 1

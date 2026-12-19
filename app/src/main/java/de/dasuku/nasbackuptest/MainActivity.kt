@@ -132,6 +132,9 @@ import de.dasuku.synocourier.backup.FlowLog
 import de.dasuku.synocourier.backup.SignalBackupRestorer
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
+import de.dasuku.synocourier.backup.BackupWorker
+import androidx.work.WorkManager
+import kotlinx.coroutines.flow.first
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.backup.CallLogBackupRestorer
@@ -739,7 +742,7 @@ private fun BackupScreen() {
             return
         }
 
-        val config = try {
+        try {
             saveScheduleConfig()
         } catch (e: Exception) {
             status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
@@ -750,29 +753,29 @@ private fun BackupScreen() {
             busy = true
             status = "Backup wird vorbereitet und zur NAS übertragen ..."
             try {
-                val outcome = withContext(Dispatchers.IO) {
-                    BackupManager.runBackup(context, config)
+                // Ausführung im BackupWorker (gleicher Weg wie automatisch); Ergebnis, Log und
+                // Benachrichtigung schreibt ausschließlich der Worker.
+                withContext(Dispatchers.IO) { BackupScheduler.runNow(context) }
+                val finished = WorkManager.getInstance(context)
+                    .getWorkInfosForUniqueWorkFlow(BackupScheduler.MANUAL_NAME)
+                    .first { infos -> infos.isNotEmpty() && infos.all { it.state.isFinished } }
+                val output = finished.lastOrNull()?.outputData
+                val skipped = output?.getBoolean(BackupWorker.KEY_SKIPPED, false) == true
+                status = if (skipped) {
+                    output?.getString(BackupWorker.KEY_MESSAGE).orEmpty()
+                } else {
+                    BackupRuntimeSettings.lastRunMessage(context)
                 }
-                status = outcome.message
-                if (!outcome.skipped) {
-                    BackupRuntimeSettings.recordRun(context, outcome.ok, outcome.message)
-                    status = BackupRuntimeSettings.lastRunMessage(context)
-                    lastRunAt = BackupRuntimeSettings.lastRunAt(context)
-                    lastRunOk = outcome.ok
-                    FlowLog.event(context, "AKTION", "Manuelles Backup beendet: ${if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
-                    logText = BackupLog.read(context)
-                    logStartedAt = BackupLog.startedAt(context)
-                    Notifier.show(context, outcome.ok, outcome.message)
-                }
-            } catch (e: Exception) {
-                status = e.message ?: "Backup fehlgeschlagen."
-                BackupRuntimeSettings.recordRun(context, false, status)
                 lastRunAt = BackupRuntimeSettings.lastRunAt(context)
-                lastRunOk = false
+                lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+                FlowLog.event(context, "AKTION", "Manuelles Backup beendet: ${if (skipped) "übersprungen" else if (lastRunOk) "erfolgreich" else "fehlgeschlagen"}")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = e.message ?: "Backup konnte nicht gestartet werden."
+            } finally {
                 logText = BackupLog.read(context)
                 logStartedAt = BackupLog.startedAt(context)
-                Notifier.show(context, false, status)
-            } finally {
                 busy = false
             }
         }

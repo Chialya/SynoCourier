@@ -12,5 +12,5 @@ object SignalModule : BackupModule {
     override fun isEnabled(context: Context): Boolean = AppSettings.isSignalEnabled(context)
 
     override fun backup(ctx: RunContext): ModuleResult =
-        ModuleResult(SignalBackupSynchronizer.sync(ctx.app, ctx.client, ctx.basePath))
+        ModuleResult(SignalBackupSynchronizer.sync(ctx.app, ctx.client, ctx.basePath, ctx::report))
 }

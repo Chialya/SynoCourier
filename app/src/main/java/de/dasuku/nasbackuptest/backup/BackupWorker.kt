@@ -69,7 +69,21 @@ class BackupWorker(
             return Result.failure(output(false, false, message))
         }
 
-        val outcome = BackupManager.runBackup(applicationContext, config)
+        var lastProgressAt = 0L
+        val outcome = BackupManager.runBackup(applicationContext, config) { progress ->
+            // Anzeige-Fortschritt gedrosselt (max. 4×/s), damit viele Signal-Dateien WorkManager nicht fluten.
+            val now = System.currentTimeMillis()
+            if (now - lastProgressAt >= 250L) {
+                lastProgressAt = now
+                setProgressAsync(
+                    Data.Builder()
+                        .putFloat(KEY_PROGRESS_FRACTION, progress.fraction ?: -1f)
+                        .putString(KEY_PROGRESS_PHASE, progress.phase)
+                        .putString(KEY_PROGRESS_DETAIL, progress.detail.take(300))
+                        .build()
+                )
+            }
+        }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
@@ -108,6 +122,9 @@ class BackupWorker(
         const val KEY_OK = "ok"
         const val KEY_SKIPPED = "skipped"
         const val KEY_MESSAGE = "message"
+        const val KEY_PROGRESS_FRACTION = "progress_fraction"
+        const val KEY_PROGRESS_PHASE = "progress_phase"
+        const val KEY_PROGRESS_DETAIL = "progress_detail"
         private const val MAX_ATTEMPTS = 4
         private const val RECHECK_DELAY_MS = 5_000L
         private const val MAX_RECHECK_RETRIES = 1

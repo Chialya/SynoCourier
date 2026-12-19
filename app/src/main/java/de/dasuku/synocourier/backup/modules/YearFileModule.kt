@@ -43,8 +43,9 @@ class YearFileModule(
         var total = 0
         var unchanged = 0
         val toPublish = ArrayList<Pair<File, Boolean>>()
-        for (year in years) {
+        for ((index, year) in years.withIndex()) {
             val name = "$filePrefix$year.json"
+            ctx.report(index.toFloat() / (years.size * 2).coerceAtLeast(1), "$name abgleichen")
             val matching = remoteFiles.firstOrNull { it.name == name }
             if (matching?.isDirectory == true) {
                 throw IOException("NAS-Ziel '$remoteDirectory/$name' existiert als Ordner.")
@@ -62,7 +63,10 @@ class YearFileModule(
         BackupLog.step(app, "$label-Jahresabgleich", started, "${toPublish.size} Jahresdateien zum Upload; $unchanged unverändert")
 
         val transferStarted = System.nanoTime()
-        toPublish.forEach { (file, overwrite) -> publishYearFile(client, file, remoteDirectory, overwrite) }
+        toPublish.forEachIndexed { index, (file, overwrite) ->
+            ctx.report(0.5f + index.toFloat() / (toPublish.size * 2), "${file.name} hochladen")
+            publishYearFile(client, file, remoteDirectory, overwrite)
+        }
         BackupLog.step(
             app,
             "$label-Jahresdateien übertragen und geprüft",

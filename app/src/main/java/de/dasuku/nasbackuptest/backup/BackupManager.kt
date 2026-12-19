@@ -6,6 +6,7 @@ import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.backup.modules.BackupModules
+import de.dasuku.synocourier.backup.modules.BackupProgress
 import de.dasuku.synocourier.backup.modules.RunContext
 import de.dasuku.synocourier.backup.modules.YearFileModule
 import java.io.File
@@ -24,7 +25,11 @@ object BackupManager {
         val message: String
     )
 
-    fun runBackup(context: Context, config: BackupConfig): Outcome {
+    fun runBackup(
+        context: Context,
+        config: BackupConfig,
+        onProgress: (BackupProgress) -> Unit = {}
+    ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
             val running = RunCoordinator.running() ?: "Ein anderer Vorgang"
             // Läuft bereits ein Backup, entfällt dieser Lauf. Läuft eine Wiederherstellung,
@@ -89,10 +94,12 @@ object BackupManager {
                 remoteBaseEntries = remoteBaseEntries,
                 exportDirectory = exportDirectory,
                 zone = ZoneId.systemDefault(),
-                continuousBackup = continuousBackup
+                continuousBackup = continuousBackup,
+                progressSink = onProgress
             )
             // Module nacheinander über dieselbe NAS-Sitzung; ein Fehler bricht den Lauf ab (wie bisher).
-            val results = modules.map { module ->
+            val results = modules.mapIndexed { index, module ->
+                runContext.beginModule(index, modules.size, module.label)
                 val moduleStarted = System.nanoTime()
                 val result = module.backup(runContext)
                 BackupLog.step(appContext, "Modul ${module.label}", moduleStarted, result.summary)

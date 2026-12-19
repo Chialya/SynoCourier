@@ -17,8 +17,32 @@ class RunContext(
     val remoteBaseEntries: List<SynologyFileStationClient.RemoteEntry>,
     val exportDirectory: File,
     val zone: ZoneId,
-    val continuousBackup: Boolean
-)
+    val continuousBackup: Boolean,
+    private val progressSink: (BackupProgress) -> Unit = {}
+) {
+    @Volatile private var moduleIndex = 0
+    @Volatile private var moduleCount = 1
+    @Volatile private var moduleLabel = ""
+
+    /** Vom Orchestrator vor jedem Modul gesetzt; [report] rechnet daraus den Gesamtfortschritt. */
+    fun beginModule(index: Int, count: Int, label: String) {
+        moduleIndex = index
+        moduleCount = count.coerceAtLeast(1)
+        moduleLabel = label
+        report(0f, "Start")
+    }
+
+    /** Meldet den Fortschritt innerhalb des aktuellen Moduls (0..1, null = unbestimmt). */
+    fun report(moduleFraction: Float?, detail: String) {
+        val overall = moduleFraction?.let {
+            ((moduleIndex + it.coerceIn(0f, 1f)) / moduleCount).coerceIn(0f, 1f)
+        }
+        progressSink(BackupProgress(overall, "$moduleLabel (${moduleIndex + 1}/$moduleCount)", detail))
+    }
+}
+
+/** Fortschritt eines Backup-Laufs für die Anzeige (Anteil null = unbestimmt). */
+data class BackupProgress(val fraction: Float?, val phase: String, val detail: String)
 
 /** Ergebnis eines Moduls; [summary] erscheint in der Ergebniszeile. */
 data class ModuleResult(val summary: String)

@@ -136,6 +136,7 @@ import de.dasuku.synocourier.backup.BackupWorker
 import de.dasuku.synocourier.backup.RunCoordinator
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.backup.CallLogBackupRestorer
@@ -388,6 +389,10 @@ private fun BackupScreen() {
     var dailyEnabled by remember { mutableStateOf(BackupRuntimeSettings.isAutoEnabled(context)) }
     var backupExecutionMode by remember { mutableStateOf(AppSettings.executionMode(context)) }
     var busy by remember { mutableStateOf(false) }
+    // Fortschritt des manuellen Backups (vom BackupWorker gemeldet).
+    var backupProgressFraction by remember { mutableStateOf(0f) }
+    var backupProgressPhase by remember { mutableStateOf("") }
+    var backupProgressDetail by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var nasFeedback by remember { mutableStateOf("") }
     var connectionTestSuccessful by remember {
@@ -722,6 +727,9 @@ private fun BackupScreen() {
     }
 
     fun runBackupNow() {
+        backupProgressFraction = 0f
+        backupProgressPhase = ""
+        backupProgressDetail = "Backup wird vorbereitet ..."
         FlowLog.event(context, "AKTION", "Manuelles Backup angefordert (Module: " +
             listOfNotNull(
                 "Anrufe".takeIf { callLogModuleEnabled }, "SMS".takeIf { smsModuleEnabled }, "Signal".takeIf { signalModuleEnabled }
@@ -759,6 +767,13 @@ private fun BackupScreen() {
                 withContext(Dispatchers.IO) { BackupScheduler.runNow(context) }
                 val finished = WorkManager.getInstance(context)
                     .getWorkInfosForUniqueWorkFlow(BackupScheduler.MANUAL_NAME)
+                    .onEach { infos ->
+                        val progress = infos.lastOrNull()?.progress ?: return@onEach
+                        val fraction = progress.getFloat(BackupWorker.KEY_PROGRESS_FRACTION, -1f)
+                        if (fraction >= 0f) backupProgressFraction = fraction
+                        progress.getString(BackupWorker.KEY_PROGRESS_PHASE)?.let { backupProgressPhase = it }
+                        progress.getString(BackupWorker.KEY_PROGRESS_DETAIL)?.let { backupProgressDetail = it }
+                    }
                     .first { infos -> infos.isNotEmpty() && infos.all { it.state.isFinished } }
                 val output = finished.lastOrNull()?.outputData
                 val skipped = output?.getBoolean(BackupWorker.KEY_SKIPPED, false) == true
@@ -1826,11 +1841,33 @@ private fun BackupScreen() {
                     color = if (lastRunAt > 0L && !lastRunOk) Color(0xFFB3261E)
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (busy) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        OperationProgressPanel(
+                            title = "Backup läuft",
+                            stage = backupProgressDetail,
+                            counter = backupProgressPhase,
+                            fraction = backupProgressFraction
+                        )
+                    }
+                }
                 Button(
                     onClick = { runBackupNow() },
                     enabled = nasConfigValid && !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
                 }
             }
@@ -2854,25 +2891,15 @@ private fun RestoreWizard(config: BackupConfig?) {
                                 RestoreInfoRow("Methode", restoreMethodLabel)
                             }
                         }
-                        CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
-                        Text("Wiederherstellung läuft", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                        Text(simulatedRestoreStage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center)
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Fortschritt", style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    if (actualSignalRestore && progressTotal == 0) "$restoreScannedDirectories Ordner geprüft"
-                                    else if (actualSignalRestore) "$progressCompleted von $progressTotal Dateien"
-                                    else if (actualCallRestore) "$progressCompleted von $progressTotal Einträge"
-                                    else "$progressCompleted von $progressTotal",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            Box(Modifier.fillMaxWidth().height(9.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFD8E5D8))) {
-                                Box(Modifier.fillMaxWidth(simulatedRestoreProgress).height(9.dp).background(Color(0xFF35A853)))
-                            }
-                            Text("${(simulatedRestoreProgress * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                        }
+                        OperationProgressPanel(
+                            title = "Wiederherstellung läuft",
+                            stage = simulatedRestoreStage,
+                            counter = if (actualSignalRestore && progressTotal == 0) "$restoreScannedDirectories Ordner geprüft"
+                            else if (actualSignalRestore) "$progressCompleted von $progressTotal Dateien"
+                            else if (actualCallRestore) "$progressCompleted von $progressTotal Einträge"
+                            else "$progressCompleted von $progressTotal",
+                            fraction = simulatedRestoreProgress
+                        )
                         Text(
                             when {
                                 actualSignalRestore && restoreMode == "replace" ->
@@ -3015,6 +3042,24 @@ private fun RestoreWizard(config: BackupConfig?) {
                 }
             }
         }
+    }
+}
+
+/** Gemeinsame Fortschrittsanzeige für Wiederherstellung und manuelles Backup (gleiches Design). */
+@Composable
+private fun OperationProgressPanel(title: String, stage: String, counter: String, fraction: Float) {
+    CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
+    Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    Text(stage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Fortschritt", style = MaterialTheme.typography.bodySmall)
+            Text(counter, style = MaterialTheme.typography.bodySmall)
+        }
+        Box(Modifier.fillMaxWidth().height(9.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFD8E5D8))) {
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(9.dp).background(Color(0xFF35A853)))
+        }
+        Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
     }
 }
 

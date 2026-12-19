@@ -22,6 +22,12 @@ object SignalBackupSynchronizer {
     private const val ROOT = "SignalBackups"
     private const val TAG = "SignalBackup"
     @Volatile private var diagnosticContext: Context? = null
+    /** Fortschritt (Anteil 0..1 oder null = unbestimmt, aktueller Schritt/Datei) für die Anzeige. */
+    @Volatile private var progressSink: ((Float?, String) -> Unit)? = null
+
+    private fun progress(fraction: Float?, detail: String) {
+        progressSink?.invoke(fraction, detail)
+    }
 
     private fun saveDiagnostic(line: String) {
         diagnosticContext?.let { BackupLog.event(it, "SIGNAL", line) }
@@ -29,6 +35,7 @@ object SignalBackupSynchronizer {
 
     private inline fun <T> diagnosticStep(label: String, action: () -> T): T {
         val started = System.nanoTime()
+        progress(null, label)
         try {
             val result = action()
             val line = "$label abgeschlossen in ${(System.nanoTime() - started) / 1_000_000L} ms"
@@ -58,10 +65,16 @@ object SignalBackupSynchronizer {
     private data class LocalTree(val dirs: Set<String>, val files: Map<String, LocalFile>, val backups: Set<String>)
     private data class RemoteTree(val dirs: Set<String>, val files: Map<String, Long>, val backups: Set<String>)
 
-    fun sync(context: Context, client: SynologyFileStationClient, base: String): String {
+    fun sync(
+        context: Context,
+        client: SynologyFileStationClient,
+        base: String,
+        onProgress: (Float?, String) -> Unit = { _, _ -> }
+    ): String {
         val syncStarted = System.nanoTime()
         val app = context.applicationContext
         diagnosticContext = app
+        progressSink = onProgress
         Log.i(TAG, "Signal-Synchronisierung gestartet")
         saveDiagnostic("Signal-Synchronisierung gestartet")
         val uri = AppSettings.signalFolderUri(app)?.let(Uri::parse)
@@ -237,6 +250,7 @@ object SignalBackupSynchronizer {
         }
 
         var uploaded = 0
+        val filesToUpload = local.files.count { (rel, _) -> rel !in remote.files }.coerceAtLeast(1)
         for ((rel, item) in local.files) {
             if (rel in remote.dirs) {
                 throw NasException("Signal-Datei '$rel' existiert auf dem NAS bereits als Ordner.", false)
@@ -246,6 +260,7 @@ object SignalBackupSynchronizer {
                 if (oldSize != item.size) throw IOException("NAS-Datei '$rel' hat eine andere Größe und wird nicht überschrieben.")
                 continue
             }
+            progress(uploaded.toFloat() / filesToUpload, "files/$rel (${uploaded + 1} von $filesToUpload)")
             val temp = File(app.cacheDir, "signal-" + System.nanoTime() + ".tmp")
             try {
                 val copied = diagnosticStep("Lokale Signal-Datei '$rel' lesen") {
@@ -421,6 +436,7 @@ object SignalBackupSynchronizer {
                         val size = if (c.isNull(sizeCol)) -1L else c.getLong(sizeCol)
                         if (size < 0) throw IOException("Dateigröße von '$name' konnte nicht gelesen werden.")
                         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        progress(null, "${folder.name}/$name")
                         val temp = File(context.cacheDir, "signal-message-" + System.nanoTime() + ".tmp")
                         try {
                             val copied = context.contentResolver.openInputStream(uri)?.use { input ->

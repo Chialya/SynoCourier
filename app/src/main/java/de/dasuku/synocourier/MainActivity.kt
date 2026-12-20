@@ -698,6 +698,19 @@ private fun BackupScreen() {
     }
 
     /** Zeitplan liegt in AppSettings (nicht mehr im Vault); NAS-Zugang wird nur gespeichert, falls noch keiner existiert. */
+    /** Uhrzeit/Laden nur lokal merken (auch ohne gültige NAS-Verbindung). */
+    fun saveScheduleOnly() {
+        val schedule = AppSettings.Schedule(
+            hour = hourText.toIntOrNull() ?: -1,
+            minute = minuteText.toIntOrNull() ?: -1,
+            requireCharging = requireCharging
+        )
+        if (AppSettings.schedule(context) != schedule) {
+            AppSettings.setSchedule(context, schedule)
+            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}")
+        }
+    }
+
     fun saveScheduleConfig(): BackupConfig {
         val config = savedConfig ?: validatedConfig().also {
             securityText = CredentialVault.save(context, it)
@@ -1376,7 +1389,7 @@ private fun BackupScreen() {
                             .clip(CircleShape)
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
-                            .clickable(enabled = nasConfigValid) {
+                            .clickable {
                                 val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
                                 val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
                                 TimePickerDialog(
@@ -1395,6 +1408,8 @@ private fun BackupScreen() {
                                                     scheduleBusy = false
                                                 }
                                             }
+                                        } else {
+                                            saveScheduleOnly()
                                         }
                                     },
                                     hour,
@@ -1417,7 +1432,6 @@ private fun BackupScreen() {
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = requireCharging,
-                        enabled = nasConfigValid,
                         colors = switchColors,
                         onCheckedChange = {
                             requireCharging = it
@@ -1433,6 +1447,8 @@ private fun BackupScreen() {
                                         scheduleBusy = false
                                     }
                                 }
+                            } else {
+                                saveScheduleOnly()
                             }
                         }
                     )

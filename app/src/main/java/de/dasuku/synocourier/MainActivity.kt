@@ -1320,13 +1320,6 @@ private fun BackupScreen() {
                         Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
-                if (!folderPickerEnabled) {
-                    Text(
-                        "Auswahl nach erfolgreichem Verbindungstest möglich.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).alpha(
                         if (!autoBackupAvailability.isAvailable) 0.45f else 1f

@@ -25,7 +25,7 @@
 - Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE).
 
 ## Leitlinien Technik
-- HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren. Signal inkrementell; DS-file-MD5 vor Voll-SHA-256.
+- HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren. Signal: Abgleich über Anzahl/Größe, kein Hash.
 - Kotlin-String-Interpolation vor `_` immer `${name}_` (Build-315-Fehler).
 
 ## Umgebung

@@ -687,6 +687,12 @@ private fun BackupScreen() {
         savedConfig = config
         connectionTestSuccessful = false
         connectionTestAt = 0L
+        // Neue Zugangsdaten ohne erfolgreichen Test: Automatisches Backup ausschalten.
+        if (dailyEnabled || BackupRuntimeSettings.isAutoEnabled(context)) {
+            BackupScheduler.cancel(context)
+            dailyEnabled = false
+            FlowLog.event(context, "EINSTELLUNG", "Automatisches Backup wegen neuer NAS-Einstellungen ausgeschaltet")
+        }
         nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
         return config
     }

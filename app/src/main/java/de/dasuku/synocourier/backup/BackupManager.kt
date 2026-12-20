@@ -21,7 +21,8 @@ object BackupManager {
         val ok: Boolean,
         val retryable: Boolean,
         val skipped: Boolean,
-        val message: String
+        val message: String,
+        val cancelled: Boolean = false
     )
 
     fun runBackup(
@@ -100,6 +101,7 @@ object BackupManager {
             )
             // Module nacheinander über dieselbe NAS-Sitzung; ein Fehler bricht den Lauf ab (wie bisher).
             val results = modules.mapIndexed { index, module ->
+                RunCoordinator.throwIfBackupCancelled()
                 runContext.beginModule(index, modules.size, module.label)
                 val moduleStarted = System.nanoTime()
                 val result = module.backup(runContext)
@@ -114,6 +116,9 @@ object BackupManager {
                 .filter { it.isNotBlank() }
                 .joinToString("\n")
             return Outcome(true, false, false, resultSummary)
+        } catch (e: RunCoordinator.CancelledException) {
+            BackupLog.event(appContext, "BACKUP", "Vom Benutzer abgebrochen")
+            return Outcome(false, false, false, "Backup abgebrochen.", cancelled = true)
         } catch (e: SecurityException) {
             BackupLog.failure(appContext, "ANDROID", e)
             return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")

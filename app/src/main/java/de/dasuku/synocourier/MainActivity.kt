@@ -520,6 +520,8 @@ private fun BackupScreen() {
     var noticeText by remember { mutableStateOf(BackupRuntimeSettings.noticeText(context)) }
     var noticeAt by remember { mutableStateOf(BackupRuntimeSettings.noticeAt(context)) }
     var lastRunOk by remember { mutableStateOf(BackupRuntimeSettings.lastRunOk(context)) }
+    var lastRunCancelled by remember { mutableStateOf(BackupRuntimeSettings.lastRunCancelled(context)) }
+    var backupCancelRequested by remember { mutableStateOf(false) }
 
 
     DisposableEffect(lifecycleOwner) {
@@ -535,6 +537,7 @@ private fun BackupScreen() {
             noticeText = BackupRuntimeSettings.noticeText(context)
             noticeAt = BackupRuntimeSettings.noticeAt(context)
             lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
             status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
             logText = BackupLog.read(context)
         }
@@ -548,6 +551,7 @@ private fun BackupScreen() {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             lastRunAt = BackupRuntimeSettings.lastRunAt(context)
             lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
             noticeText = BackupRuntimeSettings.noticeText(context)
             noticeAt = BackupRuntimeSettings.noticeAt(context)
             dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
@@ -823,6 +827,7 @@ private fun BackupScreen() {
                 }
                 lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                 lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+                lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
                 FlowLog.event(context, "AKTION", "Manuelles Backup beendet: ${if (skipped) "übersprungen" else if (lastRunOk) "erfolgreich" else "fehlgeschlagen"}")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1007,7 +1012,7 @@ private fun BackupScreen() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Zuletzt: ", style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    if (lastRunOk) "erfolgreich" else "fehlgeschlagen",
+                                    if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else "fehlgeschlagen",
                                     color = if (lastRunOk) Color(0xFF2E7D32) else dashboardError,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -1854,7 +1859,7 @@ private fun BackupScreen() {
                                 buildAnnotatedString {
                                     append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
                                     withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
-                                        append(if (lastRunOk) "erfolgreich" else "fehlgeschlagen")
+                                        append(if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else "fehlgeschlagen")
                                     }
                                 },
                                 style = MaterialTheme.typography.bodyMedium
@@ -1873,12 +1878,32 @@ private fun BackupScreen() {
                         )
                     }
                 }
+                // Während des Backups: ausgegraut dargestellt, aber bedienbar zum Abbrechen.
+                LaunchedEffect(backupRunning) { if (!backupRunning) backupCancelRequested = false }
+                val disabledLook = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
                 Button(
-                    onClick = { runBackupNow() },
-                    enabled = nasConfigValid && !busy && !externalBackupRunning,
+                    onClick = {
+                        if (backupRunning) {
+                            if (RunCoordinator.requestBackupCancel()) {
+                                backupCancelRequested = true
+                                FlowLog.event(context, "AKTION", "Backup-Abbruch angefordert")
+                            }
+                        } else runBackupNow()
+                    },
+                    enabled = if (backupRunning) !backupCancelRequested else nasConfigValid,
+                    colors = if (backupRunning) disabledLook else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (busy || externalBackupRunning) "Bitte warten ..." else "Jetzt sichern")
+                    Text(
+                        when {
+                            !backupRunning -> "Jetzt sichern"
+                            backupCancelRequested -> "Wird abgebrochen ..."
+                            else -> "Abbrechen"
+                        }
+                    )
                 }
             }
         }

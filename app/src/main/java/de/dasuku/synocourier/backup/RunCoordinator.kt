@@ -18,12 +18,31 @@ object RunCoordinator {
     class BusyException(val running: String) :
         IOException("$running läuft bereits. Bitte warten, bis der Vorgang beendet ist")
 
+    /** Vom Benutzer abgebrochenes Backup; wird an Fortschrittspunkten ausgelöst. */
+    class CancelledException : RuntimeException("Backup abgebrochen")
+
     private val current = AtomicReference<String?>(null)
+    @Volatile private var backupCancelRequested = false
+
+    /** Abbruch des laufenden Backups anfordern (wirkt beim nächsten Fortschrittspunkt). */
+    fun requestBackupCancel(): Boolean {
+        if (current.get() != BACKUP) return false
+        backupCancelRequested = true
+        return true
+    }
+
+    fun isBackupCancelRequested(): Boolean = backupCancelRequested
+
+    /** Wirft [CancelledException], wenn für das laufende Backup ein Abbruch angefordert wurde. */
+    fun throwIfBackupCancelled() {
+        if (backupCancelRequested && current.get() == BACKUP) throw CancelledException()
+    }
 
     /** Name des laufenden Vorgangs oder null. */
     fun running(): String? = current.get()
 
-    fun tryAcquire(label: String): Boolean = current.compareAndSet(null, label)
+    fun tryAcquire(label: String): Boolean =
+        current.compareAndSet(null, label).also { acquired -> if (acquired && label == BACKUP) backupCancelRequested = false }
 
     fun release(label: String) {
         current.compareAndSet(label, null)

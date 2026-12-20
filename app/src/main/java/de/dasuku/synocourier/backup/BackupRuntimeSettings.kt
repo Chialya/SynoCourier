@@ -27,6 +27,7 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_AT = "last_run_at"
     private const val KEY_PLANNED_AT = "planned_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
+    private const val KEY_LAST_RUN_CANCELLED = "last_run_cancelled"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
     private const val KEY_NOTICE_AT = "notice_at"
     private const val KEY_NOTICE_TEXT = "notice_text"
@@ -171,10 +172,11 @@ object BackupRuntimeSettings {
         prefs(context).edit().remove(KEY_NOTICE_AT).remove(KEY_NOTICE_TEXT).apply()
     }
 
-    fun recordRun(context: Context, ok: Boolean, message: String) {
+    fun recordRun(context: Context, ok: Boolean, message: String, cancelled: Boolean = false) {
         prefs(context).edit()
             .putLong(KEY_LAST_RUN_AT, System.currentTimeMillis())
             .putBoolean(KEY_LAST_RUN_OK, ok)
+            .putBoolean(KEY_LAST_RUN_CANCELLED, cancelled)
             .putString(KEY_LAST_RUN_MESSAGE, message)
             .apply()
     }
@@ -191,6 +193,9 @@ object BackupRuntimeSettings {
 
     fun lastRunOk(context: Context): Boolean =
         prefs(context).getBoolean(KEY_LAST_RUN_OK, false)
+
+    fun lastRunCancelled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LAST_RUN_CANCELLED, false)
 
     fun lastRunMessage(context: Context): String =
         prefs(context).getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()

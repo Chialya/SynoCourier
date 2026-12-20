@@ -2,6 +2,7 @@ package de.dasuku.synocourier.backup.modules
 
 import android.Manifest
 import android.content.Context
+import de.dasuku.synocourier.backup.RunCoordinator
 import de.dasuku.synocourier.backup.SnapshotExporter
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.settings.AppSettings
@@ -34,6 +35,7 @@ class RunContext(
 
     /** Meldet den Fortschritt innerhalb des aktuellen Moduls (0..1, null = unbestimmt). */
     fun report(moduleFraction: Float?, detail: String) {
+        RunCoordinator.throwIfBackupCancelled()
         val overall = moduleFraction?.let {
             ((moduleIndex + it.coerceIn(0f, 1f)) / moduleCount).coerceIn(0f, 1f)
         }

@@ -31,6 +31,7 @@ object SignalBackupSynchronizer {
     @Volatile private var progressSink: ((Float?, String) -> Unit)? = null
 
     private fun progress(fraction: Float?, detail: String) {
+        RunCoordinator.throwIfBackupCancelled()
         progressSink?.invoke(fraction, detail)
     }
 
@@ -47,6 +48,8 @@ object SignalBackupSynchronizer {
             Log.i(TAG, line)
             saveDiagnostic(line)
             return result
+        } catch (e: RunCoordinator.CancelledException) {
+            throw e
         } catch (e: Exception) {
             val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             val line = "$label nach ${(System.nanoTime() - started) / 1_000_000L} ms fehlgeschlagen: $detail"

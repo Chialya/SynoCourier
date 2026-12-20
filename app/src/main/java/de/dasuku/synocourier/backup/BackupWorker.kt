@@ -104,8 +104,9 @@ class BackupWorker(
             runAttemptCount < MAX_ATTEMPTS - 1
         if (shouldRetry) return Result.retry()
 
-        BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message)
-        Notifier.show(applicationContext, outcome.ok, outcome.message)
+        BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message, outcome.cancelled)
+        // Ein vom Benutzer abgebrochenes Backup braucht keine Benachrichtigung.
+        if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message)
         finishScheduledRun(scheduled)
 
         val data = output(outcome.ok, false, outcome.message)

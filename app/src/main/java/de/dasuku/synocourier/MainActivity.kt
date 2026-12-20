@@ -1289,7 +1289,8 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                val folderPickerEnabled = nasConfigValid && !hasUnsavedNasChanges() && !busy
+                // Während eines Backups nur Klicks sperren, Aussehen und Layout bleiben gleich.
+                val folderPickerEnabled = nasConfigValid && !hasUnsavedNasChanges()
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1313,7 +1314,7 @@ private fun BackupScreen() {
                             .clip(CircleShape)
                             .background(Color(0xFF303030))
                             .border(2.dp, Color(0xFF202020), CircleShape)
-                            .clickable(enabled = folderPickerEnabled) { showNasFolderPicker = true },
+                            .clickable(enabled = folderPickerEnabled && !busy) { showNasFolderPicker = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -1337,10 +1338,10 @@ private fun BackupScreen() {
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && !busy && !scheduleBusy &&
-                            autoBackupAvailability.isAvailable,
+                        enabled = nasConfigValid && autoBackupAvailability.isAvailable,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
+                            if (busy || scheduleBusy) return@Switch
                             FlowLog.event(context, "AKTION", "Schalter Automatisches Backup: ${if (enabled) "an" else "aus"}")
                             scope.launch {
                                 scheduleBusy = true

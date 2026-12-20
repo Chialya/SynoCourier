@@ -54,6 +54,7 @@ object SystemDiagnostics {
             val installer = app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
             parts += "Installer=${installer ?: "unbekannt"}"
         }
+        parts += "Build=${if ((app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) "Debug" else "Release"}"
         parts += "Android=${Build.VERSION.SDK_INT}"
         parts += "Gerät=${Build.MODEL}"
         return parts.joinToString(", ")

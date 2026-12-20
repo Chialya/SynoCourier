@@ -85,13 +85,16 @@ object BackupRuntimeSettings {
     /** Übernimmt einen bereits gelesenen Hintergrundstatus (z. B. aus der UI) und merkt sich den sicheren Wert. */
     fun rememberBackgroundState(context: Context, state: BackgroundState): Boolean? {
         val result = state.granted
+        if (result == null && state.errors != null) {
+            FlowLog.event(context, "PRÜFUNG", "Hintergrundprüfung unsicher: ${state.errors}")
+        }
         if (result != null) {
             val previous = if (prefs(context).contains(KEY_BACKGROUND_LAST_KNOWN)) prefs(context).getBoolean(KEY_BACKGROUND_LAST_KNOWN, false) else null
             if (previous != result) {
                 FlowLog.event(context, "PRÜFUNG", "Hintergrundvoraussetzungen: ${if (result) "erfüllt" else "fehlen"}")
                 FlowLog.event(
                     context, "PRÜFUNG",
-                    "Rohwerte: Akku-Einschränkung=${state.backgroundRestricted}, Hintergrunddaten=${state.backgroundDataStatus}, App pausieren=${state.unusedRestrictionsStatus}"
+                    "Rohwerte: Akku-Einschränkung=${state.backgroundRestricted}, Hintergrunddaten=${state.backgroundDataStatus}, App pausieren=${state.unusedRestrictionsStatus}${state.errors?.let { ", Fehler: $it" }.orEmpty()}"
                 )
             }
             prefs(context).edit().putBoolean(KEY_BACKGROUND_LAST_KNOWN, result).apply()

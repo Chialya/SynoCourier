@@ -32,7 +32,9 @@ data class PermissionState(
 data class BackgroundState(
     val backgroundRestricted: Boolean?,
     val backgroundDataStatus: Int?,
-    val unusedRestrictionsStatus: Int?
+    val unusedRestrictionsStatus: Int?,
+    /** Fehler beim Lesen (Klasse + Meldung), z. B. NoClassDefFoundError bei R8-Problemen. Nur für das Log. */
+    val errors: String? = null
 ) {
     val granted: Boolean?
         get() {
@@ -94,16 +96,23 @@ object Requirements {
     /** Blockiert bis zu 5 s (Status „App bei Nichtnutzung pausieren“). Nicht im Main-Thread aufrufen. */
     fun readBackground(context: Context): BackgroundState {
         val app = context.applicationContext
-        val restricted = runCatching {
+        val errors = mutableListOf<String>()
+        fun <T> read(name: String, block: () -> T): T? = try {
+            block()
+        } catch (t: Throwable) {
+            errors += "$name: ${t.javaClass.simpleName} ${t.message?.take(80).orEmpty()}".trim()
+            null
+        }
+        val restricted = read("Akku-Einschränkung") {
             app.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
-        }.getOrNull()
-        val dataStatus = runCatching {
+        }
+        val dataStatus = read("Hintergrunddaten") {
             app.getSystemService(ConnectivityManager::class.java)?.restrictBackgroundStatus
-        }.getOrNull()
-        val unusedStatus = runCatching {
+        }
+        val unusedStatus = read("App pausieren") {
             PackageManagerCompat.getUnusedAppRestrictionsStatus(app).get(5, TimeUnit.SECONDS)
-        }.getOrElse { UnusedAppRestrictionsConstants.ERROR }
-        return BackgroundState(restricted, dataStatus, unusedStatus)
+        } ?: UnusedAppRestrictionsConstants.ERROR
+        return BackgroundState(restricted, dataStatus, unusedStatus, errors.joinToString("; ").ifEmpty { null })
     }
 
     /** Eingabe für die Regel aus gespeicherten Einstellungen + aktuellem Android-Status. */

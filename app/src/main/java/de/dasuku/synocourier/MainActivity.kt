@@ -1318,7 +1318,7 @@ private fun BackupScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text("Zielordner innerhalb der NAS-Freigabe", style = MaterialTheme.typography.bodyMedium)
+                        Text("Zielordner innerhalb der NAS-Freigabe:", style = MaterialTheme.typography.bodyMedium)
                         Text(
                             targetPath.ifBlank { "/home" },
                             maxLines = 1,

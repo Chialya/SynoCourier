@@ -250,7 +250,7 @@ private fun BackupScreen() {
         "Über" to 6
     )
     var swipeDistance by remember { mutableStateOf(0f) }
-    val swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() }
+    val swipeThresholdPx = with(LocalDensity.current) { 60.dp.toPx() }
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()

@@ -7,7 +7,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Schriftgröße 1 = 15 sp **immer `FontWeight.Bold`**; Größe 2 = 15 sp normal; Größe 3 = 12 sp (Beschreibungen kleiner).
 - Statusfarben: Grün `#2E7D32`, Rot `#B3261E`, Orange `#B86E00` (`PermOrange`). Akzentgrün Rahmen `#35A853`.
 - Ausgegraute/deaktivierte Zeilen: Alpha 0,45; Symbole bleiben weiß.
-- Navigationsmenü: „Über“ an letzter Position. Icons (Outlined) links: Home, VerifiedUser, Lan, Backup, Restore, Article, Info. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden, Schwelle 60 dp ≈ 1 cm); Seitenwechsel (auch per Menü) gleitet horizontal, 400 ms.
+- Navigationsmenü: „Über“ an letzter Position. Icons (Outlined, `menuIconFor`) links im Menü und in der Seitenüberschrift (`PageTitle`): Home, VerifiedUser, Lan, Backup, Restore, Article, Info. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden, Schwelle 60 dp ≈ 1 cm); Seitenwechsel (auch per Menü) gleitet horizontal, 400 ms.
 
 ## Bearbeiten-Buttons
 - Standard (auch für neue Buttons): 56 × 34 dp, Radius 17 dp, Rahmen 2 dp `#202020`, Hintergrund `#303030`, weißes Symbol 18 dp, kein Text. Maße bleiben konstant, auch bei anderer Symbolgröße. Direkt unter dem zugehörigen Schalter, gleiche Größe wie dieser. Schalter auf dieselbe Größe angeglichen (`StandardSwitchModifier`). Zeilen mit Schalter/Button mind. 40 dp hoch + 8 dp Abstand (Raster 48 dp) (Referenz: Block „Manuell“ auf „Berechtigungen“).

@@ -889,16 +889,7 @@ private fun BackupScreen() {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         menuPages.forEach { (label, page) ->
-                            val menuIcon = when (page) {
-                                1 -> androidx.compose.material.icons.Icons.Outlined.Home
-                                2 -> androidx.compose.material.icons.Icons.Outlined.VerifiedUser
-                                3 -> androidx.compose.material.icons.Icons.Outlined.Lan
-                                4 -> androidx.compose.material.icons.Icons.Outlined.Backup
-                                5 -> androidx.compose.material.icons.Icons.Outlined.Restore
-                                7 -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Article
-                                else -> androidx.compose.material.icons.Icons.Outlined.Info
-                            }
-                            DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(menuIcon, contentDescription = null, tint = Color(0xFF2B2418)) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
+                            DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(menuIconFor(page), contentDescription = null, tint = Color(0xFF2B2418)) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
                 }
@@ -944,10 +935,7 @@ private fun BackupScreen() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (page == 1) {
-                Text(
-                    "Android Backup-App",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-                )
+                PageTitle("Android Backup-App", 1)
                 Text(
                     "Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1071,10 +1059,7 @@ private fun BackupScreen() {
             }
 
         if (page == 3) {
-        Text(
-            "Verbindungen",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-        )
+        PageTitle("Verbindungen", 3)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1300,10 +1285,7 @@ private fun BackupScreen() {
 
         }
         if (page == 4) {
-        Text(
-            "Backup",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-        )
+        PageTitle("Backup", 4)
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1672,10 +1654,7 @@ private fun BackupScreen() {
 
         }
         if (page == 2) {
-        Text(
-            "App-Berechtigungen",
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-        )
+        PageTitle("App-Berechtigungen", 2)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1945,10 +1924,7 @@ private fun BackupScreen() {
 
         }
         if (page == 5) {
-            Text(
-                "Wiederherstellung",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-            )
+            PageTitle("Wiederherstellung", 5)
             RestoreWizard(config = savedConfig?.takeIf { connectionTestSuccessful })
         }
 
@@ -1957,7 +1933,7 @@ private fun BackupScreen() {
             logStartedAt = BackupLog.startedAt(context)
             flowLogText = FlowLog.read(context)
             val logBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
-            Text("Log", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+            PageTitle("Log", 7)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     logText = BackupLog.read(context)
@@ -2010,10 +1986,7 @@ private fun BackupScreen() {
         }
 
         if (page == 6) {
-            Text(
-                "Über",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-            )
+            PageTitle("Über", 6)
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
@@ -2138,5 +2111,25 @@ private fun BackupScreen() {
                 TextButton(onClick = { showDeletePasswordDialog = false }) { Text("Abbrechen") }
             }
         )
+    }
+}
+
+/** Icon je Seite – gleich im Menü und in der Seitenüberschrift. */
+internal fun menuIconFor(page: Int): androidx.compose.ui.graphics.vector.ImageVector = when (page) {
+    1 -> Icons.Outlined.Home
+    2 -> Icons.Outlined.VerifiedUser
+    3 -> Icons.Outlined.Lan
+    4 -> Icons.Outlined.Backup
+    5 -> Icons.Outlined.Restore
+    7 -> Icons.AutoMirrored.Outlined.Article
+    else -> Icons.Outlined.Info
+}
+
+/** Seitenüberschrift mit Icon links (Schriftgröße 1, fett). */
+@Composable
+internal fun PageTitle(text: String, page: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(menuIconFor(page), contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
     }
 }

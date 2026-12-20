@@ -379,7 +379,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),

@@ -1734,9 +1734,11 @@ private fun BackupScreen() {
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Wiederherstellung (Schreibrechte)", style = MaterialTheme.typography.titleMedium)
+                // Abstände wie Block „Manuell“: Paare eng (0 dp), 8 dp zwischen den Einträgen.
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
                         if (permissionDisplayDefaultSmsAppSelected) 1f else 0.45f
@@ -1745,7 +1747,7 @@ private fun BackupScreen() {
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         Text("Standard SMS-App", style = MaterialTheme.typography.bodyMedium)
                         Text(
@@ -1791,7 +1793,7 @@ private fun BackupScreen() {
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         Text("WRITE_CALL_LOG", style = MaterialTheme.typography.bodyMedium)
                         Text(
@@ -1834,6 +1836,7 @@ private fun BackupScreen() {
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
                 }
                 if (writeCallLogRevocationPending) {
                     Text(

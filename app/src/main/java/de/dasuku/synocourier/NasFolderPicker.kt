@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,13 +55,16 @@ import kotlinx.coroutines.withContext
 @Composable
 fun NasFolderPickerDialog(
     config: BackupConfig,
+    initialPath: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // null = Ebene der Freigaben
-    var currentPath by remember { mutableStateOf<String?>(null) }
+    // Start im zuletzt gewählten Ordner; ist er nicht (mehr) lesbar, Rückfall auf die Freigaben.
+    var currentPath by remember { mutableStateOf(initialPath?.trim()?.trimEnd('/')?.takeIf { it.startsWith("/") && it.length > 1 }) }
+    var startFallbackDone by remember { mutableStateOf(false) }
     var folders by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -73,7 +77,13 @@ fun NasFolderPickerDialog(
         folders = emptyList()
         try {
             folders = withContext(Dispatchers.IO) { BackupManager.listNasFolders(context, config, currentPath) }
+            startFallbackDone = true
         } catch (e: Exception) {
+            if (!startFallbackDone && currentPath != null) {
+                startFallbackDone = true
+                currentPath = null
+                return@LaunchedEffect
+            }
             error = e.message ?: "Ordner konnten nicht geladen werden."
         } finally {
             loading = false
@@ -90,6 +100,7 @@ fun NasFolderPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color(0xFFECE1CE),
         title = { Text("NAS-Zielordner wählen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,14 +182,15 @@ fun NasFolderPickerDialog(
                         TextButton(onClick = { showNewFolder = true }, enabled = !loading) { Text("Neuer Ordner") }
                     }
                 }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Button(
+                        enabled = currentPath != null && !loading,
+                        onClick = { currentPath?.let(onSelect) }
+                    ) { Text("Diesen Ordner verwenden") }
+                }
             }
         },
-        confirmButton = {
-            TextButton(
-                enabled = currentPath != null && !loading,
-                onClick = { currentPath?.let(onSelect) }
-            ) { Text("Diesen Ordner wählen") }
-        },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Abbrechen") }
         }

@@ -1296,24 +1296,27 @@ private fun BackupScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "Zielordner: ${targetPath.ifBlank { "/home" }}",
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        Text("Zielordner innerhalb der NAS-Freigabe", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            targetPath.ifBlank { "/home" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        )
+                    }
                     Box(
                         modifier = Modifier
-                            .size(width = 52.dp, height = 32.dp)
-                            .alpha(if (folderPickerEnabled) 1f else 0.45f)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .width(56.dp)
+                            .height(34.dp)
+                            .alpha(if (folderPickerEnabled) 1f else 0.35f)
+                            .clip(CircleShape)
                             .background(Color(0xFF303030))
-                            .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = folderPickerEnabled) { showNasFolderPicker = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (!folderPickerEnabled) {
@@ -1976,6 +1979,7 @@ private fun BackupScreen() {
         } else {
             NasFolderPickerDialog(
                 config = pickerConfig,
+                initialPath = targetPath,
                 onSelect = { path ->
                     showNasFolderPicker = false
                     // Ordner stammt aus der NAS-Liste und ist damit geprüft: speichern, Verbindungstest bleibt gültig.

@@ -81,6 +81,10 @@ object BackupRuntimeSettings {
             val previous = if (prefs(context).contains(KEY_BACKGROUND_LAST_KNOWN)) prefs(context).getBoolean(KEY_BACKGROUND_LAST_KNOWN, false) else null
             if (previous != result) {
                 FlowLog.event(context, "PRÜFUNG", "Hintergrundvoraussetzungen: ${if (result) "erfüllt" else "fehlen"}")
+                FlowLog.event(
+                    context, "PRÜFUNG",
+                    "Rohwerte: Akku-Einschränkung=${state.backgroundRestricted}, Hintergrunddaten=${state.backgroundDataStatus}, App pausieren=${state.unusedRestrictionsStatus}"
+                )
             }
             prefs(context).edit().putBoolean(KEY_BACKGROUND_LAST_KNOWN, result).apply()
         }

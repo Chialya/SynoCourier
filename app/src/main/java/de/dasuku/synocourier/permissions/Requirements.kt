@@ -38,10 +38,11 @@ data class BackgroundState(
         get() {
             // Ein sicher erkanntes Hindernis gilt sofort; sonst ist jeder unbekannte Wert „nicht ermittelbar“.
             if (backgroundRestricted == true) return false
-            if (backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) return false
+            if (REQUIRE_BACKGROUND_DATA && backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) return false
             if (unusedRestrictionsStatus != null && unusedRestrictionsStatus in BLOCKING_UNUSED_STATES) return false
             if (backgroundRestricted == null) return null
-            if (backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED &&
+            if (REQUIRE_BACKGROUND_DATA &&
+                backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED &&
                 backgroundDataStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED
             ) return null
             return if (unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
@@ -49,7 +50,10 @@ data class BackgroundState(
             ) true else null
         }
 
-    private companion object {
+    companion object {
+        /** Vorübergehend aus (Entscheidung D): Hintergrunddaten sind keine Pflicht für das automatische Backup. */
+        const val REQUIRE_BACKGROUND_DATA = false
+
         val BLOCKING_UNUSED_STATES = setOf(
             UnusedAppRestrictionsConstants.API_30_BACKPORT,
             UnusedAppRestrictionsConstants.API_30,

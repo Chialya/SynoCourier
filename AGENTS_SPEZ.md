@@ -19,7 +19,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Backupüberblick: WhatsApp deaktiviert mit rotem X, solange kein WhatsApp-Backup existiert.
 
 ## Berechtigungen: Pflicht vs. optional
-- Pflicht: SMS nur bei aktivem SMS-Modul; Anrufliste nur bei aktivem Anruflisten-Modul; Exaktalarm nur im Modus Exaktzeit; lokales Netzwerk (ab Android 17), Hintergrundnutzung, Hintergrunddaten, keine Auto-Pausierung immer.
+- Pflicht: SMS nur bei aktivem SMS-Modul; Anrufliste nur bei aktivem Anruflisten-Modul; Exaktalarm nur im Modus Exaktzeit; lokales Netzwerk (ab Android 17), Hintergrundnutzung, keine Auto-Pausierung immer. Hintergrunddaten: vorübergehend KEINE Pflicht (`REQUIRE_BACKGROUND_DATA=false`, Entscheidung D 20.12.), Anzeige bleibt.
 - Benachrichtigungen immer optional, dürfen Zeitplan nie sperren.
 - Nicht zuverlässig ermittelter Pflichtwert (`null`) gilt in der UI als nicht erfüllt, im Worker/Scheduler gilt der zuletzt sicher ermittelte Wert (Timeout im Doze ist kein Nein). Worker prüft bei Fehlen nach 5 s erneut, dann 1 WorkManager-Retry (15 min); erst danach gilt es als fehlend und die Kette bricht nie lautlos ab: Benachrichtigung + Protokoll, bei fehlender Voraussetzung Benachrichtigung + Protokoll und nächster Lauf wird trotzdem eingeplant. UI setzt aber während der ersten Prüfung nicht voreilig aus. Hintergrundvoraussetzungen beim App-Start und bei `ON_RESUME` prüfen (gemeinsame Funktion in `BackupRuntimeSettings`). Auffälligkeiten im Hintergrund stehen als Hinweis (`recordNotice`) auf der Startseite unter „Zuletzt“, bleiben nach erfolgreichem Backup erhalten und werden nur per „Hinweis ausblenden“ gelöscht.
 

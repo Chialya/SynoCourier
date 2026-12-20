@@ -879,7 +879,7 @@ private fun BackupScreen() {
                 // Richtung nach Menü-Reihenfolge: vorwärts von rechts herein, rückwärts von links.
                 val forward = menuPages.indexOfFirst { it.second == targetState } >
                     menuPages.indexOfFirst { it.second == initialState }
-                val spec = tween<IntOffset>(durationMillis = 350)
+                val spec = tween<IntOffset>(durationMillis = 400)
                 (slideInHorizontally(spec) { width -> if (forward) width else -width })
                     .togetherWith(slideOutHorizontally(spec) { width -> if (forward) -width else width })
             },

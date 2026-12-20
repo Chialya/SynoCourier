@@ -524,6 +524,27 @@ private fun BackupScreen() {
         lifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
     }
+    // Ergebnisse von Worker-Läufen (geplant/Exaktzeit) sofort übernehmen, ohne App-Neustart.
+    var externalBackupRunning by remember { mutableStateOf(RunCoordinator.running() == RunCoordinator.BACKUP) }
+    DisposableEffect(Unit) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            lastRunAt = BackupRuntimeSettings.lastRunAt(context)
+            lastRunOk = BackupRuntimeSettings.lastRunOk(context)
+            noticeText = BackupRuntimeSettings.noticeText(context)
+            noticeAt = BackupRuntimeSettings.noticeAt(context)
+            dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+            if (!busy) status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+            logText = BackupLog.read(context)
+        }
+        BackupRuntimeSettings.registerChangeListener(context, listener)
+        onDispose { BackupRuntimeSettings.unregisterChangeListener(context, listener) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            externalBackupRunning = RunCoordinator.running() == RunCoordinator.BACKUP
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
@@ -1769,21 +1790,22 @@ private fun BackupScreen() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Status", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                val backupRunning = busy || externalBackupRunning
                 // Feste Höhe: Fortschrittsfeld bleibt immer eingeplant (unsichtbar im Leerlauf).
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().alpha(if (busy) 1f else 0f),
+                        modifier = Modifier.fillMaxWidth().alpha(if (backupRunning) 1f else 0f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         OperationProgressPanel(
                             title = "Backup läuft",
-                            stage = if (busy) backupProgressDetail else "",
-                            counter = if (busy) backupProgressPhase else "",
-                            fraction = if (busy) backupProgressFraction else 0f
+                            stage = if (backupRunning) backupProgressDetail else "",
+                            counter = if (backupRunning) backupProgressPhase else "",
+                            fraction = if (backupRunning) backupProgressFraction else 0f
                         )
                     }
-                    if (!busy) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!backupRunning) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (lastRunAt > 0L) {
                             Text(
                                 buildAnnotatedString {
@@ -1807,10 +1829,10 @@ private fun BackupScreen() {
                 }
                 Button(
                     onClick = { runBackupNow() },
-                    enabled = nasConfigValid && !busy,
+                    enabled = nasConfigValid && !busy && !externalBackupRunning,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (busy) "Bitte warten ..." else "Jetzt sichern")
+                    Text(if (busy || externalBackupRunning) "Bitte warten ..." else "Jetzt sichern")
                 }
             }
         }

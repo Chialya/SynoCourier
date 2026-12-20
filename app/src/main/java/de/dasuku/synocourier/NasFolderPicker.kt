@@ -1,27 +1,32 @@
 package de.dasuku.synocourier
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,16 +42,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.activity.compose.BackHandler
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.SynologyFileStationClient.RemoteEntry
@@ -54,9 +57,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val PickerBackground = Color(0xFFECE1CE)
+private val PickerBorder = Color(0xFFD2C5B1)
+private val PillShape = RoundedCornerShape(50)
+
 /**
- * Zielordner-Auswahl auf der NAS (FileStation): oberste Ebene = Freigaben,
- * Antippen öffnet die nächste Ebene, „Diesen Ordner wählen" übernimmt den aktuellen Pfad.
+ * Zielordner-Auswahl auf der NAS (FileStation), gestaltet wie die Android-Ordnerauswahl:
+ * Titel, Pfadleiste mit festem „NAS“-Feld (lange Pfade schieben sich links darunter),
+ * Ordnerliste, Plus-Button für neuen Ordner, unten „Abbrechen“ / „OK“.
+ * Oberste Ebene = Freigaben; „OK“ übernimmt den aktuell geöffneten Ordner.
  */
 @Composable
 fun NasFolderPickerDialog(
@@ -67,8 +76,7 @@ fun NasFolderPickerDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // null = Ebene der Freigaben
-    // Start im zuletzt gewählten Ordner; ist er nicht (mehr) lesbar, Rückfall auf die Freigaben.
+    // null = Ebene der Freigaben. Start im zuletzt gewählten Ordner; ist er nicht (mehr) lesbar, Rückfall auf die Freigaben.
     var currentPath by remember { mutableStateOf(initialPath?.trim()?.trimEnd('/')?.takeIf { it.startsWith("/") && it.length > 1 }) }
     var startFallbackDone by remember { mutableStateOf(false) }
     var folders by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
@@ -98,28 +106,26 @@ fun NasFolderPickerDialog(
 
     fun goUp() {
         val path = currentPath ?: return
-        val parent = path.substringBeforeLast('/', "")
-        currentPath = parent.ifEmpty { null }
+        currentPath = path.substringBeforeLast('/', "").ifEmpty { null }
     }
 
     BackHandler(enabled = currentPath != null) { goUp() }
 
-    // Eigener Dialog statt AlertDialog: dessen feste Abstände um den Button-Bereich waren zu groß.
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFFECE1CE), tonalElevation = 6.dp) {
-            Column(
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Pfad als Titel (fett, 20 sp), keine eigene Überschrift.
+        Surface(shape = RoundedCornerShape(28.dp), color = PickerBackground, tonalElevation = 6.dp) {
+            Column(modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)) {
                 Text(
-                    currentPath?.trimStart('/')?.replace("/", " › ") ?: "Freigaben",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    "Ordner auswählen",
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
-                HorizontalDivider()
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)) {
+                Spacer(Modifier.height(16.dp))
+                Breadcrumb(currentPath = currentPath, onNavigate = { currentPath = it })
+                Spacer(Modifier.height(8.dp))
+
+                // Feste Höhe: der Dialog springt beim Wechseln der Ordner nicht.
+                Box(modifier = Modifier.fillMaxWidth().height(380.dp)) {
                     when {
                         loading -> CircularProgressIndicator(
                             modifier = Modifier.size(28.dp).align(Alignment.Center),
@@ -127,90 +133,160 @@ fun NasFolderPickerDialog(
                         )
                         error.isNotEmpty() -> Text(
                             "Fehler: $error",
+                            modifier = Modifier.padding(horizontal = 24.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )
-                        else -> LazyColumn {
-                            if (currentPath != null) {
-                                item {
-                                    FolderRow(name = "..", showChevron = false) { goUp() }
-                                }
-                            }
-                            if (folders.isEmpty()) {
-                                item {
-                                    Text(
-                                        "Keine Unterordner.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 10.dp)
-                                    )
-                                }
-                            }
-                            items(folders, key = { it.path }) { folder ->
-                                FolderRow(name = folder.name, showChevron = true) { currentPath = folder.path }
-                            }
-                        }
-                    }
-                }
-                if (currentPath != null) {
-                    if (showNewFolder) {
-                        OutlinedTextField(
-                            value = newFolderName,
-                            onValueChange = { newFolderName = it },
-                            label = { Text("Name des neuen Ordners") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = {}),
-                            modifier = Modifier.fillMaxWidth()
+                        folders.isEmpty() -> Text(
+                            "Keine Unterordner.",
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { showNewFolder = false; newFolderName = "" }) { Text("Abbrechen") }
-                            TextButton(
-                                enabled = newFolderName.isNotBlank() && !loading,
-                                onClick = {
-                                    val parent = currentPath ?: return@TextButton
-                                    scope.launch {
-                                        loading = true
-                                        try {
-                                            val created = withContext(Dispatchers.IO) {
-                                                BackupManager.createNasFolder(context, config, parent, newFolderName)
-                                            }
-                                            showNewFolder = false
-                                            newFolderName = ""
-                                            currentPath = created
-                                        } catch (e: Exception) {
-                                            error = e.message ?: "Ordner konnte nicht angelegt werden."
-                                            loading = false
-                                        }
-                                    }
-                                }
-                            ) { Text("Anlegen") }
+                        else -> LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                            items(folders, key = { it.path }) { folder ->
+                                FolderRow(name = folder.name) { currentPath = folder.path }
+                            }
                         }
-                    } else {
-                        TextButton(onClick = { showNewFolder = true }, enabled = !loading) {
-                            Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Neuer Ordner")
+                    }
+                    // Plus-Button für einen neuen Ordner (nicht auf der Ebene der Freigaben).
+                    if (currentPath != null && !loading) {
+                        FloatingActionButton(
+                            onClick = { showNewFolder = true },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 8.dp),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "Neuer Ordner")
                         }
                     }
                 }
-                Button(
-                    enabled = currentPath != null && !loading,
-                    onClick = { currentPath?.let(onSelect) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Diesen Ordner verwenden") }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Abbrechen") }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        enabled = currentPath != null && !loading,
+                        onClick = { currentPath?.let(onSelect) }
+                    ) { Text("OK") }
+                }
             }
+        }
+    }
+
+    if (showNewFolder) {
+        AlertDialog(
+            onDismissRequest = { showNewFolder = false; newFolderName = "" },
+            containerColor = PickerBackground,
+            title = { Text("Neuer Ordner") },
+            text = {
+                OutlinedTextField(
+                    value = newFolderName,
+                    onValueChange = { newFolderName = it },
+                    label = { Text("Ordnername") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newFolderName.isNotBlank(),
+                    onClick = {
+                        val parent = currentPath ?: return@TextButton
+                        val name = newFolderName
+                        showNewFolder = false
+                        newFolderName = ""
+                        scope.launch {
+                            loading = true
+                            try {
+                                currentPath = withContext(Dispatchers.IO) {
+                                    BackupManager.createNasFolder(context, config, parent, name)
+                                }
+                            } catch (e: Exception) {
+                                error = e.message ?: "Ordner konnte nicht angelegt werden."
+                                loading = false
+                            }
+                        }
+                    }
+                ) { Text("Anlegen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewFolder = false; newFolderName = "" }) { Text("Abbrechen") }
+            }
+        )
+    }
+}
+
+/**
+ * Pfadleiste: festes Feld „NAS“ links, rechts daneben die Pfadteile. Ist der Pfad zu lang,
+ * wird ans Ende gescrollt, der Anfang schiebt sich unter das „NAS“-Feld. Antippen springt zur Ebene.
+ */
+@Composable
+private fun Breadcrumb(currentPath: String?, onNavigate: (String?) -> Unit) {
+    val segments = currentPath?.trimStart('/')?.split('/')?.filter { it.isNotEmpty() }.orEmpty()
+    val scrollState = rememberScrollState()
+    LaunchedEffect(currentPath, scrollState.maxValue) { scrollState.animateScrollTo(scrollState.maxValue) }
+
+    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Platz für das darüberliegende „NAS“-Feld.
+            Spacer(Modifier.width(76.dp))
+            segments.forEachIndexed { index, segment ->
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val last = index == segments.lastIndex
+                Text(
+                    segment,
+                    modifier = Modifier
+                        .clickable(enabled = !last) { onNavigate("/" + segments.take(index + 1).joinToString("/")) }
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (last) FontWeight.Bold else FontWeight.Normal),
+                    color = if (last) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+        // Festes „NAS“-Feld; deckt den nach links geschobenen Pfadanfang ab.
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .background(PickerBackground)
+                .padding(end = 4.dp)
+        ) {
+            Text(
+                "NAS",
+                modifier = Modifier
+                    .clip(PillShape)
+                    .border(1.dp, PickerBorder, PillShape)
+                    .clickable { onNavigate(null) }
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (segments.isEmpty()) FontWeight.Bold else FontWeight.Normal
+                ),
+                color = if (segments.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
 
 @Composable
-private fun FolderRow(name: String, showChevron: Boolean, onClick: () -> Unit) {
+private fun FolderRow(name: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -218,10 +294,7 @@ private fun FolderRow(name: String, showChevron: Boolean, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyLarge
         )
-        if (showChevron) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }

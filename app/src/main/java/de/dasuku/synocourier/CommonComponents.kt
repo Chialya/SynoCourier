@@ -243,11 +243,19 @@ internal fun formatTimestamp(timestamp: Long): String =
 
 
 @Composable
-internal fun OperationProgressPanel(title: String, stage: String, counter: String, fraction: Float) {
-    CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
-    Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun OperationProgressPanel(
+    title: String,
+    stage: String,
+    counter: String,
+    fraction: Float,
+    // false: Ladekreis, Titel und Phase unsichtbar (Platz bleibt), Fortschrittsbalken bleibt sichtbar.
+    headerVisible: Boolean = true
+) {
+    val headerAlpha = if (headerVisible) 1f else 0f
+    CircularProgressIndicator(modifier = Modifier.size(58.dp).alpha(headerAlpha), strokeWidth = 5.dp, color = Color(0xFF2685B8))
+    Text(title, modifier = Modifier.alpha(headerAlpha), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     // Feste Höhe: immer genau 2 Zeilen, längere Pfade werden gekürzt, damit das Feld nicht springt.
-    Text(stage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(stage, modifier = Modifier.fillMaxWidth().alpha(headerAlpha), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         // Einzeilig: ein langer Zähler darf nicht umbrechen, sonst springt die Blockhöhe.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

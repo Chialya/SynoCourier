@@ -1865,15 +1865,17 @@ private fun BackupScreen() {
                 // Feste Höhe: Fortschrittsfeld bleibt immer eingeplant (unsichtbar im Leerlauf).
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().alpha(if (backupRunning) 1f else 0f),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        // Fortschrittsbalken dauerhaft sichtbar (im Leerlauf leer, 0 %).
                         OperationProgressPanel(
                             title = "Backup läuft",
                             stage = if (backupRunning) backupProgressDetail else "",
                             counter = if (backupRunning) backupProgressPhase else "",
-                            fraction = if (backupRunning) backupProgressFraction else 0f
+                            fraction = if (backupRunning) backupProgressFraction else 0f,
+                            headerVisible = backupRunning
                         )
                     }
                     if (!backupRunning) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1892,6 +1894,9 @@ private fun BackupScreen() {
                         }
                         Text(
                             status.ifBlank { "Noch kein Backup ausgeführt." },
+                            // Begrenzt, damit der Text nicht in den dauerhaft sichtbaren Fortschrittsbalken ragt.
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
                             color = if (lastRunAt > 0L && !lastRunOk) Color(0xFFB3261E)
                             else MaterialTheme.colorScheme.onSurfaceVariant

@@ -56,9 +56,9 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 
 ## Signal-Backup
 - Vor Abgleich `SignalBackups` auflisten; fehlenden Unterordner `files` anlegen und verifizieren; Abbruch, wenn `files` eine Datei ist. DSM-Auth-Fehler von FileStation-Fehlern (z. B. 408) unterscheiden.
-- Retention (nicht vereinfachen; Löschen erst nach Transfer + Verifikation, bei Fehlern alles behalten):
-  - Fall A – beide lokalen Backups vom selben Tag: beide auf NAS; vorherigen Backup-Tag behalten; ältere Tage entfernen. Max. zwei Tage, max. zwei Backups pro Tag.
-  - Fall B – unterschiedliche Tage: genau diese beiden Tage vollständig aktualisieren, ältere NAS-Daten entfernen.
+- Ablauf (Entscheidung D, 20.12.): 1) Schnellprüfung: Nachrichtenordner-Namen Handy/NAS + Anzahl/Größe von `files` (Android-Metadaten / DSM DirSize) gleich → fertig. 2) Fehlende Nachrichtenordner hochladen (unter `.partial-…`, nach Upload umbenennen). 3) `files` gezielt: nur Unterordner neu oder geändert seit letztem erfolgreichem Lauf (Änderungsdatum, 1 h Puffer); ohne gespeicherten Stand direkt 4. Danach Statistik erneut; gleich → fertig. 4) Sonst vollständiger Abgleich aller Unterordner in beide Richtungen. 5) Rotation: NAS behält genau die (2) Nachrichtenordner des Handys.
+- Sicherheit: Löschen erst nach Upload + Prüfung bzw. erneuter lokaler Prüfung; ohne genau 2 lokale Nachrichtenordner oder bei leerem `files` Abbruch ohne Änderungen. Stand (Startzeit) nur nach komplett erfolgreichem Lauf speichern.
+- Signal schreibt gerade (letzte Änderung < 5 min): Signal auslassen, Rest sichern, einmaliger Nachlauf nach 5 min; schreibt Signal dann noch → Fehlermeldung, kein weiterer Versuch.
 
 ## Wiederherstellungsassistent (7 Seiten, 7 Fortschrittssegmente)
 1. Modul: vier Karten (WhatsApp sichtbar, deaktiviert). Nicht gewählt `#ECE1CE` + Rahmen 1 dp `#D2C5B1`; gewählt `#E4EAD9` + Rahmen 2 dp `#35A853`. Elevation 2 dp, keine Innenschatten, kein Hinweistext.

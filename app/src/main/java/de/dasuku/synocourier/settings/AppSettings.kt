@@ -26,6 +26,8 @@ object AppSettings {
     private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
     private const val KEY_REQUESTED_RUNTIME_PERMISSIONS = "requested_runtime_permissions"
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
+    private const val KEY_SIGNAL_LAST_SUCCESS_PREFIX = "last_success_at:"
+    private const val KEY_SIGNAL_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
     private const val KEY_SCHEDULE_CHARGING = "schedule_require_charging"
@@ -120,4 +122,16 @@ object AppSettings {
         signalSync(context).getString(KEY_LAST_SYNCED_SIGNAL_PREFIX + basePath, null)
     fun setLastSyncedSignalBackup(context: Context, basePath: String, backupName: String) =
         signalSync(context).edit().putString(KEY_LAST_SYNCED_SIGNAL_PREFIX + basePath, backupName).apply()
+
+    /** Startzeit des letzten vollständig erfolgreichen Signal-Abgleichs (Referenz für „geänderte Unterordner“), null = unbekannt. */
+    fun signalLastSuccessAt(context: Context, basePath: String): Long? =
+        signalSync(context).getLong(KEY_SIGNAL_LAST_SUCCESS_PREFIX + basePath, 0L).takeIf { it > 0L }
+    fun setSignalLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
+        signalSync(context).edit().putLong(KEY_SIGNAL_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
+
+    /** Zeitpunkt, zu dem wegen „Signal schreibt gerade“ ein Nachlauf geplant wurde (0 = keiner offen). */
+    fun signalRetryScheduledAt(context: Context): Long =
+        signalSync(context).getLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, 0L)
+    fun setSignalRetryScheduledAt(context: Context, timeMillis: Long) =
+        signalSync(context).edit().putLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, timeMillis).apply()
 }

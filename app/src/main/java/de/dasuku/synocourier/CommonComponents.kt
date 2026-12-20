@@ -178,8 +178,8 @@ internal fun DashboardStatusCard(title: String, detail: String, ok: Boolean, onC
     }
 }
 
-/** Orange für „nicht benötigt“ (#FFA64D). */
-internal val PermOrange = Color(0xFFFFA64D)
+/** Orange für „nicht benötigt“ (#B86E00, besser lesbar auf Block-Hintergrund). */
+internal val PermOrange = Color(0xFFB86E00)
 
 /**
  * Status eines Rechts: grün = benötigt und erteilt, rot = benötigt und fehlt,

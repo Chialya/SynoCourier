@@ -5,7 +5,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 ## UI-Grundlagen
 - Compose / Material 3. App-Hintergrund `#FFF8F1`, Boxen `#ECE1CE`, Schatten (Elevation) 4 dp + Rahmen 1 dp `#D2C5B1`; Auswahlkarten innerhalb von Boxen 2 dp. App-Bar + Statusleiste `#B1E9FC`, App-Bar statisch, Titel zentriert 24 sp.
 - Schriftgröße 1 = 15 sp **immer `FontWeight.Bold`**; Größe 2 = 15 sp normal; Größe 3 = 12 sp (Beschreibungen kleiner).
-- Statusfarben: Grün `#2E7D32`, Rot `#B3261E`, Orange `#B26A00`. Akzentgrün Rahmen `#35A853`.
+- Statusfarben: Grün `#2E7D32`, Rot `#B3261E`, Orange `#B86E00` (`PermOrange`). Akzentgrün Rahmen `#35A853`.
 - Ausgegraute/deaktivierte Zeilen: Alpha 0,45; Symbole bleiben weiß.
 - Navigationsmenü: „Über“ an letzter Position. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden, Schwelle 60 dp ≈ 1 cm); Seitenwechsel (auch per Menü) gleitet horizontal, 400 ms.
 

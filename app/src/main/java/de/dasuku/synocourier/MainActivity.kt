@@ -1256,7 +1256,7 @@ private fun BackupScreen() {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Einstellungen", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Text(
@@ -1302,7 +1302,8 @@ private fun BackupScreen() {
                             targetPath.ifBlank { "/home" },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Box(
@@ -1370,14 +1371,11 @@ private fun BackupScreen() {
                         style = MaterialTheme.typography.bodyMedium)
                     Box(
                         modifier = Modifier
-                            .size(width = 52.dp, height = 32.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .width(56.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
                             .background(Color(0xFF303030))
-                            .border(
-                                2.dp,
-                                Color(0xFF202020),
-                                androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-                            )
+                            .border(2.dp, Color(0xFF202020), CircleShape)
                             .clickable(enabled = nasConfigValid) {
                                 val hour = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 3
                                 val minute = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
@@ -1406,7 +1404,7 @@ private fun BackupScreen() {
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Uhrzeit ändern", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Edit, contentDescription = "Uhrzeit ändern", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
 

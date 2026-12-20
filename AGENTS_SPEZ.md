@@ -10,7 +10,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Navigationsmenü: „Über“ an letzter Position. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden).
 
 ## Bearbeiten-Buttons
-- Standard (auch für neue Buttons): 56 × 34 dp, Radius 17 dp, Rahmen 2 dp `#202020`, Hintergrund `#303030`, weißes Symbol 18 dp, kein Text. Maße bleiben konstant, auch bei anderer Symbolgröße. Direkt unter dem zugehörigen Schalter, gleiche Größe wie dieser.
+- Standard (auch für neue Buttons): 56 × 34 dp, Radius 17 dp, Rahmen 2 dp `#202020`, Hintergrund `#303030`, weißes Symbol 18 dp, kein Text. Maße bleiben konstant, auch bei anderer Symbolgröße. Direkt unter dem zugehörigen Schalter, gleiche Größe wie dieser. Zeilenabstand zwischen Einträgen mit Schalter/Button 8 dp (Referenz: Block „Manuell“ auf „Berechtigungen“).
 - Ausnahme Ordner-Bearbeiten-Button im Backup-Modulblock: 52 × 32 dp, Radius 16 dp, Symbol 20 dp (entspricht Button unter „Einstellungen“).
 
 ## Startseite

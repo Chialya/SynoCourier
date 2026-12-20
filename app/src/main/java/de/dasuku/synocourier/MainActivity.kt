@@ -458,6 +458,7 @@ private fun BackupScreen() {
 
     LaunchedEffect(Unit) {
         FlowLog.event(context, "APP", "App gestartet")
+        FlowLog.event(context, "SYSTEM", de.dasuku.synocourier.backup.SystemDiagnostics.describe(context))
         refreshPermissionStatus()
         refreshBackgroundRequirements()
     }

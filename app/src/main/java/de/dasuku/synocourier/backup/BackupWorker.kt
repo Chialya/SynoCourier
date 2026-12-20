@@ -16,6 +16,14 @@ class BackupWorker(
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
         FlowLog.event(app, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
         if (scheduled) {
+            val planned = BackupRuntimeSettings.plannedAt(app)
+            if (planned > 0L) {
+                val delayMin = (System.currentTimeMillis() - planned) / 60000
+                FlowLog.event(app, "WORKER", "Geplant: ${java.time.Instant.ofEpochMilli(planned).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)}, Verzögerung: $delayMin min")
+            }
+        }
+        FlowLog.event(app, "SYSTEM", SystemDiagnostics.describe(app))
+        if (scheduled) {
             // Ausgeschaltet: Kette endet hier bewusst.
             if (!BackupRuntimeSettings.isAutoEnabled(app)) return Result.success()
             if (!BackupScheduler.updateSuspension(app)) {

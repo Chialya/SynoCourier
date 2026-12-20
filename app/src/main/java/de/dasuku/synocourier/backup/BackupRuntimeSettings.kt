@@ -25,6 +25,7 @@ object BackupRuntimeSettings {
     private const val KEY_AUTO_SUSPENDED = "auto_suspended"
     private const val KEY_SCHEDULE_TOGGLE = "schedule_toggle"
     private const val KEY_LAST_RUN_AT = "last_run_at"
+    private const val KEY_PLANNED_AT = "planned_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
     private const val KEY_NOTICE_AT = "notice_at"
@@ -173,6 +174,13 @@ object BackupRuntimeSettings {
             .putBoolean(KEY_LAST_RUN_OK, ok)
             .putString(KEY_LAST_RUN_MESSAGE, message)
             .apply()
+    }
+
+    /** Geplanter Startzeitpunkt des nächsten Laufs (für die Verzögerungsanzeige im Log). */
+    fun plannedAt(context: Context): Long = prefs(context).getLong(KEY_PLANNED_AT, 0L)
+
+    fun setPlannedAt(context: Context, epochMillis: Long) {
+        prefs(context).edit().putLong(KEY_PLANNED_AT, epochMillis).apply()
     }
 
     fun lastRunAt(context: Context): Long =

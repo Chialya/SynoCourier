@@ -152,6 +152,7 @@ object BackupScheduler {
                 val manager = WorkManager.getInstance(app)
                 dailyNames.forEach { manager.cancelUniqueWork(it) }
             }
+            BackupRuntimeSettings.setPlannedAt(app, target.toInstant().toEpochMilli())
             FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant (Exaktzeit/AlarmManager): $target")
             return
         }
@@ -167,7 +168,8 @@ object BackupScheduler {
         ).result.get()
         BackupRuntimeSettings.setScheduleToggle(app, nextIndex)
         val modeNote = if (AppSettings.isExactMode(app)) " (Exaktzeit gewählt, Freigabe fehlt → WorkManager)" else ""
-        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target$modeNote")
+        BackupRuntimeSettings.setPlannedAt(app, target.toInstant().toEpochMilli())
+        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target$modeNote (Android startet frühestens dann, Wartezeit ${delayMillis / 60000} min)")
     }
 
     /** Vom [ExactAlarmReceiver]: geplanten Lauf sofort über den Worker starten. */

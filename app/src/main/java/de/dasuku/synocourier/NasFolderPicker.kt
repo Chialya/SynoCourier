@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -101,15 +104,17 @@ fun NasFolderPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFFECE1CE),
-        title = { Text("NAS-Zielordner wählen") },
+        // Pfad als Titel (Titelgröße, fett), keine eigene Überschrift.
+        title = {
+            Text(
+                currentPath?.trimStart('/')?.replace("/", " › ") ?: "Freigaben",
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    currentPath?.trimStart('/')?.replace("/", " › ") ?: "Freigaben",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
                 HorizontalDivider()
                 Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)) {
                     when {
@@ -179,15 +184,18 @@ fun NasFolderPickerDialog(
                             ) { Text("Anlegen") }
                         }
                     } else {
-                        TextButton(onClick = { showNewFolder = true }, enabled = !loading) { Text("Neuer Ordner") }
+                        TextButton(onClick = { showNewFolder = true }, enabled = !loading) {
+                            Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Neuer Ordner")
+                        }
                     }
                 }
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Button(
-                        enabled = currentPath != null && !loading,
-                        onClick = { currentPath?.let(onSelect) }
-                    ) { Text("Diesen Ordner verwenden") }
-                }
+                Button(
+                    enabled = currentPath != null && !loading,
+                    onClick = { currentPath?.let(onSelect) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Diesen Ordner verwenden") }
             }
         },
         confirmButton = {},

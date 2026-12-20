@@ -140,7 +140,7 @@ internal fun BackgroundSettingsSection(
     val backgroundDataColor = when (backgroundDataStatus) {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED -> green
-        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> red
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> PermOrange // vorübergehend keine Pflicht
         else -> amber
     }
 

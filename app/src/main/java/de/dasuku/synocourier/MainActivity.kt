@@ -335,6 +335,7 @@ private fun BackupScreen() {
     var targetPath by remember {
         mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     }
+    var showNasFolderPicker by remember { mutableStateOf(false) }
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
     val initialSchedule = remember { AppSettings.schedule(context) }
@@ -628,7 +629,7 @@ private fun BackupScreen() {
         passwordInput = ""
         passwordFocused = false
         passwordVisible = false
-        targetPath = ""
+        targetPath = "/home"
                 certPin = ""
         acceptSelfSignedCertificates = false
         hourText = "3"
@@ -1267,20 +1268,39 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
-                    value = targetPath,
-                    onValueChange = { targetPath = it },
-                    label = { Text("Zielordner innerhalb der NAS-Freigabe") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                        if (!focusState.isFocused) {
-                            if (targetPath.isBlank()) targetPath = "/home"
-                            onNasFieldFocusLost()
-                        }
+                val folderPickerEnabled = nasConfigValid && !hasUnsavedNasChanges() && !busy
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Zielordner: ${targetPath.ifBlank { "/home" }}",
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = 52.dp, height = 32.dp)
+                            .alpha(if (folderPickerEnabled) 1f else 0.45f)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .background(Color(0xFF303030))
+                            .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .clickable(enabled = folderPickerEnabled) { showNasFolderPicker = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                )
+                }
+                if (!folderPickerEnabled) {
+                    Text(
+                        "Auswahl nach erfolgreichem Verbindungstest möglich.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().alpha(
                         if (!autoBackupAvailability.isAvailable) 0.45f else 1f
@@ -1925,6 +1945,31 @@ private fun BackupScreen() {
             }
         }
     }
+    }
+
+    if (showNasFolderPicker) {
+        val pickerConfig = savedConfig
+        if (pickerConfig == null) {
+            showNasFolderPicker = false
+        } else {
+            NasFolderPickerDialog(
+                config = pickerConfig,
+                onSelect = { path ->
+                    showNasFolderPicker = false
+                    // Ordner stammt aus der NAS-Liste und ist damit geprüft: speichern, Verbindungstest bleibt gültig.
+                    val updated = pickerConfig.copy(targetPath = path)
+                    try {
+                        securityText = CredentialVault.save(context, updated)
+                        savedConfig = updated
+                        targetPath = path
+                        FlowLog.event(context, "EINSTELLUNG", "NAS-Zielordner gewählt: $path")
+                    } catch (e: Exception) {
+                        nasFeedback = "Fehler: " + (e.message ?: "Zielordner konnte nicht gespeichert werden.")
+                    }
+                },
+                onDismiss = { showNasFolderPicker = false }
+            )
+        }
     }
 
     if (showResetNasDialog) {

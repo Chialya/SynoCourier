@@ -38,7 +38,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Chip „Berechtigungen fehlen“ (rot) rechts neben „Empfohlen“ (grün), wenn Pflichtrechte fehlen.
 - Auto-Backup-Freigabe zentral `BackupRuntimeSettings.evaluateAutoBackupAvailability` (mind. ein Modul aktiv + alle Pflichtvoraussetzungen; Sperrgrund wird mitgeführt). UI, Scheduler, Worker nutzen dasselbe Ergebnis. Bei Sperre: Zeile „Automatisches Backup“ ausgegraut, gespeicherter Schalter unverändert, geplante Termine führen kein Backup aus (Worker prüft selbst, benachrichtigt, plant nächsten Termin); nach Behebung setzt es ohne App-Öffnen automatisch fort. Abgleich Zeitplan ↔ Freigabe nur in `BackupScheduler.reconcile`. Zusätzliche UI-Sperren (ungültige NAS-Konfig, laufender Vorgang) ändern die fachliche Freigabe nicht.
 - Hinweis „Zeitplan: aktiviert – es wird nicht geladen“, wenn „Nur während des Ladens“ aktiv und nicht geladen wird.
-- Signal-Schalter nur aktivierbar, wenn Pfad auf `SignalBackups` endet. Platzhalter: „Gib den Pfad für den Ordner SignalBackups an.“ Zielordnerfeld erhält `/home` nur wenn leer.
+- Signal-Schalter nur aktivierbar, wenn Pfad auf `SignalBackups` endet. Platzhalter: „Gib den Pfad für den Ordner SignalBackups an.“ NAS-Zielordner (Standard `/home`) nur per Ordner-Dialog wählbar (Freigaben → Unterordner, „Neuer Ordner“), erst nach erfolgreichem Verbindungstest; Auswahl wird sofort gespeichert, Verbindungstest bleibt gültig.
 - Statusblock: keine technische Schrittliste; kurze Ergebniszeile (SMS/Anrufliste Gesamtzahlen, Signal knapp: Nachrichten-Backup + Abgleich „Files“).
 - Schalter „Fortlaufendes Backup“ im Block „Einstellungen“ (siehe SMS/Anrufliste).
 

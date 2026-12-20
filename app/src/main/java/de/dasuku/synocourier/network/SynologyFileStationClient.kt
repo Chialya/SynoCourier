@@ -262,6 +262,53 @@ class SynologyFileStationClient(private val context: Context, private val config
         }
     }
 
+    /** Freigegebene Ordner der NAS (oberste Ebene für die Zielordner-Auswahl). */
+    fun listShares(): List<RemoteEntry> {
+        requireSession()
+        return listFolderEntries("Freigaben auflisten", "list_share", emptyList(), "shares")
+    }
+
+    /** Nur Unterordner eines NAS-Ordners, ohne Dateien und Größen (für die Zielordner-Auswahl). */
+    fun listSubfolders(folder: String): List<RemoteEntry> {
+        requireSession()
+        return listFolderEntries("Ordner auflisten", "list", listOf("folder_path" to folder, "filetype" to "dir"), "files")
+    }
+
+    private fun listFolderEntries(
+        action: String,
+        method: String,
+        params: List<Pair<String, String>>,
+        arrayName: String
+    ): List<RemoteEntry> {
+        val output = mutableListOf<RemoteEntry>()
+        var offset = 0
+        var total = Int.MAX_VALUE
+        while (offset < total) {
+            val response = post(listPath, form(
+                *(listOf(
+                    "api" to "SYNO.FileStation.List", "version" to listVersion.toString(),
+                    "method" to method, "offset" to offset.toString(), "limit" to "500",
+                    "sort_by" to "name"
+                ) + params).toTypedArray()
+            ), logHttp = false)
+            ensureSuccess(response, action)
+            val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
+            val items = data.optJSONArray(arrayName) ?: throw NasException("NAS-Ordnerliste fehlt.", false)
+            total = data.optInt("total", items.length())
+            if (items.length() == 0) break
+            for (i in 0 until items.length()) {
+                val item = items.getJSONObject(i)
+                val name = item.optString("name")
+                val path = item.optString("path")
+                if (name.isBlank() || path.isBlank() || name.startsWith("#") || name.startsWith("@")) continue
+                if (method == "list" && !item.optBoolean("isdir", false)) continue
+                output += RemoteEntry(name, path, true, 0L)
+            }
+            offset += items.length()
+        }
+        return output.sortedBy { it.name.lowercase() }
+    }
+
     fun createFolder(parent: String, name: String) {
         requireSession()
         if (createVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Erstellen von Ordnern.", false)

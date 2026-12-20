@@ -150,6 +150,35 @@ object BackupManager {
         }
     }
 
+    /** Ordnerliste für die Zielordner-Auswahl: `null` = Freigaben, sonst Unterordner von [path]. */
+    fun listNasFolders(context: Context, config: BackupConfig, path: String?): List<SynologyFileStationClient.RemoteEntry> {
+        config.validate()
+        val client = SynologyFileStationClient(context.applicationContext, config, timeoutMs = 15_000)
+        try {
+            client.login()
+            return if (path == null) client.listShares() else client.listSubfolders(path)
+        } finally {
+            client.logoutQuietly()
+        }
+    }
+
+    /** Legt in der Zielordner-Auswahl einen Unterordner an und liefert dessen Pfad. */
+    fun createNasFolder(context: Context, config: BackupConfig, parent: String, name: String): String {
+        config.validate()
+        val cleaned = name.trim()
+        require(cleaned.isNotEmpty() && cleaned != "." && cleaned != ".." && !cleaned.contains('/') && !cleaned.contains('\\')) {
+            "Ungültiger Ordnername."
+        }
+        val client = SynologyFileStationClient(context.applicationContext, config, timeoutMs = 15_000)
+        try {
+            client.login()
+            client.createFolder(parent, cleaned)
+            return "$parent/$cleaned"
+        } finally {
+            client.logoutQuietly()
+        }
+    }
+
     fun normalizeBasePath(path: String): String {
         val cleaned = path.trim().replace('\\', '/').replace(Regex("/+"), "/").trimEnd('/')
         val absolute = if (cleaned.startsWith("/")) cleaned else "/$cleaned"

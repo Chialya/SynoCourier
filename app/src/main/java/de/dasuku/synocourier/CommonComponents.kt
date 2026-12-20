@@ -32,6 +32,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -189,6 +190,14 @@ internal fun permissionColor(granted: Boolean, needed: Boolean): Color = when {
     granted -> Color(0xFF2E7D32)
     else -> Color(0xFFB3261E)
 }
+
+/**
+ * Material-Schalter (52 × 32 dp) auf Standard-Buttongröße 56 × 34 dp:
+ * Layout-Fläche per Innenabstand, Darstellung per Skalierung angeglichen.
+ */
+internal val StandardSwitchModifier: Modifier = Modifier
+    .padding(horizontal = 2.dp, vertical = 1.dp)
+    .scale(34f / 32f)
 
 @Composable
 internal fun PermissionStatusRow(label: String, granted: Boolean, needed: Boolean) {

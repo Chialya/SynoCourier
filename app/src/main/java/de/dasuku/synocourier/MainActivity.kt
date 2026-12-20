@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1284,12 +1285,13 @@ private fun BackupScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Fortlaufendes Backup", style = MaterialTheme.typography.bodyMedium)
                     Switch(
+                        modifier = StandardSwitchModifier,
                         checked = continuousBackupEnabled,
                         enabled = nasConfigValid && !busy && !scheduleBusy,
                         colors = switchColors,
@@ -1311,7 +1313,7 @@ private fun BackupScreen() {
                 )
                 val folderPickerEnabled = nasConfigValid && !hasUnsavedNasChanges() && !busy
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1347,7 +1349,7 @@ private fun BackupScreen() {
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().alpha(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).alpha(
                         if (!autoBackupAvailability.isAvailable) 0.45f else 1f
                     ),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1355,6 +1357,7 @@ private fun BackupScreen() {
                 ) {
                     Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
                     Switch(
+                        modifier = StandardSwitchModifier,
                         checked = dailyEnabled,
                         enabled = nasConfigValid && !busy && !scheduleBusy &&
                             autoBackupAvailability.isAvailable,
@@ -1382,7 +1385,7 @@ private fun BackupScreen() {
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -1428,12 +1431,13 @@ private fun BackupScreen() {
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Nur während des Ladens")
                     Switch(
+                        modifier = StandardSwitchModifier,
                         checked = requireCharging,
                         enabled = nasConfigValid,
                         colors = switchColors,
@@ -1582,7 +1586,7 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Anrufliste", style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = callLogModuleEnabled, onCheckedChange = {
+                        Switch(modifier = StandardSwitchModifier, checked = callLogModuleEnabled, onCheckedChange = {
                             callLogModuleEnabled = it
                             FlowLog.event(context, "EINSTELLUNG", "Modul Anrufliste: ${if (it) "an" else "aus"}")
                             AppSettings.setCallLogEnabled(context, it)
@@ -1594,7 +1598,7 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("SMS", style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = smsModuleEnabled, onCheckedChange = {
+                        Switch(modifier = StandardSwitchModifier, checked = smsModuleEnabled, onCheckedChange = {
                             smsModuleEnabled = it
                             FlowLog.event(context, "EINSTELLUNG", "Modul SMS: ${if (it) "an" else "aus"}")
                             AppSettings.setSmsEnabled(context, it)
@@ -1606,7 +1610,7 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Signal", style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = signalModuleEnabled, onCheckedChange = { enabled ->
+                        Switch(modifier = StandardSwitchModifier, checked = signalModuleEnabled, onCheckedChange = { enabled ->
                             FlowLog.event(context, "EINSTELLUNG", "Modul Signal: ${if (enabled && signalFolderValid) "an" else if (enabled) "abgelehnt (Ordner ungültig)" else "aus"}")
                             if (enabled && !signalFolderValid) {
                                 signalModuleEnabled = false
@@ -1633,14 +1637,15 @@ private fun BackupScreen() {
                         )
                         Box(
                             modifier = Modifier
-                                .size(width = 52.dp, height = 32.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                .width(56.dp)
+                                .height(34.dp)
+                                .clip(CircleShape)
                                 .background(Color(0xFF303030))
-                                .border(2.dp, Color(0xFF202020), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                .border(2.dp, Color(0xFF202020), CircleShape)
                                 .clickable { signalFolderPicker.launch(null) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                     Text(

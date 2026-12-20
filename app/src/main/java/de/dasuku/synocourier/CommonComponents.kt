@@ -245,13 +245,21 @@ internal fun formatTimestamp(timestamp: Long): String =
 @Composable
 internal fun OperationProgressPanel(title: String, stage: String, counter: String, fraction: Float) {
     CircularProgressIndicator(modifier = Modifier.size(58.dp), strokeWidth = 5.dp, color = Color(0xFF2685B8))
-    Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     // Feste Höhe: immer genau 2 Zeilen, längere Pfade werden gekürzt, damit das Feld nicht springt.
     Text(stage, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Fortschritt", style = MaterialTheme.typography.bodySmall)
-            Text(counter, style = MaterialTheme.typography.bodySmall)
+        // Einzeilig: ein langer Zähler darf nicht umbrechen, sonst springt die Blockhöhe.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Fortschritt", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(
+                counter,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Box(Modifier.fillMaxWidth().height(9.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFD8E5D8))) {
             Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(9.dp).background(Color(0xFF35A853)))

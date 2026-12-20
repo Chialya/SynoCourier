@@ -232,6 +232,18 @@ private fun BackupScreen() {
         PaddingValues(horizontal = 18.dp)
     }
     var currentPage by remember { mutableStateOf(1) }
+    // Reihenfolge wie im Menü; gilt auch für das Blättern per Wischgeste.
+    val menuPages = listOf(
+        "Startseite" to 1,
+        "Berechtigungen" to 2,
+        "Verbindung" to 3,
+        "Backup" to 4,
+        "Wiederherstellung" to 5,
+        "Log" to 7,
+        "Über" to 6
+    )
+    var swipeDistance by remember { mutableStateOf(0f) }
+    val swipeThresholdPx = with(LocalDensity.current) { 80.dp.toPx() }
     var menuExpanded by remember { mutableStateOf(false) }
     BackHandler(enabled = currentPage != 1) { currentPage = 1 }
     val scope = rememberCoroutineScope()
@@ -844,15 +856,7 @@ private fun BackupScreen() {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        listOf(
-                            "Startseite" to 1,
-                            "Berechtigungen" to 2,
-                            "Verbindung" to 3,
-                            "Backup" to 4,
-                            "Wiederherstellung" to 5,
-                            "Log" to 7,
-                            "Über" to 6
-                        ).forEach { (label, page) ->
+                        menuPages.forEach { (label, page) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
@@ -863,6 +867,24 @@ private fun BackupScreen() {
             Modifier.weight(1f).fillMaxWidth()
                 .background(Color(0xFFFFF8F1))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
+                .draggable(
+                    state = rememberDraggableState { delta -> swipeDistance += delta },
+                    orientation = Orientation.Horizontal,
+                    onDragStarted = { swipeDistance = 0f },
+                    onDragStopped = {
+                        val index = menuPages.indexOfFirst { it.second == currentPage }
+                        val target = when {
+                            swipeDistance <= -swipeThresholdPx -> index + 1
+                            swipeDistance >= swipeThresholdPx -> index - 1
+                            else -> index
+                        }
+                        if (target != index && target in menuPages.indices) {
+                            focusManager.clearFocus()
+                            currentPage = menuPages[target].second
+                        }
+                        swipeDistance = 0f
+                    }
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(pageHorizontalPadding).padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

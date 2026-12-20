@@ -928,6 +928,7 @@ private fun BackupScreen() {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(
@@ -1045,6 +1046,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
@@ -1273,6 +1275,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -1547,6 +1550,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -1649,6 +1653,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
@@ -1671,6 +1676,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
@@ -1705,6 +1711,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
@@ -1829,6 +1836,7 @@ private fun BackupScreen() {
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
@@ -1942,6 +1950,7 @@ private fun BackupScreen() {
             Card(
                 modifier = Modifier.fillMaxWidth().height(logBoxHeight),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -1960,6 +1969,7 @@ private fun BackupScreen() {
             Card(
                 modifier = Modifier.fillMaxWidth().height(logBoxHeight),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -1978,7 +1988,7 @@ private fun BackupScreen() {
                 "Über",
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
             )
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
                     Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)

@@ -19,13 +19,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.model.BackupConfig
@@ -101,20 +104,20 @@ fun NasFolderPickerDialog(
 
     BackHandler(enabled = currentPath != null) { goUp() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFFECE1CE),
-        // Pfad als Titel (Titelgröße, fett), keine eigene Überschrift.
-        title = {
-            Text(
-                currentPath?.trimStart('/')?.replace("/", " › ") ?: "Freigaben",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Eigener Dialog statt AlertDialog: dessen feste Abstände um den Button-Bereich waren zu groß.
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFFECE1CE), tonalElevation = 6.dp) {
+            Column(
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Pfad als Titel (fett, 20 sp), keine eigene Überschrift.
+                Text(
+                    currentPath?.trimStart('/')?.replace("/", " › ") ?: "Freigaben",
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
                 HorizontalDivider()
                 Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)) {
                     when {
@@ -196,13 +199,10 @@ fun NasFolderPickerDialog(
                     onClick = { currentPath?.let(onSelect) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Diesen Ordner verwenden") }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Abbrechen") }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Abbrechen") }
         }
-    )
+    }
 }
 
 @Composable

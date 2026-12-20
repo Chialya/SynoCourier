@@ -320,9 +320,6 @@ private fun BackupScreen() {
     var callLogModuleEnabled by remember { mutableStateOf(AppSettings.isCallLogEnabled(context)) }
     var smsModuleEnabled by remember { mutableStateOf(AppSettings.isSmsEnabled(context)) }
     var signalModuleEnabled by remember { mutableStateOf(AppSettings.isSignalEnabled(context)) }
-    var continuousBackupEnabled by remember {
-        mutableStateOf(AppSettings.isContinuousBackup(context))
-    }
     var signalFolderDisplay by remember {
         mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
     }
@@ -1280,34 +1277,7 @@ private fun BackupScreen() {
             ) {
                 Text("Einstellungen", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Text(
-                    "Für SMS und Anrufliste wird jeweils eine Jahresdatei pro Kalenderjahr geführt.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Fortlaufendes Backup", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        modifier = StandardSwitchModifier,
-                        checked = continuousBackupEnabled,
-                        enabled = nasConfigValid && !busy && !scheduleBusy,
-                        colors = switchColors,
-                        onCheckedChange = { enabled ->
-                            continuousBackupEnabled = enabled
-                            FlowLog.event(context, "EINSTELLUNG", "Fortlaufendes Backup: ${if (enabled) "an" else "aus"}")
-                            AppSettings.setContinuousBackup(context, enabled)
-                        }
-                    )
-                }
-                Text(
-                    if (continuousBackupEnabled) {
-                        "Aktiv: Es werden nur neue Einträge ab dem höchsten Zeitstempel der jeweiligen NAS-Jahresdatei abgeglichen."
-                    } else {
-                        "Inaktiv: Der gesamte lokale Bestand jedes Jahres wird mit der NAS-Jahresdatei abgeglichen."
-                    },
+                    "Für SMS und Anrufliste wird jeweils eine Jahresdatei pro Kalenderjahr geführt. Automatische Backups ergänzen nur neue Einträge, „Jetzt sichern“ gleicht alle Jahre vollständig ab.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

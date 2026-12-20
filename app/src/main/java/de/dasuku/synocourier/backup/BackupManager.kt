@@ -27,6 +27,8 @@ object BackupManager {
     fun runBackup(
         context: Context,
         config: BackupConfig,
+        // true = „Jetzt sichern“: vollständiger Jahresabgleich; false = geplanter Lauf: fortlaufend.
+        fullSync: Boolean = false,
         onProgress: (BackupProgress) -> Unit = {}
     ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
@@ -68,7 +70,7 @@ object BackupManager {
                 return Outcome(false, false, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
             }
 
-            val continuousBackup = AppSettings.isContinuousBackup(appContext)
+            val continuousBackup = !fullSync
             BackupLog.event(
                 appContext,
                 "BACKUP_MODUS",

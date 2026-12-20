@@ -20,7 +20,6 @@ object AppSettings {
     private const val KEY_SMS_ENABLED = "sms_enabled"
     private const val KEY_CALL_LOG_ENABLED = "call_log_enabled"
     private const val KEY_SIGNAL_ENABLED = "signal_enabled"
-    private const val KEY_CONTINUOUS_BACKUP = "continuous_backup_enabled"
     private const val KEY_EXECUTION_MODE = "backup_execution_mode"
     private const val KEY_SIGNAL_FOLDER_URI = "signal_folder_uri"
     private const val KEY_SIGNAL_FOLDER_DISPLAY = "signal_folder_display"
@@ -57,9 +56,6 @@ object AppSettings {
         isCallLogEnabled(context) || isSmsEnabled(context) || isSignalEnabled(context)
 
     // Backup-Verhalten
-    fun isContinuousBackup(context: Context): Boolean = modules(context).getBoolean(KEY_CONTINUOUS_BACKUP, false)
-    fun setContinuousBackup(context: Context, enabled: Boolean) =
-        modules(context).edit().putBoolean(KEY_CONTINUOUS_BACKUP, enabled).apply()
 
     /** [MODE_WORK] (WorkManager) oder [MODE_EXACT] (AlarmManager). */
     fun executionMode(context: Context): String =

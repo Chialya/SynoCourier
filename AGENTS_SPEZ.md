@@ -40,7 +40,6 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Hinweis „Zeitplan: aktiviert – es wird nicht geladen“, wenn „Nur während des Ladens“ aktiv und nicht geladen wird.
 - Signal-Schalter nur aktivierbar, wenn Pfad auf `SignalBackups` endet. Platzhalter: „Gib den Pfad für den Ordner SignalBackups an.“ NAS-Zielordner (Standard `/home`) nur per Ordner-Dialog wählbar (Freigaben → Unterordner, „Neuer Ordner“), erst nach erfolgreichem Verbindungstest; Auswahl wird sofort gespeichert, Verbindungstest bleibt gültig.
 - Statusblock: keine technische Schrittliste; kurze Ergebniszeile (SMS/Anrufliste Gesamtzahlen, Signal knapp: Nachrichten-Backup + Abgleich „Files“).
-- Schalter „Fortlaufendes Backup“ im Block „Einstellungen“ (siehe SMS/Anrufliste).
 
 ## Log
 - Separate Seite „Log“ mit zwei untereinander liegenden Feldern (je ca. 50 % der Bildschirmhöhe, intern scrollbar, Seite scrollt nach unten): „Ablaufprotokoll“ (`FlowLog`: Worker, Zeitplan, Voraussetzungsprüfung, alle Aktionen und Einstellungsänderungen (Module, Schalter, Zeitplan, NAS, Berechtigungsstatus, Verbindungstest, manuelles Backup); wird nie geleert, max. 60.000 Zeichen) und „Backup-Protokoll“ (`BackupLog`, nur der Backup-Vorgang). Bezeichnung „Vorgang“ zeigt Startdatum/-zeit des Backup-Protokolls. TXT-Export enthält beide.
@@ -48,7 +47,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 
 ## SMS und Anrufliste
 - Je Kalenderjahr eine NAS-Datei `sms_YYYY.json` / `calls_YYYY.json`; bleibt erhalten, auch wenn lokal keine Einträge mehr existieren.
-- Schalter aus = vollständiger Jahresabgleich (alle lokalen Jahre). Schalter an = fortlaufend: höchster `date` aus NAS-Jahresdatei, lokale Einträge ab einschließlich diesem Wert vergleichen. Gilt für manuelle und automatische Läufe.
+- Kein Schalter: „Jetzt sichern“ = vollständiger Jahresabgleich (alle lokalen Jahre); geplante Läufe = fortlaufend: höchster `date` aus NAS-Jahresdatei, lokale Einträge ab einschließlich diesem Wert vergleichen.
 - Jahresauswahl fortlaufend (je Modulordner): aktuelles Jahresfile vorhanden → nur aktuelles Jahr; fehlt es → ab jüngstem NAS-Jahr bis heute (erfasst verspätete Einträge vom 31.12.); keine NAS-Datei → alle lokalen Jahre.
 - Nur fehlende Vorkommen ergänzen; Vergleich über alle Felder, mengenbasiert (identische Datensätze mehrfach möglich). Upload nur bei Änderungen. Ungültige NAS-Datei → sicherer Abbruch, nichts überschreiben.
 - Veröffentlichung: temporär hochladen, Größe prüfen, alte Datei umbenennen, neue veröffentlichen, prüfen, erst dann alte löschen.

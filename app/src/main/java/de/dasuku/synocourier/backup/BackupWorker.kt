@@ -78,7 +78,7 @@ class BackupWorker(
         }
 
         var lastProgressAt = 0L
-        val outcome = BackupManager.runBackup(applicationContext, config) { progress ->
+        val outcome = BackupManager.runBackup(applicationContext, config, fullSync = !scheduled) { progress ->
             // Anzeige-Fortschritt gedrosselt (max. 4×/s), damit viele Signal-Dateien WorkManager nicht fluten.
             val now = System.currentTimeMillis()
             if (now - lastProgressAt >= 250L) {

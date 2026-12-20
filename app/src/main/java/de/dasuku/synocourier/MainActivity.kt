@@ -16,6 +16,13 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.Menu
@@ -882,7 +889,16 @@ private fun BackupScreen() {
                     IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         menuPages.forEach { (label, page) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
+                            val menuIcon = when (page) {
+                                1 -> androidx.compose.material.icons.Icons.Outlined.Home
+                                2 -> androidx.compose.material.icons.Icons.Outlined.VerifiedUser
+                                3 -> androidx.compose.material.icons.Icons.Outlined.Lan
+                                4 -> androidx.compose.material.icons.Icons.Outlined.Backup
+                                5 -> androidx.compose.material.icons.Icons.Outlined.Restore
+                                7 -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Article
+                                else -> androidx.compose.material.icons.Icons.Outlined.Info
+                            }
+                            DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(menuIcon, contentDescription = null, tint = Color(0xFF2B2418)) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
                         }
                     }
                 }

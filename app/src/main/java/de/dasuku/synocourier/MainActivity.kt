@@ -933,7 +933,7 @@ private fun BackupScreen() {
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                 )
                 Text(
-                    "Anrufliste und Messages automatisch auf ein Synology NAS sichern.",
+                    "Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

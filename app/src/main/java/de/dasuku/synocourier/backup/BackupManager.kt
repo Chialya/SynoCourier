@@ -8,7 +8,6 @@ import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.backup.modules.BackupModules
 import de.dasuku.synocourier.backup.modules.BackupProgress
 import de.dasuku.synocourier.backup.modules.RunContext
-import de.dasuku.synocourier.backup.modules.YearFileModule
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -108,13 +107,10 @@ object BackupManager {
 
             Log.i("SynoCourierBackup", "Gesamt=" + elapsedMs(backupStarted) + "ms; " + nasClient.listMetrics())
             BackupLog.event(appContext, "ERGEBNIS", "Backup erfolgreich; Gesamtzeit ${elapsedMs(backupStarted)} ms; ${nasClient.listMetrics()}")
-            // Ergebniszeile wie bisher: Jahresdatei-Module mit Komma, danach Signal mit Punkt.
-            val yearSummary = results.filter { it.first is YearFileModule }
-                .joinToString(", ") { it.second.summary }
-            val otherSummaries = results.filter { it.first !is YearFileModule }.map { it.second.summary }
-            val resultSummary = (listOf(yearSummary) + otherSummaries)
+            // Ergebnis: eine Zeile je Modul (Reihenfolge wie ausgeführt).
+            val resultSummary = results.map { it.second.summary.trim().removeSuffix(".") }
                 .filter { it.isNotBlank() }
-                .joinToString(". ")
+                .joinToString("\n")
             return Outcome(true, false, false, resultSummary)
         } catch (e: SecurityException) {
             BackupLog.failure(appContext, "ANDROID", e)

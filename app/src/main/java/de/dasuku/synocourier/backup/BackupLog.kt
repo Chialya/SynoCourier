@@ -10,7 +10,7 @@ import java.util.Locale
 object BackupLog {
     private const val PREFS = "backup_diagnostic_log"
     private const val KEY_TEXT = "entries"
-    private val log = TextLogFile("backup.log", 60_000, legacyPrefs = PREFS, legacyKey = KEY_TEXT)
+    private val log = TextLogFile("backup.log", 30_000, legacyPrefs = PREFS, legacyKey = KEY_TEXT)
     private const val KEY_STARTED = "started_at"
     @Volatile private var startedNanos: Long = 0L
     @Volatile private var lastEventNanos: Long = 0L

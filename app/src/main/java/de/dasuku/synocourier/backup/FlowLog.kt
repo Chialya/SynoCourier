@@ -10,7 +10,7 @@ import java.util.Locale
  * Wird nie durch einen Backup-Vorgang geleert (im Unterschied zum [BackupLog]).
  */
 object FlowLog {
-    private val log = TextLogFile("flow.log", 60_000, legacyPrefs = "backup_flow_log", legacyKey = "entries")
+    private val log = TextLogFile("flow.log", 30_000, legacyPrefs = "backup_flow_log", legacyKey = "entries")
 
     fun event(context: Context, category: String, message: String) {
         val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(Date())

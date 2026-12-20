@@ -7,7 +7,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Schriftgröße 1 = 15 sp **immer `FontWeight.Bold`**; Größe 2 = 15 sp normal; Größe 3 = 12 sp (Beschreibungen kleiner).
 - Statusfarben: Grün `#2E7D32`, Rot `#B3261E`, Orange `#B26A00`. Akzentgrün Rahmen `#35A853`.
 - Ausgegraute/deaktivierte Zeilen: Alpha 0,45; Symbole bleiben weiß.
-- Navigationsmenü: „Über“ an letzter Position. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden).
+- Navigationsmenü: „Über“ an letzter Position. Wischen links/rechts blättert in Menü-Reihenfolge (kein Umlauf an den Enden); Seitenwechsel (auch per Menü) gleitet horizontal, 350 ms.
 
 ## Bearbeiten-Buttons
 - Standard (auch für neue Buttons): 56 × 34 dp, Radius 17 dp, Rahmen 2 dp `#202020`, Hintergrund `#303030`, weißes Symbol 18 dp, kein Text. Maße bleiben konstant, auch bei anderer Symbolgröße. Direkt unter dem zugehörigen Schalter, gleiche Größe wie dieser. Zeilenabstand zwischen Einträgen mit Schalter/Button 8 dp (Referenz: Block „Manuell“ auf „Berechtigungen“).

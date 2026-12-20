@@ -27,6 +27,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -863,8 +869,21 @@ private fun BackupScreen() {
                 }
             }
         }
+        AnimatedContent(
+            targetState = currentPage,
+            modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xFFFFF8F1)),
+            transitionSpec = {
+                // Richtung nach Menü-Reihenfolge: vorwärts von rechts herein, rückwärts von links.
+                val forward = menuPages.indexOfFirst { it.second == targetState } >
+                    menuPages.indexOfFirst { it.second == initialState }
+                val spec = tween<IntOffset>(durationMillis = 350)
+                (slideInHorizontally(spec) { width -> if (forward) width else -width })
+                    .togetherWith(slideOutHorizontally(spec) { width -> if (forward) -width else width })
+            },
+            label = "Seitenwechsel"
+        ) { page ->
         Column(
-            Modifier.weight(1f).fillMaxWidth()
+            Modifier.fillMaxSize()
                 .background(Color(0xFFFFF8F1))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }
                 .draggable(
@@ -889,7 +908,7 @@ private fun BackupScreen() {
                 .padding(pageHorizontalPadding).padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (currentPage == 1) {
+            if (page == 1) {
                 Text(
                     "Android Backup-App",
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1015,7 +1034,7 @@ private fun BackupScreen() {
                 }
             }
 
-        if (currentPage == 3) {
+        if (page == 3) {
         Text(
             "Verbindungen",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1243,7 +1262,7 @@ private fun BackupScreen() {
 
 
         }
-        if (currentPage == 4) {
+        if (page == 4) {
         Text(
             "Backup",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1642,7 +1661,7 @@ private fun BackupScreen() {
 
 
         }
-        if (currentPage == 2) {
+        if (page == 2) {
         Text(
             "App-Berechtigungen",
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1823,7 +1842,7 @@ private fun BackupScreen() {
 
 
         }
-        if (currentPage == 4) {
+        if (page == 4) {
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1883,7 +1902,7 @@ private fun BackupScreen() {
 
 
         }
-        if (currentPage == 5) {
+        if (page == 5) {
             Text(
                 "Wiederherstellung",
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1891,7 +1910,7 @@ private fun BackupScreen() {
             RestoreWizard(config = savedConfig?.takeIf { connectionTestSuccessful })
         }
 
-        if (currentPage == 7) {
+        if (page == 7) {
             logText = BackupLog.read(context)
             logStartedAt = BackupLog.startedAt(context)
             flowLogText = FlowLog.read(context)
@@ -1946,7 +1965,7 @@ private fun BackupScreen() {
             }
         }
 
-        if (currentPage == 6) {
+        if (page == 6) {
             Text(
                 "Über",
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -1967,6 +1986,7 @@ private fun BackupScreen() {
                 }
             }
         }
+    }
     }
     }
 

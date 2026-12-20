@@ -2003,6 +2003,15 @@ private fun BackupScreen() {
                     Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
                     Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
                     Text("© Chialya 2026", style = MaterialTheme.typography.bodyMedium)
+                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    Text(
+                        "GitHub: Chialya/SynoCourier",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+                        ),
+                        modifier = Modifier.clickable { uriHandler.openUri("https://github.com/Chialya/SynoCourier") }
+                    )
                     Text("Zweck", style = MaterialTheme.typography.titleMedium)
                     Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
                     Text("Entwicklung", style = MaterialTheme.typography.titleMedium)

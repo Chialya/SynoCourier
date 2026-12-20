@@ -323,7 +323,6 @@ private fun BackupScreen() {
     var signalFolderDisplay by remember {
         mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
     }
-    var showSignalPathError by remember { mutableStateOf(false) }
     val signalFolderValid = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
     val signalFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -337,9 +336,7 @@ private fun BackupScreen() {
                 val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
                 signalFolderDisplay = selectedFolderDisplay
                 val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
-                if (selectedFolderValid) {
-                    showSignalPathError = false
-                } else if (signalModuleEnabled) {
+                if (!selectedFolderValid && signalModuleEnabled) {
                     signalModuleEnabled = false
                     AppSettings.setSignalEnabled(context, false)
                 }
@@ -1609,11 +1606,9 @@ private fun BackupScreen() {
                             FlowLog.event(context, "EINSTELLUNG", "Modul Signal: ${if (enabled && signalFolderValid) "an" else if (enabled) "abgelehnt (Ordner ungültig)" else "aus"}")
                             if (enabled && !signalFolderValid) {
                                 signalModuleEnabled = false
-                                showSignalPathError = true
                                 AppSettings.setSignalEnabled(context, false)
                             } else {
                                 signalModuleEnabled = enabled
-                                if (enabled) showSignalPathError = false
                                 AppSettings.setSignalEnabled(context, enabled)
                             }
                         }, colors = switchColors)
@@ -1623,13 +1618,16 @@ private fun BackupScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            "Ordner: $signalFolderDisplay",
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("Quellordner für Signalbackups:", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                signalFolderDisplay,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .width(56.dp)
@@ -1643,14 +1641,10 @@ private fun BackupScreen() {
                             Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
-                    Text(
-                        "Gib den Pfad für den Ordner SignalBackups an.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (showSignalPathError) {
+                    // Rot nur, wenn noch kein oder ein falscher Ordner gewählt ist.
+                    if (!signalFolderValid) {
                         Text(
-                            "Falscher Pfad ausgewählt. Bitte den Ordner SignalBackups auswählen.",
+                            "Gib den Pfad für den Ordner SignalBackups an.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )

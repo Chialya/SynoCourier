@@ -148,8 +148,8 @@ internal fun BackgroundSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-            PermissionLineRow("Akkunutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
-            PermissionLineRow("Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
+            PermissionLineRow("Akku-Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
+            PermissionLineRow("Mobile-Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
             PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
 
             additionalContent()

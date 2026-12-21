@@ -22,7 +22,7 @@
 - Anruflisten-JSON exakt: `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address`, `block_reason`.
 - Zeitplan (`BackupScheduler`): WorkManager (verzögerter OneTimeWork) oder Exaktzeit (`ExactAlarmScheduler`: `setExactAndAllowWhileIdle` → `ExactAlarmReceiver` → `BackupWorker`). Ohne Exaktalarm-Freigabe läuft die Kette über WorkManager weiter. Neustart/Zeit-/Zeitzonenwechsel/Update/Freigabeänderung → `ScheduleEventsReceiver` → `reschedule`. Manuelles Backup ebenfalls über `BackupWorker` (`runNow`). Pflichtrechte modulabhängig, Benachrichtigung optional.
 - Signal: Sync nach `SignalBackups/files` (Ordner wird bei Bedarf angelegt); Ablauf/Rotation (NAS = 2 Nachrichtenordner des Handys) in `AGENTS_SPEZ.md`. Wiederherstellung „Nur fehlende Einträge“ oder „Vollständiger Ersatz“.
-- Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE).
+- Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE). Speichern neuer Zugangsdaten löscht alle gespeicherten DSM-Sitzungen (`clearAllSessions`); Benutzername geändert → Passwort muss neu eingegeben werden.
 
 ## Leitlinien Technik
 - HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren. Signal: Abgleich über Anzahl/Größe, kein Hash.

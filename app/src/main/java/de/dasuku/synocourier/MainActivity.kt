@@ -697,7 +697,8 @@ private fun BackupScreen() {
 
     fun saveConfig(): BackupConfig {
         val config = validatedConfig()
-        CredentialVault.clearSessionCookie(context, config.nasUrl, config.username)
+        // Alle alten Sitzungen verwerfen, damit ein früherer Benutzer nicht ohne Passwort weiterläuft.
+        CredentialVault.clearAllSessions(context)
         securityText = CredentialVault.save(context, config, invalidateConnectionTest = true)
         FlowLog.event(context, "EINSTELLUNG", "NAS-Einstellungen gespeichert (${config.nasUrl}), Verbindungstest zurückgesetzt")
         storedPassword = config.password
@@ -1123,7 +1124,11 @@ private fun BackupScreen() {
                 }
                 OutlinedTextField(
                     value = username,
-                    onValueChange = { username = it },
+                    onValueChange = {
+                        username = it
+                        // Anderer Benutzer: gespeichertes Passwort gilt nicht mehr, muss neu eingegeben werden.
+                        if (it.trim() != savedConfig?.username) storedPassword = ""
+                    },
                     label = { Text("DSM-Benutzername") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

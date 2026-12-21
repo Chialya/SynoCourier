@@ -165,6 +165,16 @@ object CredentialVault {
             .commit()) { "DSM-Sitzung konnte nicht gelöscht werden." }
     }
 
+    /** Löscht alle gespeicherten DSM-Sitzungen (alle Benutzer/Adressen). */
+    fun clearAllSessions(context: Context) {
+        val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = preferences.edit()
+        preferences.all.keys
+            .filter { it.startsWith("session_cookie_") || it.startsWith("session_id_") }
+            .forEach { editor.remove(it) }
+        check(editor.commit()) { "DSM-Sitzungen konnten nicht gelöscht werden." }
+    }
+
     fun clearAll(context: Context) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         check(preferences.edit().clear().commit()) { "Gespeicherte Zugangsdaten und Sessions konnten nicht gelöscht werden." }

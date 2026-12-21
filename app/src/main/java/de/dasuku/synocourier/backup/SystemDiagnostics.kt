@@ -98,6 +98,18 @@ object SystemDiagnostics {
         FlowLog.event(app, "PRÜFUNG", "Nachprüfung Hintergrunddaten ($where) nach 5 s: Datensparmodus=$now")
     }
 
+    /** Protokolliert jeden Wechsel der Standby-Gruppe (zur Analyse der Hintergrunddaten-Meldung). */
+    fun logStandbyChange(context: Context) {
+        val app = context.applicationContext
+        val now = runCatching { app.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket }.getOrNull() ?: return
+        val p = app.getSharedPreferences("diag_state", Context.MODE_PRIVATE)
+        val before = if (p.contains("bucket_last")) p.getInt("bucket_last", now) else null
+        if (before != null && before != now) {
+            FlowLog.event(app, "PRÜFUNG", "Standby-Gruppe geändert: ${bucketName(before)} → ${bucketName(now)}")
+        }
+        p.edit().putInt("bucket_last", now).apply()
+    }
+
     private fun bucketName(bucket: Int?): String = when (bucket) {
         null -> "?"
         5 -> "EXEMPTED"

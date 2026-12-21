@@ -89,6 +89,7 @@ object BackupRuntimeSettings {
     /** Übernimmt einen bereits gelesenen Hintergrundstatus (z. B. aus der UI) und merkt sich den sicheren Wert. */
     fun rememberBackgroundState(context: Context, state: BackgroundState): Boolean? {
         val result = state.granted
+        runCatching { SystemDiagnostics.logStandbyChange(context) }
         // Wechsel bei Hintergrunddaten/Datensparmodus (kein Pflichtwert, aber auffällig) immer protokollieren.
         state.backgroundDataStatus?.let { now ->
             val p = prefs(context)

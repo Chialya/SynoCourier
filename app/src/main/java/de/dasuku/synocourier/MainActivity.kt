@@ -492,6 +492,9 @@ private fun BackupScreen() {
     LaunchedEffect(Unit) {
         FlowLog.event(context, "APP", "App gestartet")
         FlowLog.event(context, "SYSTEM", de.dasuku.synocourier.backup.SystemDiagnostics.describe(context))
+        scope.launch(Dispatchers.IO) {
+            runCatching { de.dasuku.synocourier.backup.SystemDiagnostics.recheckBlockedDataStatus(context, "App-Start") }
+        }
         refreshPermissionStatus()
         refreshBackgroundRequirements()
     }

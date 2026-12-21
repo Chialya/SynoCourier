@@ -97,6 +97,7 @@ class BackupWorker(
             val reached = if (outcome.ok) "ja" else "nein oder Fehler danach (${outcome.message.take(120)})"
             FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, NAS erreicht=$reached")
         }
+        runCatching { SystemDiagnostics.recheckBlockedDataStatus(applicationContext, "Worker") }
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
             return Result.success(output(false, true, outcome.message))

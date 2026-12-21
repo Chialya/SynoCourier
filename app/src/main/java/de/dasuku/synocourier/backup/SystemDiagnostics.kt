@@ -85,6 +85,23 @@ object SystemDiagnostics {
         }.getOrDefault("Netzstatus nicht lesbar")
     }
 
+    /**
+     * Prüft die Hintergrunddaten-Meldung von Android erneut, falls sie „blockiert“ lautet (Verdacht: zu früh nach dem
+     * Aufwachen gelesen). Blockiert den Aufrufer bis zu 30 s, daher nur aus Hintergrund-Threads aufrufen.
+     */
+    fun recheckBlockedDataStatus(context: Context, where: String) {
+        val app = context.applicationContext
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
+        if (cm.restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) return
+        var waited = 0
+        for (target in intArrayOf(10, 30)) {
+            Thread.sleep((target - waited) * 1000L)
+            waited = target
+            val now = cm.restrictBackgroundStatus
+            FlowLog.event(app, "PRÜFUNG", "Nachprüfung Hintergrunddaten ($where) nach $target s: Datensparmodus=$now")
+        }
+    }
+
     private fun bucketName(bucket: Int?): String = when (bucket) {
         null -> "?"
         5 -> "EXEMPTED"

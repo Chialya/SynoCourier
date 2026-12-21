@@ -32,6 +32,7 @@ object BackupRuntimeSettings {
     private const val KEY_NOTICE_AT = "notice_at"
     private const val KEY_NOTICE_TEXT = "notice_text"
     private const val KEY_BACKGROUND_LAST_KNOWN = "background_last_known"
+    private const val KEY_DATA_STATUS_LAST = "data_status_last"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -86,6 +87,21 @@ object BackupRuntimeSettings {
     /** Übernimmt einen bereits gelesenen Hintergrundstatus (z. B. aus der UI) und merkt sich den sicheren Wert. */
     fun rememberBackgroundState(context: Context, state: BackgroundState): Boolean? {
         val result = state.granted
+        // Wechsel bei Hintergrunddaten/Datensparmodus (kein Pflichtwert, aber auffällig) immer protokollieren.
+        state.backgroundDataStatus?.let { now ->
+            val p = prefs(context)
+            val before = if (p.contains(KEY_DATA_STATUS_LAST)) p.getInt(KEY_DATA_STATUS_LAST, now) else null
+            if (before != null && before != now) {
+                val metered = runCatching {
+                    context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered
+                }.getOrNull()
+                FlowLog.event(
+                    context, "PRÜFUNG",
+                    "Hintergrunddaten geändert: ${dataStatusName(before)} → ${dataStatusName(now)} (Datensparmodus $before → $now, Netz getaktet=$metered)"
+                )
+            }
+            p.edit().putInt(KEY_DATA_STATUS_LAST, now).apply()
+        }
         if (result == null && state.errors != null) {
             FlowLog.event(context, "PRÜFUNG", "Hintergrundprüfung unsicher: ${state.errors}")
         }
@@ -114,6 +130,13 @@ object BackupRuntimeSettings {
         } else {
             isAutoEnabled(context) && !isAutoSuspended(context)
         }
+    }
+
+    private fun dataStatusName(status: Int): String = when (status) {
+        1 -> "erlaubt"
+        2 -> "erlaubt (Ausnahme)"
+        3 -> "eingeschränkt"
+        else -> "unbekannt"
     }
 
     fun hasEnabledBackupModules(context: Context): Boolean {

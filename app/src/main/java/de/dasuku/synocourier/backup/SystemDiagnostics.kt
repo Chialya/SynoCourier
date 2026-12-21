@@ -60,6 +60,28 @@ object SystemDiagnostics {
         return parts.joinToString(", ")
     }
 
+    /** Kurzfassung für das Ende eines Laufs: welches Netz, getaktet, was Android zu Hintergrunddaten meldet. */
+    fun networkSummary(context: Context): String {
+        val app = context.applicationContext
+        return runCatching {
+            val cm = app.getSystemService(ConnectivityManager::class.java)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            val net = when {
+                caps == null -> "keins"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WLAN"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobilfunk"
+                else -> "anderes"
+            }
+            val data = when (cm?.restrictBackgroundStatus) {
+                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED -> "erlaubt"
+                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED -> "erlaubt (Ausnahme)"
+                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> "angeblich blockiert"
+                else -> "unbekannt"
+            }
+            "Verbindung=$net, getaktet=${cm?.isActiveNetworkMetered}, Hintergrunddaten laut Android=$data"
+        }.getOrDefault("Netzstatus nicht lesbar")
+    }
+
     private fun bucketName(bucket: Int?): String = when (bucket) {
         null -> "?"
         5 -> "EXEMPTED"

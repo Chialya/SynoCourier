@@ -1702,11 +1702,23 @@ private fun BackupScreen() {
                 PermissionStatusRow("Anrufliste", callLogPermissionGranted, needed = callLogModuleEnabled)
                 PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, needed = true)
                 PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, needed = true)
+                // Nichts mehr per Dialog anforderbar: ausgegraut dargestellt, öffnet aber App-Info.
                 Button(
-                    onClick = { requestRuntimePermissions() },
+                    onClick = {
+                        if (hasRequestableRuntimePermissions) requestRuntimePermissions()
+                        else context.startActivity(
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", context.packageName, null)
+                            )
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = hasRequestableRuntimePermissions
-                ) { Text("Berechtigungen anfordern") }
+                    colors = if (hasRequestableRuntimePermissions) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    )
+                ) { Text(if (hasRequestableRuntimePermissions) "Berechtigungen anfordern" else "App-Info öffnen") }
             }
         }
         Card(

@@ -93,6 +93,10 @@ class BackupWorker(
             }
         }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
+        if (!outcome.skipped) {
+            val reached = if (outcome.ok) "ja" else "nein oder Fehler danach (${outcome.message.take(120)})"
+            FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, NAS erreicht=$reached")
+        }
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
             return Result.success(output(false, true, outcome.message))

@@ -433,6 +433,8 @@ private fun BackupScreen() {
         mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
     }
     var connectionTestAt by remember { mutableStateOf(CredentialVault.connectionTestAt(context)) }
+    var nasContactAt by remember { mutableStateOf(CredentialVault.lastNasContactAt(context)) }
+    var nasContactOk by remember { mutableStateOf(CredentialVault.lastNasContactOk(context)) }
     var nasValidationMessage by remember { mutableStateOf("") }
     var scheduleBusy by remember { mutableStateOf(false) }
     var backgroundRequirementsGranted by remember { mutableStateOf<Boolean?>(null) }
@@ -545,6 +547,8 @@ private fun BackupScreen() {
             scope.launch { refreshBackgroundRequirements() }
             connectionTestSuccessful = CredentialVault.hasSuccessfulConnectionTest(context)
             connectionTestAt = CredentialVault.connectionTestAt(context)
+            nasContactAt = CredentialVault.lastNasContactAt(context)
+            nasContactOk = CredentialVault.lastNasContactOk(context)
             dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
             lastRunAt = BackupRuntimeSettings.lastRunAt(context)
             noticeText = BackupRuntimeSettings.noticeText(context)
@@ -562,6 +566,8 @@ private fun BackupScreen() {
     var externalBackupRunning by remember { mutableStateOf(RunCoordinator.running() == RunCoordinator.BACKUP) }
     DisposableEffect(Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            nasContactAt = CredentialVault.lastNasContactAt(context)
+            nasContactOk = CredentialVault.lastNasContactOk(context)
             lastRunAt = BackupRuntimeSettings.lastRunAt(context)
             lastRunOk = BackupRuntimeSettings.lastRunOk(context)
             lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
@@ -789,12 +795,16 @@ private fun BackupScreen() {
                 FlowLog.event(context, "AKTION", "Verbindungstest erfolgreich")
                 CredentialVault.recordConnectionTest(context, true)
                 connectionTestAt = CredentialVault.connectionTestAt(context)
+                nasContactAt = connectionTestAt
+                nasContactOk = true
                 nasFeedback = result.message
             } catch (e: Exception) {
                 connectionTestSuccessful = false
                 FlowLog.event(context, "AKTION", "Verbindungstest fehlgeschlagen: ${e.message.orEmpty().take(200)}")
                 CredentialVault.recordConnectionTest(context, false)
                 connectionTestAt = CredentialVault.connectionTestAt(context)
+                nasContactAt = connectionTestAt
+                nasContactOk = false
                 nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
                     "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
                 } else {
@@ -865,6 +875,8 @@ private fun BackupScreen() {
                 lastRunAt = BackupRuntimeSettings.lastRunAt(context)
                 lastRunOk = BackupRuntimeSettings.lastRunOk(context)
                 lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
+                nasContactAt = CredentialVault.lastNasContactAt(context)
+                nasContactOk = CredentialVault.lastNasContactOk(context)
                 FlowLog.event(context, "AKTION", "Manuelles Backup beendet: ${if (skipped) "übersprungen" else if (lastRunOk) "erfolgreich" else "fehlgeschlagen"}")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -971,7 +983,7 @@ private fun BackupScreen() {
                     ) {
                         val dashboardError = Color(0xFFB3261E)
                         Text(
-                            "Berechtigungen",
+                            "App-Berechtigungen",
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                         )
                         val permissionStatusColor = when (dashboardPermissionStatus) {
@@ -991,23 +1003,17 @@ private fun BackupScreen() {
 
                         Spacer(Modifier.height(8.dp))
                         Text("Synology NAS", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            buildAnnotatedString {
-                                append("Verbindungstest: ")
-                                withStyle(SpanStyle(color = if (connectionTestSuccessful) Color(0xFF2E7D32) else dashboardError)) {
-                                    append(if (connectionTestSuccessful) "erfolgreich" else "fehlgeschlagen")
-                                }
-                            },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            if (connectionTestAt > 0L) formatTimestamp(connectionTestAt) else "Datum/Uhrzeit unbekannt",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        // Ohne gültigen Test immer rot; sonst letzter NAS-Kontakt (Test, Backup, Ordnerauswahl).
+                        val nasOk = connectionTestSuccessful && (nasContactAt == 0L || nasContactOk)
+                        val nasAt = if (connectionTestSuccessful) maxOf(nasContactAt, connectionTestAt) else 0L
+                        DashboardResultLine(
+                            "Verbindungstest: ",
+                            nasOk,
+                            if (nasAt > 0L) formatTimestamp(nasAt) else "nicht getestet"
                         )
 
                         Spacer(Modifier.height(8.dp))
-                        Text("Backup", style = MaterialTheme.typography.titleMedium)
+                        Text("Backup-Module", style = MaterialTheme.typography.titleMedium)
                         listOf(
                             "Anrufliste" to callLogModuleEnabled,
                             "SMS" to smsModuleEnabled,
@@ -1044,15 +1050,11 @@ private fun BackupScreen() {
                             )
                         }
                         if (lastRunAt > 0L) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Zuletzt: ", style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else "fehlgeschlagen",
-                                    color = if (lastRunOk) Color(0xFF2E7D32) else dashboardError,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            Text(formatTimestamp(lastRunAt), style = MaterialTheme.typography.bodyMedium)
+                            DashboardResultLine(
+                                "Zuletzt: ",
+                                lastRunOk,
+                                formatTimestamp(lastRunAt) + if (lastRunCancelled) " (abgebrochen)" else ""
+                            )
                         } else {
                             Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
                         }
@@ -2162,5 +2164,16 @@ internal fun PageTitle(text: String, page: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(menuIconFor(page), contentDescription = null, tint = Color(0xFF2B2418), modifier = Modifier.size(22.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+    }
+}
+
+/** Startseite: „Bezeichnung: ✓/✕ Datum Uhrzeit“, Zeichen und Datum grün bzw. rot. */
+@Composable
+internal fun DashboardResultLine(label: String, ok: Boolean, text: String) {
+    val color = if (ok) Color(0xFF2E7D32) else Color(0xFFB3261E)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(if (ok) "✓ " else "✕ ", color = color, style = MaterialTheme.typography.titleMedium)
+        Text(text, color = color, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

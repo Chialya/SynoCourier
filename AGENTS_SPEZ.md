@@ -17,6 +17,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Berechtigungs-Gesamtanzeige nur aus `PermissionStatusManager`: `ALL_GRANTED` (grün) / `OPTIONAL_MISSING` (orange, „Notwendige Berechtigungen vorhanden“) / `REQUIRED_MISSING` (rot, „Berechtigungen fehlen“). Startseite prüft nichts selbst; unabhängig von Auto-Backup-Freigabe.
 - „Wecker und Erinnerungen“ nicht separat, fließt in Gesamtanzeige ein.
 - Backupüberblick: WhatsApp deaktiviert mit rotem X, solange kein WhatsApp-Backup existiert.
+- Überschriften: „App-Berechtigungen“, „Synology NAS“, „Backup-Module“, „Backup-Zeitplan“. Ergebniszeilen einzeilig „Verbindungstest: ✓/✕ Datum Uhrzeit“ und „Zuletzt: ✓/✕ Datum Uhrzeit“ (Zeichen + Datum grün bzw. rot, abgebrochen mit Zusatz). Verbindungstest zeigt den letzten NAS-Kontakt (jede DSM-Anmeldung: Test, Backup, Ordnerauswahl; `CredentialVault.recordNasContact`); ohne gültigen Test rot „nicht getestet“.
 
 ## Berechtigungen: Pflicht vs. optional
 - Pflicht: SMS nur bei aktivem SMS-Modul; Anrufliste nur bei aktivem Anruflisten-Modul; Exaktalarm nur im Modus Exaktzeit; lokales Netzwerk (ab Android 17), Hintergrundnutzung, keine Auto-Pausierung immer. Hintergrunddaten: vorübergehend KEINE Pflicht (`REQUIRE_BACKGROUND_DATA=false`, Entscheidung D 20.12.), Anzeige bleibt.

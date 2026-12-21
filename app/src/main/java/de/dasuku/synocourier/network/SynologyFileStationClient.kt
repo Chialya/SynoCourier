@@ -95,6 +95,16 @@ class SynologyFileStationClient(private val context: Context, private val config
     fun listMetrics(): String = "NAS-Listen: $directoryListCalls Aufrufe/${directoryListElapsedMs}ms"
 
     fun login() {
+        try {
+            loginInternal()
+            CredentialVault.recordNasContact(context, true)
+        } catch (e: Exception) {
+            CredentialVault.recordNasContact(context, false)
+            throw e
+        }
+    }
+
+    private fun loginInternal() {
         discoverApis()
 
         val savedSessionId = CredentialVault.loadSessionId(context, config.nasUrl, config.username)

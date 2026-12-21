@@ -24,6 +24,8 @@ object CredentialVault {
     private const val PREF_CONFIG_V2 = "encrypted_config_v2"
     private const val PREF_CONNECTION_TEST_SUCCESSFUL = "connection_test_successful"
     private const val PREF_CONNECTION_TEST_AT = "connection_test_at"
+    private const val PREF_LAST_CONTACT_AT = "nas_last_contact_at"
+    private const val PREF_LAST_CONTACT_OK = "nas_last_contact_ok"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
@@ -69,9 +71,23 @@ object CredentialVault {
                 .edit()
                 .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
                 .putLong(PREF_CONNECTION_TEST_AT, System.currentTimeMillis())
+                .putLong(PREF_LAST_CONTACT_AT, System.currentTimeMillis())
+                .putBoolean(PREF_LAST_CONTACT_OK, successful)
                 .commit()
         ) { "Verbindungstestergebnis konnte nicht gespeichert werden." }
     }
+
+    /** Letzter Kontakt zum NAS (Anmeldung bei Test, Backup, Ordnerauswahl …) und ob er geklappt hat. */
+    fun recordNasContact(context: Context, successful: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putLong(PREF_LAST_CONTACT_AT, System.currentTimeMillis())
+            .putBoolean(PREF_LAST_CONTACT_OK, successful)
+            .apply()
+    }
+    fun lastNasContactAt(context: Context): Long =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(PREF_LAST_CONTACT_AT, 0L)
+    fun lastNasContactOk(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_LAST_CONTACT_OK, false)
 
     fun connectionTestAt(context: Context): Long =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

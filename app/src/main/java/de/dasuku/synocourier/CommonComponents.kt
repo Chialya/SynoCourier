@@ -95,6 +95,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -274,4 +275,40 @@ internal fun OperationProgressPanel(
         }
         Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()} %", modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
     }
+}
+
+/**
+ * Text mit Lichtstreifen, der alle 2,6 s von links nach rechts über das Wort läuft (wie „Aktivieren“ in Shade).
+ * Ohne [active] normaler Text.
+ */
+@androidx.compose.runtime.Composable
+internal fun ShimmerText(text: String, active: Boolean) {
+    if (!active) {
+        androidx.compose.material3.Text(text)
+        return
+    }
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
+    val fraction by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing)
+        ),
+        label = "shimmerFraction"
+    )
+    var width by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val base = androidx.compose.material3.LocalContentColor.current
+    // Erste 60 % der Zeit wandert das Licht, danach Pause außerhalb des Wortes.
+    val x = if (fraction < 0.6f) -width / 2 + (fraction / 0.6f) * width * 1.5f else width
+    androidx.compose.material3.Text(
+        text,
+        onTextLayout = { width = it.size.width.toFloat() },
+        style = androidx.compose.material3.LocalTextStyle.current.copy(
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                colors = listOf(base, Color.White, base),
+                start = androidx.compose.ui.geometry.Offset(x, 0f),
+                end = androidx.compose.ui.geometry.Offset(x + width / 2, 0f)
+            )
+        )
+    )
 }

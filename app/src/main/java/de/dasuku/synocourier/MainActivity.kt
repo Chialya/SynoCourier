@@ -694,6 +694,8 @@ private fun BackupScreen() {
 
     fun hasUnsavedNasChanges(): Boolean =
         savedConfig == null || currentConfig() != savedConfig
+    // Gespeichert, aber seit dem Speichern noch nie getestet → Hinweis rot + „Testen“ schimmert.
+    val connectionTestPending = savedConfig != null && !hasUnsavedNasChanges() && connectionTestAt == 0L
 
     fun saveConfig(): BackupConfig {
         val config = validatedConfig()
@@ -1261,7 +1263,7 @@ private fun BackupScreen() {
                                 CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
                                 Text("Prüfe ...")
                             }
-                        } else Text("Testen")
+                        } else ShimmerText("Testen", active = connectionTestPending)
                     }
                 }
                 Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
@@ -1287,10 +1289,20 @@ private fun BackupScreen() {
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                if (nasFeedback.isNotBlank() || connectionTestSuccessful) {
-                    val feedback = nasFeedback.ifBlank { "NAS-Verbindung zuletzt erfolgreich getestet." }
+                val testHint = "Bitte Verbindung testen"
+                if (nasFeedback.isNotBlank() || connectionTestSuccessful || connectionTestPending) {
+                    val feedback = nasFeedback.ifBlank {
+                        if (connectionTestPending) "$testHint." else "NAS-Verbindung zuletzt erfolgreich getestet."
+                    }
                     Text(
-                        feedback,
+                        buildAnnotatedString {
+                            val i = feedback.indexOf(testHint)
+                            if (i < 0) append(feedback) else {
+                                append(feedback.substring(0, i))
+                                withStyle(SpanStyle(color = Color(0xFFB3261E))) { append(testHint) }
+                                append(feedback.substring(i + testHint.length))
+                            }
+                        },
                         color = when {
                             feedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
                             connectionTestSuccessful && feedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)

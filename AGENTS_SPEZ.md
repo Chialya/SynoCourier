@@ -33,6 +33,9 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
   - „WRITE_CALL_LOG“: „Erteilt“ rot, „Nicht erteilt“ grün. Mülleimer-Button (Standardmaße) nur bei rot aktiv → `revokeSelfPermissionOnKill`. Danach Zeile sofort Alpha 0,45, Button aus, darunter in reservierter 16-dp-Zeile rot, Größe 3: „Wird nach App-Neustart wirksam.“ Kein Toast. Nach Prozessneustart zählt nur der echte Android-Status.
   - Buttons rechtsbündig, vertikal mittig. Keine Testseite mehr.
 
+## Seite „Verbindungen“
+- Gespeichert, aber noch nie getestet (`connectionTestAt == 0`): „Bitte Verbindung testen“ rot, Button „Testen“ mit Schimmer (`ShimmerText`, Lichtstreifen links → rechts, 2,6 s, wie Shade „Aktivieren“); nach dem ersten Test (egal ob ok) kein Schimmer.
+
 ## Backup-Seite
 - Ausführungsmodus „Energiesparend / WorkManager“ oder „Exaktzeit / AlarmManager“ (je genau zwei Zeilen, gleiche Höhe; „WorkManager“/„AlarmManager“ in Größe 3), dauerhaft gespeichert.
 - Karte „Exaktzeit“ nur rot (Hintergrund `#FCE4E4`, Rahmen `#B3261E`), wenn ausgewählt UND Exaktalarm fehlt; sonst neutral.

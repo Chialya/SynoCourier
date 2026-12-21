@@ -1662,7 +1662,7 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("Quellordner für Signalbackups:", style = MaterialTheme.typography.bodyMedium)
+                            Text("Quellordner für SignalBackups:", style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 signalFolderDisplay,
                                 maxLines = 1,

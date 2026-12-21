@@ -177,6 +177,7 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
     val folder = runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull() ?: return false
     if (!folder.exists() || !folder.isDirectory || !folder.canWrite()) return false
     if (module == "signal" && folder.name != "SignalBackups") return false
+    if (module == "whatsapp" && folder.name != "WhatsAppBackups") return false
     return true
 }
 
@@ -226,6 +227,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
     }
     var restoreCallWriteDenied by remember { mutableStateOf(false) }
     var restoreSignalFolderValid by remember { mutableStateOf(hasWritableRestoreFolder(context, "signal")) }
+    var restoreWhatsAppFolderValid by remember { mutableStateOf(hasWritableRestoreFolder(context, "whatsapp")) }
     val restoreLifecycleOwner = context as? LifecycleOwner
     fun refreshRestoreRequirement() {
         restoreSmsRoleGranted = restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
@@ -233,6 +235,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
         restoreCallReadGranted = Requirements.isGranted(context, Manifest.permission.READ_CALL_LOG)
         restoreCallWriteDenied = !restoreCallWriteGranted || !restoreCallReadGranted
         restoreSignalFolderValid = hasWritableRestoreFolder(context, "signal")
+        restoreWhatsAppFolderValid = hasWritableRestoreFolder(context, "whatsapp")
     }
     val restoreSmsRoleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -255,7 +258,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
         "sms" -> restoreSmsRoleGranted
         "calls" -> restoreCallWriteGranted && restoreCallReadGranted
         "signal" -> restoreSignalFolderValid
-        "whatsapp" -> hasWritableRestoreFolder(context, "whatsapp")
+        "whatsapp" -> restoreWhatsAppFolderValid
         else -> false
     }
 
@@ -449,13 +452,12 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         RestoreModuleCard(
                             modifier = Modifier.weight(1f),
                             title = "WhatsApp",
-                            selected = false,
-                            enabled = false,
-                            onClick = {}
+                            selected = selectedModule == "whatsapp",
+                            onClick = { selectRestoreModule("whatsapp") }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_whatsapp),
-                                contentDescription = "WhatsApp (noch nicht verfügbar)",
+                                contentDescription = "WhatsApp",
                                 tint = Color.Black,
                                 modifier = Modifier.size(38.dp)
                             )
@@ -526,7 +528,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                             horizontalArrangement = Arrangement.spacedBy(9.dp)
                                         ) {
                                             Icon(
-                                                if (selectedModule == "signal") Icons.Filled.FolderOpen else if (selectedModule == "sms") Icons.Filled.Sms else Icons.Filled.Call,
+                                                if (selectedModule == "signal" || selectedModule == "whatsapp") Icons.Filled.FolderOpen else if (selectedModule == "sms") Icons.Filled.Sms else Icons.Filled.Call,
                                                 contentDescription = null,
                                                 tint = Color(0xFF2B2418),
                                                 modifier = Modifier.size(20.dp)
@@ -573,7 +575,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     RestoreModeCard(
                         selected = restoreMode == "merge",
                         title = "Nur fehlende Einträge",
-                        description = if (selectedModule == "signal") {
+                        description = if (selectedModule == "signal" || selectedModule == "whatsapp") {
                             "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten."
                         } else {
                             "Nur Einträge ergänzen, die auf dem Gerät noch fehlen. Vorhandene Einträge bleiben unverändert."
@@ -587,7 +589,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             selected = restoreMode == "replace",
                             title = "Vollständiger Ersatz",
                             description = when (selectedModule) {
-                                "signal" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
+                                "signal", "whatsapp" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
                                 else -> "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
                             },
                             recommended = false,
@@ -647,7 +649,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             "Zum Wiederherstellen der Anrufliste benötigt SynoCourier Lese- und Schreibzugriff auf die Anrufliste (READ_CALL_LOG und WRITE_CALL_LOG)."
                         }
                         "signal" -> "Der unter Backup ausgewählte SignalBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
-                        else -> "Der unter Backup ausgewählte WhatsApp-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
+                        else -> "Der unter Backup ausgewählte WhatsAppBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
                     }
                     Text(
                         requirementDescription,
@@ -713,13 +715,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         buildAnnotatedString {
                             append("Bei der Anruflisten-Wiederherstellung werden ausschließlich fehlende Einträge ergänzt. Vorhandene lokale Anrufe bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
                         }
-                    } else if (restoreMode == "replace" && selectedModule == "signal") {
+                    } else if (restoreMode == "replace" && (selectedModule == "signal" || selectedModule == "whatsapp")) {
                         buildAnnotatedString {
                             append("Alle Dateien des ausgewählten NAS-Backups werden auf dem Handy ")
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                                 append("vollständig ersetzt")
                             }
-                            append(". Zusätzliche lokale Dateien und andere Signal-Backup-Ordner bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            append(". Zusätzliche lokale Dateien und andere ${if (selectedModule == "whatsapp") "WhatsApp" else "Signal"}-Backup-Ordner bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
                         }
                     } else if (restoreMode == "replace") {
                         buildAnnotatedString {

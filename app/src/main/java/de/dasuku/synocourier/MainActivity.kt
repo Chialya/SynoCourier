@@ -327,6 +327,7 @@ private fun BackupScreen() {
     var callLogModuleEnabled by remember { mutableStateOf(AppSettings.isCallLogEnabled(context)) }
     var smsModuleEnabled by remember { mutableStateOf(AppSettings.isSmsEnabled(context)) }
     var signalModuleEnabled by remember { mutableStateOf(AppSettings.isSignalEnabled(context)) }
+    var whatsappModuleEnabled by remember { mutableStateOf(AppSettings.isWhatsAppEnabled(context)) }
     var signalFolderDisplay by remember {
         mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
     }
@@ -368,8 +369,12 @@ private fun BackupScreen() {
                 val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
                 whatsappFolderDisplay = selectedFolderDisplay
                 val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
+                if (!selectedFolderValid && whatsappModuleEnabled) {
+                    whatsappModuleEnabled = false
+                    AppSettings.setWhatsAppEnabled(context, false)
+                }
                 FlowLog.event(context, "EINSTELLUNG", "WhatsApp-Ordner gewählt: $selectedFolderDisplay (${if (selectedFolderValid) "gültig" else "ungültig"})")
-                AppSettings.setWhatsappFolder(context, uri.toString(), selectedFolderDisplay)
+                AppSettings.setWhatsAppFolder(context, uri.toString(), selectedFolderDisplay)
             }
         }
     }
@@ -472,7 +477,7 @@ private fun BackupScreen() {
     val dashboardPermissionStatus = PermissionStatusManager.evaluate(requirementInput)
     val requiredBackupPermissionsGranted = PermissionStatusManager.requiredGranted(requirementInput)
     val autoBackupAvailability = BackupRuntimeSettings.evaluateAutoBackupAvailability(
-        hasEnabledModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled,
+        hasEnabledModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled || whatsappModuleEnabled,
         requiredPermissionsGranted = requiredBackupPermissionsGranted,
         nasConfirmed = connectionTestSuccessful && nasTargetConfirmed
     )
@@ -846,9 +851,9 @@ private fun BackupScreen() {
         backupProgressDetail = "Backup wird vorbereitet ..."
         FlowLog.event(context, "AKTION", "Manuelles Backup angefordert (Module: " +
             listOfNotNull(
-                "Anrufe".takeIf { callLogModuleEnabled }, "SMS".takeIf { smsModuleEnabled }, "Signal".takeIf { signalModuleEnabled }
+                "Anrufe".takeIf { callLogModuleEnabled }, "SMS".takeIf { smsModuleEnabled }, "Signal".takeIf { signalModuleEnabled }, "WhatsApp".takeIf { whatsappModuleEnabled }
             ).ifEmpty { listOf("keine") }.joinToString() + ")")
-        if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled) {
+        if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled && !whatsappModuleEnabled) {
             status = "Kein Backup-Modul aktiviert. Es wurde nichts gesichert."
             return
         }
@@ -1042,7 +1047,7 @@ private fun BackupScreen() {
                             "Anrufliste" to callLogModuleEnabled,
                             "SMS" to smsModuleEnabled,
                             "Signal" to signalModuleEnabled,
-                            "WhatsApp" to false
+                            "WhatsApp" to whatsappModuleEnabled
                         ).forEach { (label, enabled) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1722,8 +1727,16 @@ private fun BackupScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("WhatsApp", style = MaterialTheme.typography.bodyLarge)
-                        // Noch nicht freigeschaltet: Schalter aus und gesperrt.
-                        Switch(modifier = StandardSwitchModifier, checked = false, enabled = false, onCheckedChange = {}, colors = switchColors)
+                        Switch(modifier = StandardSwitchModifier, checked = whatsappModuleEnabled, onCheckedChange = { enabled ->
+                            FlowLog.event(context, "EINSTELLUNG", "Modul WhatsApp: ${if (enabled && whatsappFolderValid) "an" else if (enabled) "abgelehnt (Ordner ungültig)" else "aus"}")
+                            if (enabled && !whatsappFolderValid) {
+                                whatsappModuleEnabled = false
+                                AppSettings.setWhatsAppEnabled(context, false)
+                            } else {
+                                whatsappModuleEnabled = enabled
+                                AppSettings.setWhatsAppEnabled(context, enabled)
+                            }
+                        }, colors = switchColors)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
@@ -1745,9 +1758,9 @@ private fun BackupScreen() {
                                 .width(56.dp)
                                 .height(34.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF303030).copy(alpha = 0.38f))
-                                .border(2.dp, Color(0xFF202020).copy(alpha = 0.38f), CircleShape),
-                            // Gesperrt: WhatsApp ist noch nicht ausgebaut (Ordnerauswahl später wieder per clickable freischalten).
+                                .background(Color(0xFF303030))
+                                .border(2.dp, Color(0xFF202020), CircleShape)
+                                .clickable { whatsappFolderPicker.launch(null) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))

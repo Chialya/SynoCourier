@@ -16,20 +16,24 @@ object AppSettings {
     private const val MODULE_PREFS = "module_settings"
     private const val PERMISSION_PREFS = "permission_state"
     private const val SIGNAL_SYNC_PREFS = "signal_sync_state"
+    private const val WHATSAPP_SYNC_PREFS = "whatsapp_sync_state"
 
     private const val KEY_SMS_ENABLED = "sms_enabled"
     private const val KEY_CALL_LOG_ENABLED = "call_log_enabled"
     private const val KEY_SIGNAL_ENABLED = "signal_enabled"
+    private const val KEY_WHATSAPP_ENABLED = "whatsapp_enabled"
     private const val KEY_EXECUTION_MODE = "backup_execution_mode"
-    private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
-    private const val KEY_WHATSAPP_FOLDER_DISPLAY = "whatsapp_folder_display"
     private const val KEY_SIGNAL_FOLDER_URI = "signal_folder_uri"
     private const val KEY_SIGNAL_FOLDER_DISPLAY = "signal_folder_display"
     private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
+    private const val KEY_WHATSAPP_FOLDER_DISPLAY = "whatsapp_folder_display"
     private const val KEY_REQUESTED_RUNTIME_PERMISSIONS = "requested_runtime_permissions"
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
     private const val KEY_SIGNAL_LAST_SUCCESS_PREFIX = "last_success_at:"
     private const val KEY_SIGNAL_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
+    private const val KEY_LAST_SYNCED_WHATSAPP_PREFIX = "last_synced_backup:"
+    private const val KEY_WHATSAPP_LAST_SUCCESS_PREFIX = "last_success_at:"
+    private const val KEY_WHATSAPP_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
     private const val KEY_NAS_TARGET_STATE = "nas_target_state"
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
@@ -40,6 +44,9 @@ object AppSettings {
 
     private fun permissions(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
+
+    private fun whatsappSync(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(WHATSAPP_SYNC_PREFS, Context.MODE_PRIVATE)
 
     private fun signalSync(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(SIGNAL_SYNC_PREFS, Context.MODE_PRIVATE)
@@ -57,8 +64,12 @@ object AppSettings {
     fun setSignalEnabled(context: Context, enabled: Boolean) =
         modules(context).edit().putBoolean(KEY_SIGNAL_ENABLED, enabled).apply()
 
+    fun isWhatsAppEnabled(context: Context): Boolean = modules(context).getBoolean(KEY_WHATSAPP_ENABLED, false)
+    fun setWhatsAppEnabled(context: Context, enabled: Boolean) =
+        modules(context).edit().putBoolean(KEY_WHATSAPP_ENABLED, enabled).apply()
+
     fun hasEnabledModules(context: Context): Boolean =
-        isCallLogEnabled(context) || isSmsEnabled(context) || isSignalEnabled(context)
+        isCallLogEnabled(context) || isSmsEnabled(context) || isSignalEnabled(context) || isWhatsAppEnabled(context)
 
     // Backup-Verhalten
 
@@ -116,8 +127,9 @@ object AppSettings {
     // Ordner (SAF)
     fun signalFolderUri(context: Context): String? = modules(context).getString(KEY_SIGNAL_FOLDER_URI, null)
     fun signalFolderDisplay(context: Context): String? = modules(context).getString(KEY_SIGNAL_FOLDER_DISPLAY, null)
+    fun whatsappFolderUri(context: Context): String? = modules(context).getString(KEY_WHATSAPP_FOLDER_URI, null)
     fun whatsappFolderDisplay(context: Context): String? = modules(context).getString(KEY_WHATSAPP_FOLDER_DISPLAY, null)
-    fun setWhatsappFolder(context: Context, uri: String, display: String) =
+    fun setWhatsAppFolder(context: Context, uri: String, display: String) =
         modules(context).edit()
             .putString(KEY_WHATSAPP_FOLDER_URI, uri)
             .putString(KEY_WHATSAPP_FOLDER_DISPLAY, display)
@@ -128,7 +140,6 @@ object AppSettings {
             .putString(KEY_SIGNAL_FOLDER_DISPLAY, display)
             .apply()
 
-    fun whatsappFolderUri(context: Context): String? = modules(context).getString(KEY_WHATSAPP_FOLDER_URI, null)
 
     // Berechtigungsanfragen (für „noch anfragbar“)
     fun requestedRuntimePermissions(context: Context): Set<String> =
@@ -153,4 +164,22 @@ object AppSettings {
         signalSync(context).getLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, 0L)
     fun setSignalRetryScheduledAt(context: Context, timeMillis: Long) =
         signalSync(context).edit().putLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, timeMillis).apply()
+
+    // WhatsApp-Synchronisierungsstand je NAS-Basispfad
+    fun lastSyncedWhatsAppBackup(context: Context, basePath: String): String? =
+        whatsappSync(context).getString(KEY_LAST_SYNCED_WHATSAPP_PREFIX + basePath, null)
+    fun setLastSyncedWhatsAppBackup(context: Context, basePath: String, backupName: String) =
+        whatsappSync(context).edit().putString(KEY_LAST_SYNCED_WHATSAPP_PREFIX + basePath, backupName).apply()
+
+    /** Startzeit des letzten vollständig erfolgreichen WhatsApp-Abgleichs (Referenz für „geänderte Unterordner“), null = unbekannt. */
+    fun whatsappLastSuccessAt(context: Context, basePath: String): Long? =
+        whatsappSync(context).getLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, 0L).takeIf { it > 0L }
+    fun setWhatsAppLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
+        whatsappSync(context).edit().putLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
+
+    /** Zeitpunkt, zu dem wegen „WhatsApp schreibt gerade“ ein Nachlauf geplant wurde (0 = keiner offen). */
+    fun whatsappRetryScheduledAt(context: Context): Long =
+        whatsappSync(context).getLong(KEY_WHATSAPP_RETRY_SCHEDULED_AT, 0L)
+    fun setWhatsAppRetryScheduledAt(context: Context, timeMillis: Long) =
+        whatsappSync(context).edit().putLong(KEY_WHATSAPP_RETRY_SCHEDULED_AT, timeMillis).apply()
 }

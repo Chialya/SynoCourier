@@ -65,7 +65,7 @@ interface BackupModule {
     fun backup(ctx: RunContext): ModuleResult
 }
 
-/** Registrierte Module in fester Reihenfolge (Ergebniszeile: SMS, Anrufe, Signal). */
+/** Registrierte Module in fester Reihenfolge (Ergebniszeile: SMS, Anrufe, Signal, WhatsApp). */
 object BackupModules {
     val sms = YearFileModule(
         label = "SMS",
@@ -88,6 +88,7 @@ object BackupModules {
         merge = SnapshotExporter::mergeCalls
     )
     val signal: BackupModule = SignalModule
+    val whatsapp: BackupModule = WhatsAppModule
 
-    val all: List<BackupModule> = listOf(sms, calls, signal)
+    val all: List<BackupModule> = listOf(sms, calls, signal, whatsapp)
 }

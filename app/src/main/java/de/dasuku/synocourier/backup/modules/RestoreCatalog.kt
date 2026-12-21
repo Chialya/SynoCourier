@@ -29,6 +29,7 @@ object RestoreCatalog {
             "sms" -> "SMS"
             "calls" -> "Calls"
             "signal" -> "SignalBackups"
+            "whatsapp" -> "WhatsAppBackups"
             else -> throw IllegalArgumentException("Unbekanntes Wiederherstellungsmodul.")
         }
 
@@ -96,16 +97,17 @@ object RestoreCatalog {
                         )
                     }
                     else -> {
-                        if (!entry.isDirectory || !entry.name.startsWith("signal-backup-")) {
+                        val folderPrefix = if (module == "whatsapp") "whatsapp-backup-" else "signal-backup-"
+                        if (!entry.isDirectory || !entry.name.startsWith(folderPrefix)) {
                             return@mapNotNull null
                         }
-                        val signalStamp = entry.name.removePrefix("signal-backup-")
+                        val signalStamp = entry.name.removePrefix(folderPrefix)
                         val parsed = parseRestoreSignalTimestamp(signalStamp)
                         RestoreItem(
                             name = entry.name,
                             path = entry.path,
                             displayTimestamp = parsed?.second ?: "Datum nicht lesbar",
-                            detail = "Signal-Backup-Ordner",
+                            detail = if (module == "whatsapp") "WhatsApp-Backup-Ordner" else "Signal-Backup-Ordner",
                             sortTimestamp = parsed?.first ?: 0L
                         )
                     }

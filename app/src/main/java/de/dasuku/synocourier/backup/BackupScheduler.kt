@@ -23,6 +23,7 @@ object BackupScheduler {
     private val dailyNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
     private const val SIGNAL_RETRY_NAME = "synocourier-backup-signal-retry"
+    private const val WHATSAPP_RETRY_NAME = "synocourier-backup-whatsapp-retry"
     private const val EXACT_NAME = "synocourier-backup-exact"
     private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private val executor = Executors.newSingleThreadExecutor()
@@ -129,6 +130,16 @@ object BackupScheduler {
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(SIGNAL_RETRY_NAME, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** Einmaliger Nachlauf, wenn WhatsApp beim Backup gerade schrieb (läuft wie „Jetzt sichern“). */
+    fun scheduleWhatsAppRetry(context: Context, delayMillis: Long) {
+        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, false).build())
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(WHATSAPP_RETRY_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun hasActiveChain(manager: WorkManager, context: Context): Boolean =

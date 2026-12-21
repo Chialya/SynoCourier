@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference
 object RunCoordinator {
     const val BACKUP = "Backup"
     const val RESTORE_SIGNAL = "Signal-Wiederherstellung"
+    const val RESTORE_WHATSAPP = "WhatsApp-Wiederherstellung"
     const val RESTORE_CALLS = "Anruflisten-Wiederherstellung"
 
     // Ohne Schlusspunkt: Aufrufer hängen die Meldung meist in einen Satz mit eigenem Punkt ein.

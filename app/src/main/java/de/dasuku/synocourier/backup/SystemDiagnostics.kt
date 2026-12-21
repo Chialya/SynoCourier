@@ -24,7 +24,10 @@ object SystemDiagnostics {
             val pm = app.getSystemService(PowerManager::class.java)
             if (pm != null) {
                 parts += "Doze=${pm.isDeviceIdleMode}"
+                parts += "LeichterDoze=${pm.isDeviceLightIdleMode}"
+                parts += "Display=${if (pm.isInteractive) "an" else "aus"}"
                 parts += "Energiesparmodus=${pm.isPowerSaveMode}"
+                parts += "LowPowerStandby=${runCatching { pm.isLowPowerStandbyEnabled }.getOrNull()}"
                 parts += "AkkuOptimierungIgnoriert=${pm.isIgnoringBatteryOptimizations(app.packageName)}"
             }
         }

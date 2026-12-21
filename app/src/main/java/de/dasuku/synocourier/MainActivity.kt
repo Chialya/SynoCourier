@@ -452,7 +452,8 @@ private fun BackupScreen() {
     val requiredBackupPermissionsGranted = PermissionStatusManager.requiredGranted(requirementInput)
     val autoBackupAvailability = BackupRuntimeSettings.evaluateAutoBackupAvailability(
         hasEnabledModules = callLogModuleEnabled || smsModuleEnabled || signalModuleEnabled,
-        requiredPermissionsGranted = requiredBackupPermissionsGranted
+        requiredPermissionsGranted = requiredBackupPermissionsGranted,
+        nasConfirmed = connectionTestSuccessful && nasTargetConfirmed
     )
     // Anzeige „Zeitplan aktiv“ aus UI-Zustand (kein blockierender Android-Aufruf im Main-Thread).
     val scheduleActive = dailyEnabled && if (backgroundRequirementsInitialized) {
@@ -714,12 +715,8 @@ private fun BackupScreen() {
         // Zielordner muss nach neuen Zugangsdaten erneut bestätigt werden (nie gewählt bleibt nie gewählt).
         if (nasTargetState == AppSettings.NasTargetState.CONFIRMED) nasTargetState = AppSettings.NasTargetState.NEEDS_CONFIRM
         AppSettings.setNasTargetState(context, nasTargetState)
-        // Neue Zugangsdaten ohne erfolgreichen Test: Automatisches Backup ausschalten.
-        if (dailyEnabled || BackupRuntimeSettings.isAutoEnabled(context)) {
-            BackupScheduler.cancel(context)
-            dailyEnabled = false
-            FlowLog.event(context, "EINSTELLUNG", "Automatisches Backup wegen neuer NAS-Einstellungen ausgeschaltet")
-        }
+        // Automatisches Backup bleibt eingeschaltet, ist aber über die zentrale Freigabe gesperrt
+        // (NAS_NOT_CONFIRMED), bis Test + Zielordner-Bestätigung erfolgt sind.
         nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
         return config
     }
@@ -1393,7 +1390,7 @@ private fun BackupScreen() {
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && nasTargetConfirmed && autoBackupAvailability.isAvailable,
+                        enabled = autoBackupAvailability.isAvailable,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             if (busy || scheduleBusy) return@Switch

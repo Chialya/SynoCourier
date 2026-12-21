@@ -9,7 +9,9 @@ import de.dasuku.synocourier.settings.AppSettings
 /** Grund, aus dem ein automatisches Backup derzeit nicht freigegeben ist. */
 enum class AutoBackupUnavailableReason {
     NO_ACTIVE_MODULES,
-    REQUIRED_PERMISSIONS_MISSING
+    REQUIRED_PERMISSIONS_MISSING,
+    /** Verbindungstest fehlt oder NAS-Zielordner ist (nach neuen Zugangsdaten) nicht bestätigt. */
+    NAS_NOT_CONFIRMED
 }
 
 /** Einheitliches Ergebnis der Freigabeprüfung für automatische Backups. */
@@ -149,7 +151,8 @@ object BackupRuntimeSettings {
      */
     fun evaluateAutoBackupAvailability(
         hasEnabledModules: Boolean,
-        requiredPermissionsGranted: Boolean
+        requiredPermissionsGranted: Boolean,
+        nasConfirmed: Boolean = true
     ): AutoBackupAvailability = when {
         !hasEnabledModules -> AutoBackupAvailability(
             isAvailable = false,
@@ -159,14 +162,26 @@ object BackupRuntimeSettings {
             isAvailable = false,
             reason = AutoBackupUnavailableReason.REQUIRED_PERMISSIONS_MISSING
         )
+        !nasConfirmed -> AutoBackupAvailability(
+            isAvailable = false,
+            reason = AutoBackupUnavailableReason.NAS_NOT_CONFIRMED
+        )
         else -> AutoBackupAvailability(isAvailable = true, reason = null)
     }
 
     fun getAutoBackupAvailability(context: Context): AutoBackupAvailability =
         evaluateAutoBackupAvailability(
             hasEnabledModules = hasEnabledBackupModules(context),
-            requiredPermissionsGranted = areRequiredPermissionsGranted(context)
+            requiredPermissionsGranted = areRequiredPermissionsGranted(context),
+            nasConfirmed = isNasConfirmed(context)
         )
+
+    /** Verbindungstest erfolgreich und Zielordner bestätigt (ältere Installationen ohne Merker gelten als bestätigt). */
+    fun isNasConfirmed(context: Context): Boolean =
+        de.dasuku.synocourier.security.CredentialVault.hasSuccessfulConnectionTest(context) &&
+            de.dasuku.synocourier.settings.AppSettings.nasTargetState(
+                context, de.dasuku.synocourier.settings.AppSettings.NasTargetState.CONFIRMED
+            ) == de.dasuku.synocourier.settings.AppSettings.NasTargetState.CONFIRMED
 
     fun scheduleToggle(context: Context): Int =
         prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)

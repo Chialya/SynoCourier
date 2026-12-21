@@ -352,6 +352,27 @@ private fun BackupScreen() {
             }
         }
     }
+    var whatsappFolderDisplay by remember {
+        mutableStateOf(AppSettings.whatsappFolderDisplay(context) ?: "Nicht ausgewählt")
+    }
+    val whatsappFolderValid = whatsappFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
+    val whatsappFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val relativePath = documentId.substringAfter(':', documentId).trim('/')
+                val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
+                whatsappFolderDisplay = selectedFolderDisplay
+                val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
+                FlowLog.event(context, "EINSTELLUNG", "WhatsApp-Ordner gewählt: $selectedFolderDisplay (${if (selectedFolderValid) "gültig" else "ungültig"})")
+                AppSettings.setWhatsappFolder(context, uri.toString(), selectedFolderDisplay)
+            }
+        }
+    }
     var targetPath by remember {
         mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     }
@@ -1691,6 +1712,50 @@ private fun BackupScreen() {
                     if (!signalFolderValid) {
                         Text(
                             "Gib den Pfad für den Ordner SignalBackups an.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFB3261E)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("WhatsApp", style = MaterialTheme.typography.bodyLarge)
+                        // Noch nicht freigeschaltet: Schalter aus und gesperrt.
+                        Switch(modifier = StandardSwitchModifier, checked = false, enabled = false, onCheckedChange = {}, colors = switchColors)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("Quellordner für WhatsAppBackups:", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                whatsappFolderDisplay,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF303030))
+                                .border(2.dp, Color(0xFF202020), CircleShape)
+                                .clickable { whatsappFolderPicker.launch(null) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    if (!whatsappFolderValid) {
+                        Text(
+                            "Gib den Pfad für den Ordner WhatsAppBackups an.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )

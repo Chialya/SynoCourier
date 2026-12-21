@@ -21,6 +21,8 @@ object AppSettings {
     private const val KEY_CALL_LOG_ENABLED = "call_log_enabled"
     private const val KEY_SIGNAL_ENABLED = "signal_enabled"
     private const val KEY_EXECUTION_MODE = "backup_execution_mode"
+    private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
+    private const val KEY_WHATSAPP_FOLDER_DISPLAY = "whatsapp_folder_display"
     private const val KEY_SIGNAL_FOLDER_URI = "signal_folder_uri"
     private const val KEY_SIGNAL_FOLDER_DISPLAY = "signal_folder_display"
     private const val KEY_WHATSAPP_FOLDER_URI = "whatsapp_folder_uri"
@@ -114,6 +116,12 @@ object AppSettings {
     // Ordner (SAF)
     fun signalFolderUri(context: Context): String? = modules(context).getString(KEY_SIGNAL_FOLDER_URI, null)
     fun signalFolderDisplay(context: Context): String? = modules(context).getString(KEY_SIGNAL_FOLDER_DISPLAY, null)
+    fun whatsappFolderDisplay(context: Context): String? = modules(context).getString(KEY_WHATSAPP_FOLDER_DISPLAY, null)
+    fun setWhatsappFolder(context: Context, uri: String, display: String) =
+        modules(context).edit()
+            .putString(KEY_WHATSAPP_FOLDER_URI, uri)
+            .putString(KEY_WHATSAPP_FOLDER_DISPLAY, display)
+            .apply()
     fun setSignalFolder(context: Context, uri: String, display: String) =
         modules(context).edit()
             .putString(KEY_SIGNAL_FOLDER_URI, uri)

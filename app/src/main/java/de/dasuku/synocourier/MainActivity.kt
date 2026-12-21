@@ -1745,9 +1745,9 @@ private fun BackupScreen() {
                                 .width(56.dp)
                                 .height(34.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF303030))
-                                .border(2.dp, Color(0xFF202020), CircleShape)
-                                .clickable { whatsappFolderPicker.launch(null) },
+                                .background(Color(0xFF303030).copy(alpha = 0.38f))
+                                .border(2.dp, Color(0xFF202020).copy(alpha = 0.38f), CircleShape),
+                            // Gesperrt: WhatsApp ist noch nicht ausgebaut (Ordnerauswahl später wieder per clickable freischalten).
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))

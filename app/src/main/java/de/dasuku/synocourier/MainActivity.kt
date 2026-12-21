@@ -356,6 +356,15 @@ private fun BackupScreen() {
         mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     }
     var showNasFolderPicker by remember { mutableStateOf(false) }
+    var nasTargetState by remember {
+        mutableStateOf(
+            AppSettings.nasTargetState(
+                context,
+                if (initialConfig != null) AppSettings.NasTargetState.CONFIRMED else AppSettings.NasTargetState.NONE
+            )
+        )
+    }
+    val nasTargetConfirmed = nasTargetState == AppSettings.NasTargetState.CONFIRMED
     var certPin by remember { mutableStateOf(initialConfig?.certPin ?: "") }
     var acceptSelfSignedCertificates by remember { mutableStateOf(initialConfig?.acceptSelfSignedCertificates ?: false) }
     val initialSchedule = remember { AppSettings.schedule(context) }
@@ -654,6 +663,8 @@ private fun BackupScreen() {
         passwordFocused = false
         passwordVisible = false
         targetPath = "/home"
+        nasTargetState = AppSettings.NasTargetState.NONE
+        AppSettings.setNasTargetState(context, AppSettings.NasTargetState.NONE)
                 certPin = ""
         acceptSelfSignedCertificates = false
         hourText = "3"
@@ -691,6 +702,9 @@ private fun BackupScreen() {
         savedConfig = config
         connectionTestSuccessful = false
         connectionTestAt = 0L
+        // Zielordner muss nach neuen Zugangsdaten erneut bestätigt werden (nie gewählt bleibt nie gewählt).
+        if (nasTargetState == AppSettings.NasTargetState.CONFIRMED) nasTargetState = AppSettings.NasTargetState.NEEDS_CONFIRM
+        AppSettings.setNasTargetState(context, nasTargetState)
         // Neue Zugangsdaten ohne erfolgreichen Test: Automatisches Backup ausschalten.
         if (dailyEnabled || BackupRuntimeSettings.isAutoEnabled(context)) {
             BackupScheduler.cancel(context)
@@ -935,16 +949,16 @@ private fun BackupScreen() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (page == 1) {
-                PageTitle("Android Backup-App", 1)
+                Text(
+                    "Android Backup-App",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+                )
                 Text(
                     "Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    "Übersicht",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-                )
+                PageTitle("Übersicht", 1)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -1312,13 +1326,28 @@ private fun BackupScreen() {
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         Text("Zielordner innerhalb der NAS-Freigabe:", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            targetPath.ifBlank { "/home" },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (nasTargetState == AppSettings.NasTargetState.NONE) {
+                            Text(
+                                "Wähle den Zielordner auf dem NAS aus.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFB3261E)
+                            )
+                        } else {
+                            Text(
+                                targetPath.ifBlank { "/home" },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (nasTargetState == AppSettings.NasTargetState.NEEDS_CONFIRM) {
+                                Text(
+                                    "Zielordner bitte bestätigen.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFB3261E)
+                                )
+                            }
+                        }
                     }
                     Box(
                         modifier = Modifier
@@ -1345,7 +1374,7 @@ private fun BackupScreen() {
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = dailyEnabled,
-                        enabled = nasConfigValid && autoBackupAvailability.isAvailable,
+                        enabled = nasConfigValid && nasTargetConfirmed && autoBackupAvailability.isAvailable,
                         colors = switchColors,
                         onCheckedChange = { enabled ->
                             if (busy || scheduleBusy) return@Switch
@@ -1906,7 +1935,7 @@ private fun BackupScreen() {
                             }
                         } else runBackupNow()
                     },
-                    enabled = if (backupRunning) !backupCancelRequested else nasConfigValid,
+                    enabled = if (backupRunning) !backupCancelRequested else nasConfigValid && nasTargetConfirmed,
                     colors = if (backupRunning) disabledLook else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2032,6 +2061,8 @@ private fun BackupScreen() {
                         securityText = CredentialVault.save(context, updated)
                         savedConfig = updated
                         targetPath = path
+                        nasTargetState = AppSettings.NasTargetState.CONFIRMED
+                        AppSettings.setNasTargetState(context, AppSettings.NasTargetState.CONFIRMED)
                         FlowLog.event(context, "EINSTELLUNG", "NAS-Zielordner gewählt: $path")
                     } catch (e: Exception) {
                         nasFeedback = "Fehler: " + (e.message ?: "Zielordner konnte nicht gespeichert werden.")

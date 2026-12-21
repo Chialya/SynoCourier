@@ -28,6 +28,7 @@ object AppSettings {
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
     private const val KEY_SIGNAL_LAST_SUCCESS_PREFIX = "last_success_at:"
     private const val KEY_SIGNAL_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
+    private const val KEY_NAS_TARGET_STATE = "nas_target_state"
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
     private const val KEY_SCHEDULE_CHARGING = "schedule_require_charging"
@@ -86,6 +87,16 @@ object AppSettings {
             .putBoolean(KEY_SCHEDULE_CHARGING, schedule.requireCharging)
             .commit()
     }
+    /** Zustand des NAS-Zielordners: nie gewählt / bestätigt / nach neuen Zugangsdaten erneut zu bestätigen. */
+    enum class NasTargetState { NONE, CONFIRMED, NEEDS_CONFIRM }
+    /** Ohne gespeicherten Wert gilt [fallback] (bestehende Installation mit Zugang = bestätigt). */
+    fun nasTargetState(context: Context, fallback: NasTargetState): NasTargetState =
+        modules(context).getString(KEY_NAS_TARGET_STATE, null)
+            ?.let { runCatching { NasTargetState.valueOf(it) }.getOrNull() } ?: fallback
+    fun setNasTargetState(context: Context, state: NasTargetState) {
+        modules(context).edit().putString(KEY_NAS_TARGET_STATE, state.name).apply()
+    }
+
     fun clearSchedule(context: Context) {
         modules(context).edit().remove(KEY_SCHEDULE_HOUR).remove(KEY_SCHEDULE_MINUTE).remove(KEY_SCHEDULE_CHARGING).commit()
     }

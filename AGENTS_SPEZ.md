@@ -3,7 +3,7 @@
 Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 
 ## UI-Grundlagen
-- Compose / Material 3. App-Hintergrund `#FFF8F1`, Boxen `#ECE1CE`, Schatten (Elevation) 4 dp + Rahmen 1 dp `#D2C5B1`; Auswahlkarten innerhalb von Boxen 2 dp. App-Bar + Statusleiste `#B1E9FC`, App-Bar statisch, Titel zentriert 24 sp.
+- Compose / Material 3. App-Hintergrund `#FFF8F1`, Boxen `#ECE1CE`, Schatten (Elevation) 4 dp + Rahmen 1 dp `#D2C5B1`; Auswahlkarten innerhalb von Boxen 2 dp. App-Bar + Statusleiste `#B1E9FC`, App-Bar statisch, Titel linksbündig neben dem Logo, 24 sp, zweiteilig: „Syno“ Black #5C666D, „Courier“ Medium #111111.
 - Schriftgröße 1 = 15 sp **immer `FontWeight.Bold`**; Größe 2 = 15 sp normal; Größe 3 = 12 sp (Beschreibungen kleiner).
 - Statusfarben: Grün `#2E7D32`, Rot `#B3261E`, Orange `#B86E00` (`PermOrange`). Akzentgrün Rahmen `#35A853`.
 - Ausgegraute/deaktivierte Zeilen: Alpha 0,45; Symbole bleiben weiß.

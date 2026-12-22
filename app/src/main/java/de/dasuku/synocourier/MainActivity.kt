@@ -970,9 +970,12 @@ private fun BackupScreen() {
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        "SynoCourier",
+                        // Zweiteiliger Schriftzug im Stil des Synology-Logos.
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color(0xFF5C666D), fontWeight = FontWeight.Black)) { append("Syno") }
+                            withStyle(SpanStyle(color = Color(0xFF111111), fontWeight = FontWeight.Medium)) { append("Courier") }
+                        },
                         style = MaterialTheme.typography.titleLarge.copy(fontSize = appBarTitleFontSize),
-                        color = Color(0xFF173344),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

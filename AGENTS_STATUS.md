@@ -10,10 +10,9 @@
 
 ## Offen
 1. Hauptseite (`BackupScreen`) in Seiten + ViewModel zerlegen, danach Merge nach `main`.
-2. WhatsApp: Kopie der Signal-Logik; mit echtem WhatsApp-Backup prüfen und anpassen.
-3. FOSS-Konformität (Wunsch D): Lizenz wählen (LICENSE + F-Droid-Metadaten „License“), Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
-4. Alte datierte SMS-Dateien (`SMS-Backup-YYYY-MM-DD…`) aufräumen: Retention laut Spez ist nicht umgesetzt.
-5. Signal-Abgleich: Fehler „Software caused connection abort“ (beim Auflisten von `files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
+2. FOSS-Konformität (Wunsch D): Lizenz wählen (LICENSE + F-Droid-Metadaten „License“), Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
+3. Signal-Abgleich: Fehler „Software caused connection abort“ (beim Auflisten von `files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
+4. WhatsApp (zuletzt, Entscheidung D): Kopie der Signal-Logik; mit echtem WhatsApp-Backup prüfen und anpassen.
 
 ## Geräteprüfung
 - Bestätigt durch D: Zeitplan und NAS-Meldungen (Build 378), Assistent für Signal und Anrufliste (vor der Jahresauswahl), Sperre auf Seite 7 bei SMS (Build 380).

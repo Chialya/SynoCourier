@@ -71,7 +71,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Nur fehlende Einträge ergänzen, nie doppelt. Anrufliste: Vergleich über alle Felder, mengenbasiert. SMS: gleich bei gleicher Zeit, Art, Nummer und gleichem Text (`SnapshotExporter.smsKey`, auch für die Wiederherstellung); nur der Gelesen-Status wird im gesicherten Eintrag nachgezogen. Upload nur bei Änderungen. Ungültige NAS-Datei → sicherer Abbruch, nichts überschreiben.
 - Veröffentlichung: temporär hochladen, Größe prüfen, alte Datei umbenennen, neue veröffentlichen, prüfen, erst dann alte löschen.
 - Anruflisten-JSON (Formatversion 2) exakt: `number` (E.164 soweit möglich, sonst `"unknown"`), `date` (ms), `type` (Android-Typ inkl. blockiert), `duration` (s), `subject`, `subscription_id`, `phone_account_address`, `block_reason`. `subscription_id`/`block_reason` numerischer Text → Zahl; nichtnumerisch → Abbruch. Alte Anruflisten-Formate nicht unterstützt.
-- SMS-Datensatzschema unverändert. Alte datierte SMS-Dateien (`SMS-Backup-YYYY-MM-DD[-HH-MM-SS]`) bleiben lesbar; nur für sie gilt die alte Retention: neuestes Backup je Tag, die zwei jüngsten Tage behalten, ältester Tag erst bei neuem Tag und nach Verifikation löschen.
+- SMS-Datensatzschema unverändert. Alte datierte SMS-Dateien (`sms_YYYY_yyyyMMdd[_HHmmss].json`) bleiben lesbar; die App legt keine neuen an und löscht keine.
 
 ## Signal-Backup
 - Vor Abgleich `SignalBackups` auflisten; fehlenden Unterordner `files` anlegen und verifizieren; Abbruch, wenn `files` eine Datei ist. DSM-Auth-Fehler von FileStation-Fehlern (z. B. 408) unterscheiden.

@@ -357,6 +357,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
             restoreResultText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
             restoreSuccess = false
         }
+        refreshRestoreRequirement()
+        if (selectedModule == "sms" && restoreSmsRoleGranted) Notifier.showResetSmsApp(context.applicationContext)
         step = 6
     }
 
@@ -659,6 +661,9 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             }
                         }
                     }
+                    if (selectedModule == "sms" && requirementGranted) {
+                        ResetSmsAppWarning("SynoCourier ist jetzt die Standard-SMS-App. Nach der Wiederherstellung musst du wieder deine vorherige SMS-App einstellen. Bis dahin gehen eingehende MMS verloren.")
+                    }
                     Button(
                         onClick = {
                             refreshRestoreRequirement()
@@ -810,9 +815,11 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             color = if (restoreSuccess) MaterialTheme.colorScheme.onSurface else Color(0xFFB3261E),
                             textAlign = TextAlign.Center
                         )
-                        if (selectedModule == "sms") {
-                            Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
-                            Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (selectedModule == "sms" && restoreSmsRoleGranted) {
+                            ResetSmsAppWarning(
+                                "SynoCourier ist noch die Standard-SMS-App. Stelle jetzt wieder deine vorherige SMS-App ein (Einstellungen → Apps → Standard-Apps). Bis dahin gehen eingehende MMS verloren.",
+                                Modifier.padding(bottom = 21.dp)
+                            )
                         }
                         Button(
                             onClick = {
@@ -983,6 +990,17 @@ internal fun RestoreStatusChip(
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+/** Roter Hinweis (Seiten 4 und 7): Standard-SMS-App muss zurückgestellt werden. */
+@Composable
+internal fun ResetSmsAppWarning(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color(0xFFB3261E)
+    )
 }
 
 @Composable

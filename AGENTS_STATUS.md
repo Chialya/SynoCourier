@@ -9,8 +9,8 @@
 - Rückkehrpunkt: Build 291, Commit `431e4ea`, Branch `milestone/v3-build-291` (nicht verschieben).
 
 ## Offen
-1. Hauptseite (`BackupScreen`) in Seiten + ViewModel zerlegen, danach Merge nach `main`.
-2. FOSS-Konformität (Wunsch D): Lizenz EUPL-1.2 eingetragen (LICENSE, README). Noch: F-Droid-Metadaten „License“ (FDroid-Repository), Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
+1. Reihenfolge (D): Hauptseiten-Umbau (Branch `umbau/hauptseite`) testen → alle Branches auf `main` → D veröffentlicht das Repository (vorher Historie auf Geheimnisse prüfen) → Release → restliche Intensivtests → Einreichung bei F-Droid.
+2. FOSS-Konformität (Wunsch D): Lizenz EUPL-1.2 eingetragen (LICENSE, README). F-Droid-Metadaten ebenfalls. Noch: Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
 3. Signal-Abgleich: Fehler „Software caused connection abort“ (beim Auflisten von `files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
 4. Assistent Seite 2 überdenken (D): mehrere Backups/Jahre gleichzeitig wählbar, gedacht war eines pro Vorgang. Vorerst so lassen.
 5. WhatsApp (zuletzt, Entscheidung D): Kopie der Signal-Logik; mit echtem WhatsApp-Backup prüfen und anpassen.

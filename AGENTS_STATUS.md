@@ -17,11 +17,10 @@
   2. Backup › Einstellungen: Hinweis oben zu automatisch vs. manuell (Jetzt sichern) prüfen/überarbeiten.
   3. Neue Seite „Benachrichtigungen“: wann der Benutzer benachrichtigt wird, neu festlegen.
 - Retention alter datierter SMS-Dateien (`SMS-Backup-YYYY-MM-DD…`) laut Spez ist nicht umgesetzt.
-- SMS-Backup vergleicht alle Felder inkl. `_id`/`read`: Nach einer Wiederherstellung oder Statusänderung landen dieselben SMS erneut in der Jahresdatei (Wiederherstellung fasst sie zusammen). Vergleich anpassen? Entscheidung D offen.
 - WhatsApp: Kopie der Signal-Logik; mit echtem WhatsApp-Backup noch zu prüfen.
 - Signal-Sync: Fehler „Software caused connection abort“ (zuletzt beim Auflisten `/home/phonebackup/signalbackups/files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
 - Geräteprüfungen:
   - `SignalBackups/files`: Anlage bei fehlendem Ordner, Bestand bleibt, verständlicher Fehler.
   - Signal neu: Schnellprüfung, gezielte Unterordner, „Signal schreibt“ → Nachlauf nach 5 min; Backup abbrechen.
   - Berechtigungen: Pflicht/optional je aktivem Modul; `WRITE_CALL_LOG` erteilen/entziehen, SMS-Rolle, SAF-Ordner Signal; Statusblock-Buttons nur bei rotem Status aktiv.
-  - Wiederherstellung: SMS (Standard-SMS-App, mehrere Jahre, zweiter Lauf ergänzt 0), Anrufliste mit mehreren Jahren und Seite 3, WhatsApp. Signal/Anrufliste vor dieser Änderung von D geprüft: ok.
+  - Wiederherstellung: SMS (Standard-SMS-App, mehrere Jahre, zweiter Lauf ergänzt 0; danach „Jetzt sichern“ ohne doppelte SMS), Anrufliste mit mehreren Jahren und Seite 3, WhatsApp. Signal/Anrufliste vor dieser Änderung von D geprüft: ok.

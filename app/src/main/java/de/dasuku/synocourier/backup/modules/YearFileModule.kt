@@ -58,7 +58,7 @@ class YearFileModule(
             val target = File(ctx.exportDirectory, name)
             val result = merge(app, target, existingFile, year, ctx.zone, ctx.continuousBackup)
             total += result.totalRecords
-            if (result.addedRecords > 0) toPublish += target to (matching != null) else unchanged++
+            if (result.changedRecords > 0) toPublish += target to (matching != null) else unchanged++
         }
         BackupLog.step(app, "$label-Jahresabgleich", started, "${toPublish.size} Jahresdateien zum Upload; $unchanged unverändert")
 

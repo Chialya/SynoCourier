@@ -62,7 +62,7 @@ object SmsBackupRestorer : YearFileRestorer(
         if (!record.has("date") || !record.has("type")) {
             throw IOException("$entryLabel $position enthält ungültige Pflichtfelder.")
         }
-        record.put("type", restoredType(record.getLong("type")))
+        record.put("type", SnapshotExporter.restorableSmsType(record.getLong("type")))
         return record
     }
 
@@ -79,8 +79,7 @@ object SmsBackupRestorer : YearFileRestorer(
         return distinct
     }
 
-    override fun keyOf(record: JSONObject): String =
-        key(record.getLong("date"), record.getLong("type"), record.optString("address"), record.optString("body"))
+    override fun keyOf(record: JSONObject): String = SnapshotExporter.smsKey(record)
 
     override fun readLocal(context: Context, from: Long, to: Long): LocalEntries {
         val cursor = context.contentResolver.query(
@@ -93,7 +92,7 @@ object SmsBackupRestorer : YearFileRestorer(
         return cursor.use { c ->
             val occurrences = HashMap<String, Int>()
             while (c.moveToNext()) {
-                val key = key(c.getLong(0), restoredType(c.getLong(1)), c.getString(2).orEmpty(), c.getString(3).orEmpty())
+                val key = SnapshotExporter.smsKey(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getString(3).orEmpty())
                 occurrences[key] = (occurrences[key] ?: 0) + 1
             }
             LocalEntries(occurrences, emptySet())
@@ -112,12 +111,4 @@ object SmsBackupRestorer : YearFileRestorer(
         val missing = records.count { keyOf(it) !in present }
         if (missing > 0) throw IOException("$missing SMS fehlen nach der Abschlussprüfung")
     }
-
-    /** Unversendete SMS (Postausgang/Warteschlange) als „fehlgeschlagen“ führen, damit nichts erneut gesendet wird. */
-    internal fun restoredType(type: Long): Long = when (type.toInt()) {
-        Telephony.Sms.MESSAGE_TYPE_OUTBOX, Telephony.Sms.MESSAGE_TYPE_QUEUED -> Telephony.Sms.MESSAGE_TYPE_FAILED.toLong()
-        else -> type
-    }
-
-    private fun key(date: Long, type: Long, address: String, body: String) = "$date|$type|$address|$body"
 }

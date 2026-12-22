@@ -137,10 +137,10 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.BackupWorker
 import de.dasuku.synocourier.backup.RunCoordinator
+import de.dasuku.synocourier.backup.SmsAppReminder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
-import de.dasuku.synocourier.backup.Notifier
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.permissions.PermissionStatusManager
 import de.dasuku.synocourier.network.SynologyFileStationClient
@@ -181,6 +181,49 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
     return true
 }
 
+/** Gemerkter Stand der SMS-Wiederherstellung (Seiten 4, 5 und 7). */
+internal class SavedRestoreState(
+    val step: Int,
+    val backups: List<RestoreItem>,
+    val success: Boolean,
+    val resultText: String
+) {
+    fun toJson(): String = org.json.JSONObject()
+        .put("step", step)
+        .put("success", success)
+        .put("text", resultText)
+        .put("backups", org.json.JSONArray(backups.map { item ->
+            org.json.JSONObject()
+                .put("name", item.name)
+                .put("path", item.path)
+                .put("display", item.displayTimestamp)
+                .put("year", item.year)
+        }))
+        .toString()
+}
+
+/** Ergebnis (Seite 7) immer, frühere Seiten nur, wenn SynoCourier noch Standard-SMS-App ist. */
+internal fun savedRestoreState(context: Context): SavedRestoreState? {
+    val json = AppSettings.restoreState(context)
+        ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return null
+    val step = json.optInt("step")
+    if (step !in listOf(3, 4, 6)) return null
+    if (step != 6 && !SmsAppReminder.isDefaultSmsApp(context)) return null
+    val items = json.optJSONArray("backups") ?: return null
+    val backups = List(items.length()) { index ->
+        val item = items.getJSONObject(index)
+        RestoreItem(
+            name = item.getString("name"),
+            path = item.getString("path"),
+            displayTimestamp = item.getString("display"),
+            detail = "",
+            sortTimestamp = 0L,
+            year = item.optInt("year").takeIf { it > 0 }
+        )
+    }
+    return SavedRestoreState(step, backups, json.optBoolean("success"), json.optString("text"))
+}
+
 @Composable
 internal fun RestoreWizard(config: BackupConfig?) {
     val context = LocalContext.current
@@ -212,23 +255,19 @@ internal fun RestoreWizard(config: BackupConfig?) {
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
-    var restoreSuccess by remember { mutableStateOf(true) }
+    var restoreSuccess by rememberSaveable { mutableStateOf(true) }
     var restoreProgress by remember { mutableStateOf(0f) }
     var restoreStage by remember { mutableStateOf("Vorbereitung …") }
     var restoreCounter by remember { mutableStateOf("") }
-    var restoreResultText by remember { mutableStateOf("") }
-    // Bezeichnung und Wert der Zeile „Backup-Datum“ eines gespeicherten Ergebnisses.
-    var finishedBackup by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var restoreResultText by rememberSaveable { mutableStateOf("") }
     remember {
-        AppSettings.restoreResult(context)?.let { saved ->
-            runCatching { org.json.JSONObject(saved) }.getOrNull()?.let { json ->
-                selectedModule = json.optString("module")
-                restoreMode = json.optString("mode")
-                restoreSuccess = json.optBoolean("success")
-                restoreResultText = json.optString("text")
-                finishedBackup = json.optString("backupLabel") to json.optString("backup")
-                step = 6
-            }
+        savedRestoreState(context)?.let { state ->
+            selectedModule = "sms"
+            restoreBackups = state.backups
+            selectedBackupPaths = state.backups.map { it.path }
+            restoreSuccess = state.success
+            restoreResultText = state.resultText
+            step = state.step
         }
         true
     }
@@ -271,12 +310,42 @@ internal fun RestoreWizard(config: BackupConfig?) {
         restoreLifecycleOwner?.lifecycle?.addObserver(observer)
         onDispose { restoreLifecycleOwner?.lifecycle?.removeObserver(observer) }
     }
-    val restoreRequirementGranted = when (selectedModule) {
+    fun requirementGranted(): Boolean = when (selectedModule) {
         "sms" -> restoreSmsRoleGranted
         "calls" -> restoreCallWriteGranted && restoreCallReadGranted
         "signal" -> restoreSignalFolderValid
         "whatsapp" -> restoreWhatsAppFolderValid
         else -> false
+    }
+    val restoreRequirementGranted = requirementGranted()
+
+    /** Weiter zu „Wiederherstellung starten“; fehlt eine Voraussetzung, zuerst „Berechtigungen“. */
+    fun proceedToStart() {
+        refreshRestoreRequirement()
+        if (requirementGranted()) {
+            countdownDone = false
+            countdownValue = 10
+            swipeProgress = 0f
+            step = 4
+        } else {
+            step = 3
+        }
+    }
+
+    // SMS: Stand merken, solange SynoCourier Standard-SMS-App ist (auch über einen Neustart der App).
+    // Nach dem Zurückstellen oder vor Seite 4 wird nichts mehr gemerkt.
+    val smsAppResetPending = selectedModule == "sms" && restoreSmsRoleGranted
+    LaunchedEffect(step, smsAppResetPending, selectedBackupPaths) {
+        val state = if (smsAppResetPending && step >= 3) {
+            SavedRestoreState(
+                // Ein unterbrochener Lauf startet nie von selbst.
+                step = if (step == 5) 4 else step,
+                backups = restoreBackups.filter { it.path in selectedBackupPaths },
+                success = restoreSuccess,
+                resultText = restoreResultText
+            ).toJson()
+        } else null
+        withContext(Dispatchers.IO) { AppSettings.setRestoreState(context, state) }
     }
 
     val moduleLabel = when (selectedModule) {
@@ -289,8 +358,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
     val restoreModule = RestoreModules.byId(selectedModule)
     val yearBased = restoreModule?.yearBased == true
     val selectedBackups = restoreBackups.filter { it.path in selectedBackupPaths }
-    val selectedBackupLabel = finishedBackup?.first ?: if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
-    val selectedBackupText = finishedBackup?.second ?: if (selectedBackups.size > 1) {
+    val selectedBackupLabel = if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
+    val selectedBackupText = if (selectedBackups.size > 1) {
         selectedBackups.mapNotNull { it.year }.distinct().joinToString()
     } else {
         selectedBackups.firstOrNull()?.displayTimestamp.orEmpty()
@@ -377,19 +446,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
             restoreResultText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
             restoreSuccess = false
         }
-        AppSettings.setRestoreResult(
-            context,
-            org.json.JSONObject()
-                .put("module", selectedModule)
-                .put("mode", restoreMode)
-                .put("success", restoreSuccess)
-                .put("text", restoreResultText)
-                .put("backupLabel", selectedBackupLabel)
-                .put("backup", selectedBackupText)
-                .toString()
-        )
         refreshRestoreRequirement()
-        if (selectedModule == "sms" && restoreSmsRoleGranted) Notifier.showResetSmsApp(context.applicationContext)
         step = 6
     }
 
@@ -570,7 +627,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         }
                     }
                     Button(
-                        onClick = { step = 2 },
+                        // SMS/Anrufliste: nur eine Methode, daher keine Seite „Wiederherstellungsmethode“.
+                        onClick = { if (yearBased) proceedToStart() else step = 2 },
                         enabled = !restoreLoading && restoreError.isBlank() && selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
@@ -588,29 +646,16 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         symbol = Icons.Filled.FolderOpen,
                         onClick = { restoreMode = "merge" }
                     )
-                    if (!yearBased) {
-                        RestoreModeCard(
-                            selected = restoreMode == "replace",
-                            title = "Vollständiger Ersatz",
-                            description = "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten.",
-                            recommended = false,
-                            symbol = Icons.Filled.Folder,
-                            onClick = { restoreMode = "replace" }
-                        )
-    
-                    }
+                    RestoreModeCard(
+                        selected = restoreMode == "replace",
+                        title = "Vollständiger Ersatz",
+                        description = "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten.",
+                        recommended = false,
+                        symbol = Icons.Filled.Folder,
+                        onClick = { restoreMode = "replace" }
+                    )
                     Button(
-                        onClick = {
-                            refreshRestoreRequirement()
-                            if (restoreRequirementGranted) {
-                                countdownDone = false
-                                countdownValue = 10
-                                swipeProgress = 0f
-                                step = 4
-                            } else {
-                                step = 3
-                            }
-                        },
+                        onClick = { proceedToStart() },
                         enabled = selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
@@ -696,15 +741,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         ResetSmsAppWarning("SynoCourier ist jetzt die Standard-SMS-App. Nach der Wiederherstellung musst du wieder deine vorherige SMS-App einstellen. Bis dahin gehen eingehende MMS verloren.")
                     }
                     Button(
-                        onClick = {
-                            refreshRestoreRequirement()
-                            if (restoreRequirementGranted) {
-                                countdownDone = false
-                                countdownValue = 10
-                                swipeProgress = 0f
-                                step = 4
-                            }
-                        },
+                        onClick = { proceedToStart() },
                         enabled = requirementGranted,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
@@ -847,7 +884,6 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             textAlign = TextAlign.Center
                         )
                         // SMS: erst zurückstellen („App-Info“), dann ist „Abschließen“ bedienbar.
-                        val smsAppResetPending = selectedModule == "sms" && restoreSmsRoleGranted
                         if (smsAppResetPending) {
                             ResetSmsAppWarning(
                                 "Stelle jetzt wieder deine vorherige SMS-App ein!",
@@ -871,8 +907,6 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         }
                         Button(
                             onClick = {
-                                AppSettings.setRestoreResult(context, null)
-                                finishedBackup = null
                                 step = 0
                                 restoreProgress = 0f
                                 restoreStage = "Vorbereitung …"
@@ -897,7 +931,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     .align(Alignment.End)
                     .padding(end = 12.dp)
                     .alpha(if (step >= 5) 0.45f else if (step >= 1) 1f else 0.38f)
-                    .then(if (step in 1..4) Modifier.clickable { step -= 1 } else Modifier),
+                    .then(if (step in 1..4) Modifier.clickable { step = if (step == 3 && yearBased) 1 else step - 1 } else Modifier),
                 color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )

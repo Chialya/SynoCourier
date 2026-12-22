@@ -152,6 +152,7 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.BackupWorker
 import de.dasuku.synocourier.backup.RunCoordinator
+import de.dasuku.synocourier.backup.SmsAppReminder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -189,6 +190,9 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = true
         }
         BackupScheduler.ensureScheduled(this)
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) SmsAppReminder.check(this)
+        })
         setContent {
             val ink = Color(0xFF2B2418)
             val sand = Color(0xFFECE1CE)
@@ -246,9 +250,9 @@ private fun BackupScreen() {
     } else {
         PaddingValues(horizontal = 18.dp)
     }
-    // Übersteht Neustart der Ansicht/App; ein nicht abgeschlossenes Wiederherstellungsergebnis öffnet Seite 5.
+    // Übersteht einen Neubau der Ansicht; eine gemerkte SMS-Wiederherstellung öffnet Seite 5.
     var currentPage by rememberSaveable {
-        mutableStateOf(if (AppSettings.restoreResult(context) != null) 5 else 1)
+        mutableStateOf(if (savedRestoreState(context) != null) 5 else 1)
     }
     // Reihenfolge wie im Menü; gilt auch für das Blättern per Wischgeste.
     val menuPages = listOf(
@@ -2220,6 +2224,7 @@ private fun BackupScreen() {
                     Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt.")
                     Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
                     Text("Die Zugangsdaten werden verschlüsselt auf dem Android-Gerät gespeichert. Die Sicherungsdaten werden an das konfigurierte NAS per HTTPS übertragen.")
+                    Text("Die App verzichtet auf Werbung, Tracker und externe Inhalte. Sie verbindet sich nur mit dem eigenen NAS und verwendet ausschließlich Open-Source-Bibliotheken.")
                     Text("Hinweis", style = MaterialTheme.typography.titleMedium)
                     Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
                 }

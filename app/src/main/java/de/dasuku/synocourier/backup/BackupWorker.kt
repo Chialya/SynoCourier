@@ -24,6 +24,7 @@ class BackupWorker(
             FlowLog.event(app, "WORKER", "Geplant: ${java.time.Instant.ofEpochMilli(planned).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)}, Verzögerung: $delayMin min")
         }
         FlowLog.event(app, "SYSTEM", SystemDiagnostics.describe(app))
+        runCatching { SmsAppReminder.check(app) }
         if (!scheduled) return runBackupNow(scheduled = false)
         val result = runScheduled()
         BackupRuntimeSettings.setHandledRunId(app, id.toString())

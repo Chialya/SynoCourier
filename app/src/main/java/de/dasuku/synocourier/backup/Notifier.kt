@@ -65,7 +65,7 @@ object Notifier {
         post(context, STALE_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Kein aktuelles Backup", message)
     }
 
-    /** Nach der SMS-Wiederherstellung; Antippen öffnet die Android-Seite „Standard-Apps“. */
+    /** Solange SynoCourier Standard-SMS-App ist ([SmsAppReminder]); Antippen öffnet die Android-Seite „Standard-Apps“. */
     fun showResetSmsApp(context: Context) = post(
         context,
         SMS_APP_NOTIFICATION_ID,
@@ -103,6 +103,8 @@ object Notifier {
             .setStyle(Notification.BigTextStyle().bigText(message))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
+            // Noch sichtbare Benachrichtigung nur aktualisieren, nicht erneut melden.
+            .setOnlyAlertOnce(id == SMS_APP_NOTIFICATION_ID)
             .build()
 
         context.getSystemService(NotificationManager::class.java).notify(id, notification)

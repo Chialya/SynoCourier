@@ -39,7 +39,8 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 
 - Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert (AES-256-GCM, Android Keystore, StrongBox wenn verfügbar).
 - Selbstsignierte Zertifikate des NAS können optional akzeptiert und per Fingerprint abgesichert werden.
-- Es gibt keine Werbung und kein Tracking.
+- Keine Werbung, keine Tracker, keine externen Inhalte; die App verbindet sich nur mit dem eigenen NAS.
+- Es werden ausschließlich Open-Source-Bibliotheken verwendet.
 
 ## Einrichtung
 

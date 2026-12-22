@@ -1,7 +1,6 @@
 package de.dasuku.synocourier.backup
 
 import android.Manifest
-import android.app.role.RoleManager
 import android.content.ContentValues
 import android.content.Context
 import android.provider.Telephony
@@ -36,7 +35,7 @@ object SmsBackupRestorer : YearFileRestorer(
         "Android verweigert den Schreibzugriff auf die SMS. SynoCourier muss als Standard-SMS-App festgelegt sein"
 
     override fun checkAccess(context: Context) {
-        if (context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_SMS) != true) {
+        if (!SmsAppReminder.isDefaultSmsApp(context)) {
             throw SecurityException("SynoCourier ist nicht die Standard-SMS-App.")
         }
         super.checkAccess(context)

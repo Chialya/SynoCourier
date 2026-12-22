@@ -30,5 +30,5 @@
 - Kotlin-String-Interpolation vor `_` immer `${name}_` (Build-315-Fehler).
 
 ## Umgebung
-- Synology DS920+, DSM 7.4.1, NAS `192.168.0.31`, HTTPS-Port 5001.
+- Synology DS920+, DSM 7.4.1, HTTPS-Port 5001.
 - Keine Play-Store-/ADB-Installation als Standard. Play-Protect-Sperre bei privater APK-Verteilung ungelöst (Diagnose nur mit exaktem Blockiertext).

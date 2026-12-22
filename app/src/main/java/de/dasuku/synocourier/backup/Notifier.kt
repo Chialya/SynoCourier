@@ -16,6 +16,7 @@ object Notifier {
     private const val CHANNEL_OK = "backup_ok"
     private const val CHANNEL_ERROR = "backup_error"
     private const val NOTIFICATION_ID = 4101
+    private const val STALE_NOTIFICATION_ID = 4102
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -30,7 +31,10 @@ object Notifier {
 
     fun show(context: Context, ok: Boolean, message: String) {
         // Erfolgreiche Routine-Backups werden nur in der App als letzter Status angezeigt.
-        if (ok) return
+        if (ok) {
+            context.getSystemService(NotificationManager::class.java).cancel(STALE_NOTIFICATION_ID)
+            return
+        }
 
         if (!Requirements.isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return
 
@@ -52,5 +56,26 @@ object Notifier {
             .build()
 
         context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+    }
+
+    /** Warnung, wenn seit mehreren Tagen kein Backup mehr erfolgreich war. */
+    fun showStale(context: Context, message: String) {
+        if (!Requirements.isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return
+        ensureChannels(context)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(context, CHANNEL_ERROR)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("SynoCourier: Kein aktuelles Backup")
+            .setContentText(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java).notify(STALE_NOTIFICATION_ID, notification)
     }
 }

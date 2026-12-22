@@ -211,7 +211,29 @@ object BackupRuntimeSettings {
         prefs(context).edit().remove(KEY_NOTICE_AT).remove(KEY_NOTICE_TEXT).apply()
     }
 
+    /** Zeitpunkt des letzten erfolgreichen Backups (0 = noch keines bekannt). */
+    fun lastSuccessAt(context: Context): Long {
+        val p = prefs(context)
+        val stored = p.getLong("last_success_at", 0L)
+        // Stände vor Einführung dieses Werts: letzter Lauf, falls er erfolgreich war.
+        return if (stored == 0L && lastRunOk(context)) lastRunAt(context) else stored
+    }
+
+    /** Beginn der Überwachung „kein Backup seit Tagen“ (greift, solange es noch keinen Erfolg gab). */
+    fun staleWatchStart(context: Context): Long = prefs(context).getLong("stale_watch_start", 0L)
+
+    fun setStaleWatchStart(context: Context, epochMillis: Long) {
+        prefs(context).edit().putLong("stale_watch_start", epochMillis).apply()
+    }
+
+    fun staleWarnedAt(context: Context): Long = prefs(context).getLong("stale_warned_at", 0L)
+
+    fun setStaleWarnedAt(context: Context, epochMillis: Long) {
+        prefs(context).edit().putLong("stale_warned_at", epochMillis).apply()
+    }
+
     fun recordRun(context: Context, ok: Boolean, message: String, cancelled: Boolean = false) {
+        if (ok) prefs(context).edit().putLong("last_success_at", System.currentTimeMillis()).apply()
         prefs(context).edit()
             .putLong(KEY_LAST_RUN_AT, System.currentTimeMillis())
             .putBoolean(KEY_LAST_RUN_OK, ok)

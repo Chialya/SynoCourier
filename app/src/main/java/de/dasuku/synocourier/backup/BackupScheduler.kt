@@ -87,6 +87,7 @@ object BackupScheduler {
     }
 
     fun ensureScheduled(context: Context) {
+        runCatching { StaleBackupWorker.ensure(context) }
         val app = context.applicationContext
         executor.execute {
             val manager = WorkManager.getInstance(app)

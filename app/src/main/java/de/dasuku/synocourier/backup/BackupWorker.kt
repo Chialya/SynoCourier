@@ -113,6 +113,7 @@ class BackupWorker(
         // Ein vom Benutzer abgebrochenes Backup braucht keine Benachrichtigung.
         if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message)
         finishScheduledRun(scheduled)
+        LogUploader.upload(applicationContext, config)
 
         val data = output(outcome.ok, false, outcome.message)
         return if (outcome.ok) Result.success(data) else Result.failure(data)

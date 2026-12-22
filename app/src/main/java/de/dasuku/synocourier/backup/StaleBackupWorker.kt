@@ -1,0 +1,51 @@
+package de.dasuku.synocourier.backup
+
+import android.content.Context
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import de.dasuku.synocourier.security.CredentialVault
+import java.util.concurrent.TimeUnit
+
+/**
+ * Unabhängig vom Backup-Zeitplan: warnt, wenn bei eingeschaltetem automatischen Backup seit
+ * [WARN_AFTER_DAYS] Tagen keines mehr erfolgreich war (auch wenn der Backup-Lauf gar nicht startet).
+ */
+class StaleBackupWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        val app = applicationContext
+        val now = System.currentTimeMillis()
+        if (!BackupRuntimeSettings.isAutoEnabled(app) || !BackupRuntimeSettings.hasEnabledBackupModules(app)) {
+            BackupRuntimeSettings.setStaleWatchStart(app, 0L)
+            return Result.success()
+        }
+        var watchStart = BackupRuntimeSettings.staleWatchStart(app)
+        if (watchStart == 0L) {
+            watchStart = now
+            BackupRuntimeSettings.setStaleWatchStart(app, now)
+        }
+        val lastSuccess = BackupRuntimeSettings.lastSuccessAt(app)
+        val days = TimeUnit.MILLISECONDS.toDays(now - maxOf(lastSuccess, watchStart))
+        if (days < WARN_AFTER_DAYS) return Result.success()
+        // Höchstens eine Warnung pro Tag.
+        if (now - BackupRuntimeSettings.staleWarnedAt(app) < TimeUnit.HOURS.toMillis(23)) return Result.success()
+        BackupRuntimeSettings.setStaleWarnedAt(app, now)
+        FlowLog.event(app, "WARNUNG", "Seit $days Tagen kein erfolgreiches Backup. Benachrichtigung gesendet.")
+        Notifier.showStale(app, "Seit $days Tagen kein erfolgreiches Backup. Bitte die App öffnen und „Jetzt sichern“ antippen.")
+        runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it) }
+        return Result.success()
+    }
+
+    companion object {
+        private const val WARN_AFTER_DAYS = 3L
+        private const val NAME = "synocourier-stale-check"
+
+        fun ensure(context: Context) {
+            val request = PeriodicWorkRequest.Builder(StaleBackupWorker::class.java, 12, TimeUnit.HOURS).build()
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        }
+    }
+}

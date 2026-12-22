@@ -47,6 +47,10 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - WhatsApp: 1:1-Kopie von Signal (Schalter, Quellordner `WhatsAppBackups`, Sync/Restore-Klassen `WhatsApp*`, Präfix `whatsapp-backup-`, eigene Einstellungen). Platzhalter, bis D das echte WhatsApp-Backup analysiert hat; Abweichungen dann gezielt anpassen.
 - Statusblock: Button „Jetzt sichern“ wird während des Backups zu „Abbrechen“ (ausgegraut dargestellt, bedienbar); abgebrochenes Backup als „abgebrochen“ rot (auch Startseite), keine Benachrichtigung. Keine technische Schrittliste; kurze Ergebniszeile (SMS/Anrufliste Gesamtzahlen, Signal knapp: Nachrichten-Backup + Abgleich „Files“).
 
+## Warnung und Log-Upload
+- Automatik an + Modul aktiv und seit 3 Tagen kein erfolgreiches Backup: Benachrichtigung, höchstens 1×/Tag (`StaleBackupWorker`, unabhängig vom Zeitplan).
+- Nach jedem Backup-Lauf (auch fehlgeschlagen) und bei der Warnung: Ablauf- und Backup-Log nach `<NAS-Ziel>/Logs/<Modell>_<Kennung>_{Ablauf,Backup}.txt`, wird überschrieben (`LogUploader`).
+
 ## Log
 - Separate Seite „Log“ mit zwei untereinander liegenden Feldern (je ca. 50 % der Bildschirmhöhe, intern scrollbar, Seite scrollt nach unten): „Ablaufprotokoll“ (`FlowLog`: Worker, Zeitplan, Voraussetzungsprüfung, alle Aktionen und Einstellungsänderungen (Module, Schalter, Zeitplan, NAS, Berechtigungsstatus, Verbindungstest, manuelles Backup); wird nie geleert, max. 30.000 Zeichen) und „Backup-Protokoll“ (`BackupLog`, nur der Backup-Vorgang). Bezeichnung „Vorgang“ zeigt Startdatum/-zeit des Backup-Protokolls. TXT-Export enthält beide.
 - Vor jedem Lauf alte Einträge löschen. Phasen und NAS-Pfade nachvollziehbar; NAS-Ordner in Sammelmeldungen je 25; Dateilisten nur als Anzahl; sonstige Antworten max. 500 Zeichen; Gesamtlog max. 30.000 Zeichen.

@@ -1,4 +1,5 @@
 <h1>
+  <img src="app/src/main/res/drawable-nodpi/ic_synocourier_logo.png" width="64" align="middle" alt="">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/titel-dunkel.png">
     <img src="docs/titel.png" width="178" alt="SynoCourier">

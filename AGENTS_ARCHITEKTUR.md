@@ -1,12 +1,4 @@
-# Architektur & Umbauplan
-
-Umbau auf Branch `umbau/modular`: Schritte 1–12, 14 und 15 erledigt, Schritt 13 auf Branch `umbau/hauptseite` (Geräteprüfung offen). Verlauf im `git log`.
-
-## Offen
-| Schritt | Status |
-|---|---|
-| 13. UI zerlegen: je Seite eigene Datei + ViewModel, Farben/Theme zentral, Design 1:1 erhalten | Umgesetzt auf `umbau/hauptseite`: je Seite eine Datei, gemeinsames `MainViewModel`. Offen: Geräteprüfung |
-| Abschluss: Geräteprüfung durch D, dann Merge nach `main` | offen |
+# Architektur
 
 Merge-Funktionen in `SnapshotExporter` sind nicht unit-getestet (brauchen Android-Context).
 

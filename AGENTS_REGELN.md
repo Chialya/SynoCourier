@@ -4,7 +4,7 @@
 - Deutsch, Du-Form, kurz, sachlich. Dem Nutzer präzise sagen, wenn er selbst etwas tun muss. Keine Abschlussangebote, APK nicht ungefragt anbieten.
 - Nur ausdrücklich beauftragte Bereiche ändern; Gesamtumfang des Auftrags als Checkliste behandeln. Danach vollständigen Diff prüfen.
 - Vor Änderungen echte Dateien und aktuellen Stand des Arbeits-Branches prüfen, nicht aus alten Beschreibungen schließen. Keine Annahmen als Tatsachen.
-- Änderungen nur nach Freigabe des Nutzers; direkt auf den Arbeits-Branch committen (bis zum Abschluss des Umbaus `umbau/modular`, danach `main`) und pushen (keine PRs, keine neuen Branches/Forks). Historische Branches (z. B. `milestone/v3-build-291`) unangetastet lassen.
+- Änderungen nur nach Freigabe des Nutzers; direkt auf `main` committen und pushen (keine PRs, keine neuen Branches/Forks). Historische Branches (z. B. `milestone/v3-build-291`) unangetastet lassen.
 - Status immer getrennt angeben: Code implementiert / Build erfolgreich / Geräteprüfung bestanden. Nie Commit, Push oder Build-Erfolg behaupten, ohne live zu prüfen.
 - Bibliotheks- und Action-Versionen vor Änderungen per Suche prüfen, nie aus dem Gedächtnis.
 

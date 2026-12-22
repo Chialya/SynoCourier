@@ -5,11 +5,11 @@
 
 ## Stand
 - Offizieller Release: Build 323 (Tag `synocourier-build-323`), `main`.
-- Entwicklung: Branch `umbau/modular`, letzter Debug-Build 381. Umbau bis auf die Hauptseite fertig (`AGENTS_ARCHITEKTUR.md`), dazu überarbeitete Backup-, Zeitplan- und Wiederherstellungslogik. Merge nach `main` erst nach Geräteprüfung durch D.
+- Entwicklung: `main`. Umbau abgeschlossen und zusammengeführt (Stand Debug-Build 382, Hauptseite von D flüchtig geprüft).
 - Rückkehrpunkt: Build 291, Commit `431e4ea`, Branch `milestone/v3-build-291` (nicht verschieben).
 
 ## Offen
-1. Reihenfolge (D): Hauptseiten-Umbau (Branch `umbau/hauptseite`) testen → alle Branches auf `main` → D veröffentlicht das Repository (vorher Historie auf Geheimnisse prüfen) → Release → restliche Intensivtests → Einreichung bei F-Droid.
+1. Reihenfolge (D): D veröffentlicht das Repository (vorher Historie auf Geheimnisse prüfen) → Release → restliche Intensivtests → Einreichung bei F-Droid.
 2. FOSS-Konformität (Wunsch D): Lizenz EUPL-1.2 eingetragen (LICENSE, README). F-Droid-Metadaten ebenfalls. Noch: Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
 3. Signal-Abgleich: Fehler „Software caused connection abort“ (beim Auflisten von `files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
 4. Assistent Seite 2 überdenken (D): mehrere Backups/Jahre gleichzeitig wählbar, gedacht war eines pro Vorgang. Vorerst so lassen.

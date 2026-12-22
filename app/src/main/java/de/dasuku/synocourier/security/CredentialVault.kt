@@ -8,6 +8,7 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import de.dasuku.synocourier.model.BackupConfig
+import de.dasuku.synocourier.settings.AppSettings
 import org.json.JSONObject
 import java.security.KeyStore
 import java.security.ProviderException
@@ -23,6 +24,8 @@ object CredentialVault {
     private const val PREF_CONFIG_V2 = "encrypted_config_v2"
     private const val PREF_CONNECTION_TEST_SUCCESSFUL = "connection_test_successful"
     private const val PREF_CONNECTION_TEST_AT = "connection_test_at"
+    private const val PREF_LAST_CONTACT_AT = "nas_last_contact_at"
+    private const val PREF_LAST_CONTACT_OK = "nas_last_contact_ok"
     private const val KEY_ALIAS = "nasbackup_aes256_gcm_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
@@ -68,9 +71,23 @@ object CredentialVault {
                 .edit()
                 .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
                 .putLong(PREF_CONNECTION_TEST_AT, System.currentTimeMillis())
+                .putLong(PREF_LAST_CONTACT_AT, System.currentTimeMillis())
+                .putBoolean(PREF_LAST_CONTACT_OK, successful)
                 .commit()
         ) { "Verbindungstestergebnis konnte nicht gespeichert werden." }
     }
+
+    /** Letzter Kontakt zum NAS (Anmeldung bei Test, Backup, Ordnerauswahl …) und ob er geklappt hat. */
+    fun recordNasContact(context: Context, successful: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putLong(PREF_LAST_CONTACT_AT, System.currentTimeMillis())
+            .putBoolean(PREF_LAST_CONTACT_OK, successful)
+            .apply()
+    }
+    fun lastNasContactAt(context: Context): Long =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(PREF_LAST_CONTACT_AT, 0L)
+    fun lastNasContactOk(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_LAST_CONTACT_OK, false)
 
     fun connectionTestAt(context: Context): Long =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -148,6 +165,16 @@ object CredentialVault {
             .commit()) { "DSM-Sitzung konnte nicht gelöscht werden." }
     }
 
+    /** Löscht alle gespeicherten DSM-Sitzungen (alle Benutzer/Adressen). */
+    fun clearAllSessions(context: Context) {
+        val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = preferences.edit()
+        preferences.all.keys
+            .filter { it.startsWith("session_cookie_") || it.startsWith("session_id_") }
+            .forEach { editor.remove(it) }
+        check(editor.commit()) { "DSM-Sitzungen konnten nicht gelöscht werden." }
+    }
+
     fun clearAll(context: Context) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         check(preferences.edit().clear().commit()) { "Gespeicherte Zugangsdaten und Sessions konnten nicht gelöscht werden." }
@@ -215,7 +242,9 @@ object CredentialVault {
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
             if (useAad) cipher.updateAAD(AAD)
             val clearText = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
-            BackupConfig.fromJson(JSONObject(clearText))
+            val json = JSONObject(clearText)
+            AppSettings.migrateLegacySchedule(context, json)
+            BackupConfig.fromJson(json)
         } catch (_: Exception) {
             null
         }

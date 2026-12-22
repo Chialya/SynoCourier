@@ -3,24 +3,30 @@
 ## Herkunft
 - Wiederaufbau der verlorenen App `de.dasuku.nasbackuptest` (läuft parallel, unabhängig). Keine erfundenen APIs/Endpunkte übernehmen.
 
-## Wichtige Dateien (`app/src/main/java/de/dasuku/…`)
-- `nasbackuptest/MainActivity.kt` (UI, Compose/Material 3)
-- `nasbackuptest/backup/BackupManager.kt`, `BackupScheduler.kt`, `BackupWorker.kt`
-- `synocourier/backup/BackupRuntimeSettings.kt` (zentrale Auto-Backup-Freigabe `evaluateAutoBackupAvailability`)
-- `synocourier/backup/SignalBackupSynchronizer.kt`
-- `synocourier/network/SynologyFileStationClient.kt`
-- `synocourier/permissions/PermissionStatusManager.kt`: Startseiten-Status `ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`.
+## Wichtige Dateien (`app/src/main/java/de/dasuku/synocourier/`)
+- UI (Compose/Material 3): `MainActivity.kt`, `RestoreWizard.kt`, gemeinsame Bausteine `CommonComponents.kt`, NAS-Ordnerauswahl `NasFolderPicker.kt`.
+- `backup/BackupScheduler.kt` (Termine, Nachlauf) → `BackupWorker.kt` (Lauf, zweiter Versuch, Ergebnis) → `BackupManager.kt` (NAS-Sitzung, Module).
+- `backup/modules/`: `BackupModule` (Schnittstelle), `BackupModules.all` (Reihenfolge), `YearFileModule` (SMS + Anrufliste), `SignalModule`, `WhatsAppModule`, `ModuleStatus.kt` (`runEachModule`: Ergebnis je Modul, Zusammenführen mit Nachlauf/zweitem Versuch).
+- Wiederherstellung: `RestoreModule` in `RestoreModules.all`, NAS-Liste über `RestoreCatalog`. SMS + Anrufliste teilen `backup/YearFileRestorer.kt` (Unterklassen `SmsBackupRestorer`, `CallLogBackupRestorer`).
+- `backup/SnapshotExporter.kt`: SMS/Anrufe lesen und zusammenführen. `SignalBackupSynchronizer.kt` / `WhatsAppBackupSynchronizer.kt`: Abgleich mit dem NAS, lokal über `SafTree.kt`.
+- `backup/BackupRuntimeSettings.kt`: Auto-Backup-Freigabe (`evaluateAutoBackupAvailability`), Ergebnis des letzten Laufs je Modul.
+- `backup/RunCoordinator.kt`: gemeinsame Sperre für Backup und alle Wiederherstellungen; „Abbrechen“.
+- `backup/SmsAppReminder.kt`: Erinnerung, solange SynoCourier Standard-SMS-App ist. Alle Benachrichtigungen in `Notifier.kt`.
+- `network/SynologyFileStationClient.kt`, Klartextmeldungen `NasErrors.kt`.
+- `settings/AppSettings.kt`: einzige Stelle für Einstellungen.
+- `permissions/Requirements.kt` fragt Android ab, `PermissionStatusManager.kt` entscheidet Pflicht/optional (`ALL_GRANTED` / `OPTIONAL_MISSING` / `REQUIRED_MISSING`).
+- Fortschritt: `RunContext.report` → `BackupProgress` → `BackupWorker.setProgressAsync` (250 ms gedrosselt) → `OperationProgressPanel`.
 
 ## Funktionsstand
 - DSM-FileStation-Login per Session-Cookie (`_sid`), HTTPS; keine unnötigen Neu-Logins/Trusted-Client-Einträge.
-- SMS/Anrufliste: Jahresdateien `sms_YYYY.json` / `calls_YYYY.json`; gemeinsamer Schalter „Fortlaufendes Backup“ (vollständiger vs. fortlaufender Jahresabgleich). Upload erst temporär, prüfen, dann ersetzen. Alte datierte SMS-Dateien weiter lesbar.
+- SMS/Anrufliste: Jahresdateien `sms_YYYY.json` / `calls_YYYY.json`; manuell vollständiger, geplant fortlaufender Jahresabgleich (kein Schalter). Upload erst temporär, prüfen, dann ersetzen. Alte datierte SMS-Dateien weiter lesbar.
 - Anruflisten-JSON exakt: `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address`, `block_reason`.
-- Zeitplan: WorkManager; Exaktzeit (AlarmManager) als Alternative. Pflichtrechte modulabhängig, Benachrichtigung optional.
-- Signal: Sync nach `SignalBackups/files` (Ordner wird bei Bedarf angelegt); Retention-Fälle A/B in `AGENTS_SPEZ.md`. Wiederherstellung „Nur fehlende Einträge“ oder „Vollständiger Ersatz“.
-- Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE).
+- Zeitplan (`BackupScheduler`): Termin über WorkManager (`BackupTriggerWorker`, verzögert, ohne Bedingungen) oder Exaktzeit (`ExactAlarmScheduler`: `setExactAndAllowWhileIdle` → `ExactAlarmReceiver`); beide rufen `BackupScheduler.onPlannedTime` → nächsten Termin planen, `RunConditions` prüfen, `BackupWorker` als eigenen Auftrag starten (Netz-Bedingung nur wegen Netzzugriff im Doze). Ohne Exaktalarm-Freigabe Termin über WorkManager. Planungsschritte laufen nacheinander (`planLock`). Neustart/Zeit-/Zeitzonenwechsel/Update/Freigabeänderung → `ScheduleEventsReceiver` → `reschedule`. Manuelles Backup ebenfalls über `BackupWorker` (`runNow`). Pflichtrechte modulabhängig, Benachrichtigung optional.
+- Signal/WhatsApp: Abgleich über Anzahl/Größe, kein Hash; Ablauf in `AGENTS_SPEZ.md` › Signal-Backup.
+- Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE). Speichern neuer Zugangsdaten löscht alle gespeicherten DSM-Sitzungen (`clearAllSessions`); Benutzername geändert → Passwort muss neu eingegeben werden.
 
 ## Leitlinien Technik
-- HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren. Signal inkrementell; DS-file-MD5 vor Voll-SHA-256.
+- HTTPS-Verbindungen wiederverwenden, NAS-Auflistungen minimieren.
 - Kotlin-String-Interpolation vor `_` immer `${name}_` (Build-315-Fehler).
 
 ## Umgebung

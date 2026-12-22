@@ -8,9 +8,6 @@ data class BackupConfig(
     val username: String,
     val password: String,
     val targetPath: String,
-    val backupHour: Int,
-    val backupMinute: Int,
-    val requireCharging: Boolean,
     val certPin: String = "",
     val acceptSelfSignedCertificates: Boolean = false
 ) {
@@ -34,8 +31,6 @@ data class BackupConfig(
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
             "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
         }
-        require(backupHour in 0..23) { "Die Stunde muss zwischen 0 und 23 liegen." }
-        require(backupMinute in 0..59) { "Die Minute muss zwischen 0 und 59 liegen." }
 
         val pin = certPin.replace(":", "").replace(" ", "").trim()
         require(pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })) {
@@ -51,9 +46,6 @@ data class BackupConfig(
         .put("username", username)
         .put("password", password)
         .put("targetPath", targetPath)
-        .put("backupHour", backupHour)
-        .put("backupMinute", backupMinute)
-        .put("requireCharging", requireCharging)
         .put("certPin", certPin)
         .put("acceptSelfSignedCertificates", acceptSelfSignedCertificates)
 
@@ -63,9 +55,6 @@ data class BackupConfig(
             username = json.getString("username"),
             password = json.getString("password"),
             targetPath = json.optString("targetPath", ""),
-            backupHour = json.optInt("backupHour", 3),
-            backupMinute = json.optInt("backupMinute", 0),
-            requireCharging = json.optBoolean("requireCharging", false),
             certPin = json.optString("certPin", ""),
             acceptSelfSignedCertificates = json.optBoolean("acceptSelfSignedCertificates", false)
         )

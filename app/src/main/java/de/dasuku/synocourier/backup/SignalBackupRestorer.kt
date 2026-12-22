@@ -10,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import de.dasuku.synocourier.settings.AppSettings
 
 data class SignalRestoreProgress(
     val completedFiles: Int,
@@ -41,6 +42,16 @@ object SignalBackupRestorer {
         selectedBackupPath: String,
         replaceExisting: Boolean = false,
         onProgress: suspend (SignalRestoreProgress) -> Unit
+    ): SignalRestoreResult = RunCoordinator.exclusive(RunCoordinator.RESTORE_SIGNAL) {
+        restoreExclusive(context, config, selectedBackupPath, replaceExisting, onProgress)
+    }
+
+    private suspend fun restoreExclusive(
+        context: Context,
+        config: BackupConfig,
+        selectedBackupPath: String,
+        replaceExisting: Boolean,
+        onProgress: suspend (SignalRestoreProgress) -> Unit
     ): SignalRestoreResult {
         val app = context.applicationContext
         BackupLog.begin(app, "Signal-Wiederherstellung gestartet")
@@ -55,12 +66,11 @@ object SignalBackupRestorer {
             throw IOException("Der ausgewählte Signal-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.")
         }
 
-        val preferences = app.getSharedPreferences("module_settings", Context.MODE_PRIVATE)
-        val rawTreeUri = preferences.getString("signal_folder_uri", null)
+        val rawTreeUri = AppSettings.signalFolderUri(app)
             ?: throw IOException("Der lokale SignalBackups-Ordner ist nicht ausgewählt.")
         val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
             ?: throw IOException("Der lokale SignalBackups-Ordnerzugriff ist ungültig.")
-        if (app.contentResolver.persistedUriPermissions.none { it.uri == treeUri && it.isWritePermission }) {
+        if (!SafTree.hasPersistedPermission(app, treeUri, write = true)) {
             throw IOException("Die Schreibfreigabe für den lokalen SignalBackups-Ordner fehlt.")
         }
         val localRoot = DocumentFile.fromTreeUri(app, treeUri)

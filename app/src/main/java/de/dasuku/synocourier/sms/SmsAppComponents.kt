@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.provider.Telephony
 import android.util.Log
 import android.widget.TextView
+import de.dasuku.synocourier.backup.Notifier
 
 /**
  * Receives delivered SMS messages when SynoCourier is selected as the default SMS app.
@@ -48,6 +49,18 @@ class SmsDeliverReceiver : android.content.BroadcastReceiver() {
 class MmsDeliverReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: android.content.Context, intent: Intent) {
         Log.w("SynoCourier", "MMS delivery received; MMS processing is not implemented yet")
+    }
+}
+
+/** Android meldet hier, wenn SynoCourier Standard-SMS-App wird oder nicht mehr ist: Erinnerung zeigen bzw. entfernen. */
+class DefaultSmsAppReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: android.content.Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.ACTION_DEFAULT_SMS_PACKAGE_CHANGED) return
+        if (intent.getBooleanExtra(Telephony.Sms.Intents.EXTRA_IS_DEFAULT_SMS_APP, false)) {
+            Notifier.showResetSmsApp(context)
+        } else {
+            Notifier.cancelResetSmsApp(context)
+        }
     }
 }
 

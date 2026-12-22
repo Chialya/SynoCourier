@@ -1,6 +1,5 @@
 package de.dasuku.synocourier
 
-import android.app.ActivityManager
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -9,6 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -20,19 +23,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import de.dasuku.synocourier.permissions.BackgroundState
+import de.dasuku.synocourier.permissions.Requirements
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun BackgroundSettingsSection(
@@ -40,38 +48,19 @@ internal fun BackgroundSettingsSection(
     additionalContent: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val activityManager = remember {
-        context.getSystemService(ActivityManager::class.java)
-    }
-    val connectivityManager = remember {
-        context.getSystemService(ConnectivityManager::class.java)
-    }
     val lifecycleOwner = context as? LifecycleOwner
+    val scope = rememberCoroutineScope()
 
-    var backgroundRestricted by remember { mutableStateOf<Boolean?>(null) }
-    var unusedRestrictionsStatus by remember { mutableStateOf<Int?>(null) }
-    var backgroundDataStatus by remember { mutableStateOf<Int?>(null) }
+    // Rohwerte ausschließlich über Requirements (gleiche Logik wie Freigabe/Worker).
+    var backgroundState by remember { mutableStateOf(BackgroundState(null, null, null)) }
+    val backgroundRestricted = backgroundState.backgroundRestricted
+    val unusedRestrictionsStatus = backgroundState.unusedRestrictionsStatus
+    val backgroundDataStatus = backgroundState.backgroundDataStatus
 
     fun refreshStatus() {
-        backgroundRestricted = runCatching {
-            activityManager?.isBackgroundRestricted()
-        }.getOrNull()
-
-        backgroundDataStatus = runCatching {
-            connectivityManager?.restrictBackgroundStatus
-        }.getOrNull()
-
-        val future = PackageManagerCompat.getUnusedAppRestrictionsStatus(context)
-        future.addListener(
-            {
-                unusedRestrictionsStatus = try {
-                    future.get()
-                } catch (_: Exception) {
-                    UnusedAppRestrictionsConstants.ERROR
-                }
-            },
-            ContextCompat.getMainExecutor(context)
-        )
+        scope.launch {
+            backgroundState = withContext(Dispatchers.IO) { Requirements.readBackground(context) }
+        }
     }
 
     val settingsLauncher = rememberLauncherForActivityResult(
@@ -94,16 +83,8 @@ internal fun BackgroundSettingsSection(
         refreshStatus()
     }
 
-    LaunchedEffect(backgroundRestricted, unusedRestrictionsStatus, backgroundDataStatus) {
-        val statusKnown = backgroundRestricted != null &&
-            unusedRestrictionsStatus != null && backgroundDataStatus != null
-        val requirementsGranted = statusKnown &&
-            backgroundRestricted == false &&
-            (unusedRestrictionsStatus == UnusedAppRestrictionsConstants.DISABLED ||
-                unusedRestrictionsStatus == UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE) &&
-            (backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ||
-                backgroundDataStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED)
-        onRequirementsChanged(if (statusKnown) requirementsGranted else null)
+    LaunchedEffect(backgroundState) {
+        onRequirementsChanged(backgroundState.granted)
     }
 
     fun openAppSettings() {
@@ -115,7 +96,7 @@ internal fun BackgroundSettingsSection(
 
     val green = Color(0xFF2E7D32)
     val red = Color(0xFFB3261E)
-    val amber = Color(0xFFB26A00)
+    val amber = PermOrange
 
     val backgroundText = when (backgroundRestricted) {
         false -> "Aktiviert"
@@ -159,37 +140,19 @@ internal fun BackgroundSettingsSection(
     val backgroundDataColor = when (backgroundDataStatus) {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED -> green
-        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> red
+        ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> PermOrange // vorübergehend keine Pflicht
         else -> amber
     }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Akkunutzung der App → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(backgroundText, backgroundColor)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Mobile Datennutzung → Hintergrundnutzung", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(backgroundDataText, backgroundDataColor)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("App bei Nichtnutzung pausieren", style = MaterialTheme.typography.bodyLarge)
-                PermissionStatusText(unusedText, unusedColor)
-            }
+            PermissionLineRow("Akku-Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
+            PermissionLineRow("Mobile-Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
+            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
 
             additionalContent()
-
-            Button(
-                onClick = { openAppSettings() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("App-Info öffnen")
-            }
 
     }
 }

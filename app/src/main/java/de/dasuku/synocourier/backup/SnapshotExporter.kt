@@ -24,7 +24,8 @@ import java.util.Locale
 object SnapshotExporter {
     data class MergeResult(
         val totalRecords: Int,
-        val addedRecords: Int
+        /** Ergänzte oder aktualisierte Datensätze; 0 = NAS-Datei ist aktuell. */
+        val changedRecords: Int
     )
 
     fun availableYears(context: Context, dataset: String, zone: ZoneId): List<Int> {
@@ -101,6 +102,7 @@ object SnapshotExporter {
         }
 
         val existingCounts = HashMap<String, Int>()
+        val savedSms = HashMap<String, JSONObject>()
         val mergedRecords = JSONArray()
         var highestTimestamp: Long? = null
         for (index in 0 until existingRecords.length()) {
@@ -116,9 +118,13 @@ object SnapshotExporter {
                 throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen Eintrag aus einem anderen Kalenderjahr.")
             }
             highestTimestamp = maxOf(highestTimestamp ?: Long.MIN_VALUE, timestamp)
-            val key = canonicalJson(record)
-            existingCounts[key] = (existingCounts[key] ?: 0) + 1
-            mergedRecords.put(JSONObject(record.toString()))
+            if (dataset == "sms") {
+                savedSms[smsKey(record)] = record
+            } else {
+                val key = canonicalJson(record)
+                existingCounts[key] = (existingCounts[key] ?: 0) + 1
+            }
+            mergedRecords.put(record)
         }
 
         val (uri, dateColumn) = source(dataset)
@@ -144,21 +150,36 @@ object SnapshotExporter {
         ) ?: throw IOException("Der Android-Datenanbieter für $dataset lieferte keinen Cursor.")
 
         val localOccurrences = HashMap<String, Int>()
-        var added = 0
+        var changed = 0
         cursor.use { c ->
             while (c.moveToNext()) {
-                val record = if (dataset == "calls") callRecord(c) else smsRecord(c)
+                if (dataset == "sms") {
+                    val record = smsRecord(c)
+                    val key = smsKey(record)
+                    val saved = savedSms[key]
+                    if (saved == null) {
+                        savedSms[key] = record
+                        mergedRecords.put(record)
+                        changed++
+                    } else if (saved.optInt("read") == 0 && record.optInt("read") == 1) {
+                        // Inzwischen gelesen: gesicherten Eintrag aktualisieren statt einen zweiten anzulegen.
+                        saved.put("read", 1).put("seen", 1)
+                        changed++
+                    }
+                    continue
+                }
+                val record = callRecord(c)
                 val key = canonicalJson(record)
                 val occurrence = (localOccurrences[key] ?: 0) + 1
                 localOccurrences[key] = occurrence
                 if (occurrence > (existingCounts[key] ?: 0)) {
                     mergedRecords.put(record)
-                    added++
+                    changed++
                 }
             }
         }
 
-        if (added > 0 || existingRoot == null) {
+        if (changed > 0 || existingRoot == null) {
             val output = JSONObject()
                 .put("formatVersion", expectedVersion)
                 .put("dataset", dataset)
@@ -175,13 +196,32 @@ object SnapshotExporter {
             target.writeText(output.toString(2), Charsets.UTF_8)
         }
 
-        return MergeResult(mergedRecords.length(), added)
+        return MergeResult(mergedRecords.length(), changed)
     }
 
     private fun source(dataset: String): Pair<Uri, String> = when (dataset) {
         "sms" -> Telephony.Sms.CONTENT_URI to Telephony.Sms.DATE
         "calls" -> CallLog.Calls.CONTENT_URI to CallLog.Calls.DATE
         else -> throw IllegalArgumentException("Unbekannter Backup-Datensatz.")
+    }
+
+    /**
+     * Eine SMS ist dieselbe bei gleicher Zeit, Art, Nummer und gleichem Text. Alle übrigen Spalten
+     * (`_id`, `thread_id`, `sub_id`, `read` …) ändern sich, z. B. nach einer Wiederherstellung.
+     * Gilt für Backup und Wiederherstellung.
+     */
+    internal fun smsKey(record: JSONObject): String {
+        fun text(field: String) = if (record.isNull(field)) "" else record.get(field).toString()
+        return smsKey(record.getLong("date"), record.optLong("type"), text("address"), text("body"))
+    }
+
+    internal fun smsKey(date: Long, type: Long, address: String, body: String): String =
+        "$date|${restorableSmsType(type)}|$address|$body"
+
+    /** Unversendete SMS (Postausgang/Warteschlange) gelten als „fehlgeschlagen“, damit nichts erneut gesendet wird. */
+    internal fun restorableSmsType(type: Long): Long = when (type.toInt()) {
+        Telephony.Sms.MESSAGE_TYPE_OUTBOX, Telephony.Sms.MESSAGE_TYPE_QUEUED -> Telephony.Sms.MESSAGE_TYPE_FAILED.toLong()
+        else -> type
     }
 
     private fun smsRecord(cursor: Cursor): JSONObject {
@@ -192,7 +232,12 @@ object SnapshotExporter {
         return record
     }
 
-    private fun callRecord(cursor: Cursor): JSONObject {
+    /**
+     * Einzige Umwandlung eines Android-Anrufeintrags in das Anruflisten-JSON (Formatversion 2).
+     * Wird von Backup und Wiederherstellung (lokaler Abgleich) gemeinsam genutzt, damit beide
+     * dieselben Werte vergleichen (z. B. subscription_id als Zahl).
+     */
+    internal fun callRecord(cursor: Cursor): JSONObject {
         val numberIndex = cursor.getColumnIndex("number")
         val countryIsoIndex = cursor.getColumnIndex("countryiso")
         val rawNumber = numberIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let { cursor.getString(it) }

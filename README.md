@@ -12,11 +12,11 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 ## Funktionen
 
 - **Automatisches Backup:** täglich zur gewählten Uhrzeit, energiesparend (WorkManager) oder zeitgenau (AlarmManager), optional nur während des Ladens.
-- **Messenger-Backup:** SMS, Signal und weitere Messenger wie WhatsApp als Module, einzeln ein- und ausschaltbar.
-- **Anrufliste:** sichern und wiederherstellen.
-- **Fortlaufendes Backup:** auf Wunsch werden nur neue Einträge ergänzt.
+- **Module:** SMS, Anrufliste, Signal und WhatsApp, einzeln ein- und ausschaltbar. Scheitert ein Modul, werden die übrigen trotzdem gesichert.
+- **SMS und Anrufliste:** nach Jahren sichern und wiederherstellen.
+- **Abgleich:** Automatische Backups ergänzen nur neue Einträge, „Jetzt sichern“ gleicht vollständig ab. Signal-Backups werden schnell über Anzahl und Größe verglichen.
 - **Sichere Übertragung:** Neue Daten werden zuerst temporär hochgeladen und geprüft, erst dann ersetzen sie die vorhandene Sicherung. Bei Fehlern bleibt das alte Backup erhalten.
-- **Wiederherstellung:** Ein Assistent führt durch die Schritte. Du wählst zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“, mit Fortschritt und Ergebnis.
+- **Wiederherstellung:** Ein Assistent führt durch die Schritte. Bei SMS und Anrufliste werden nur fehlende Einträge ergänzt. Bei Signal und WhatsApp wählst du zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“.
 - **Übersicht und Protokoll:** Berechtigungen, NAS-Verbindung und letztes Backup auf einen Blick, alle Vorgänge als Protokoll (als Textdatei speicherbar).
 
 ## Screenshots
@@ -39,14 +39,15 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 
 - Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert (AES-256-GCM, Android Keystore, StrongBox wenn verfügbar).
 - Selbstsignierte Zertifikate des NAS können optional akzeptiert und per Fingerprint abgesichert werden.
-- Es gibt keine Werbung und kein Tracking.
+- Keine Werbung, keine Tracker, keine externen Inhalte; die App verbindet sich nur mit dem eigenen NAS.
+- Es werden ausschließlich Open-Source-Bibliotheken verwendet.
 
 ## Einrichtung
 
 1. Auf dem NAS einen DSM-Benutzer mit Zugriff auf einen Freigabeordner (File Station) einrichten.
 2. In SynoCourier unter „Verbindungen“ NAS-Adresse, Port, Benutzername und Passwort eintragen und die Verbindung testen.
 3. Unter „App-Berechtigungen“ die benötigten Rechte erteilen. Einige müssen wegen der Android-Sicherheitsbeschränkungen manuell in den App-Einstellungen freigegeben werden. Die App führt dich dorthin.
-4. Unter „Backup“ Zielordner, Zeitplan und Module wählen.
+4. Unter „Backup“ den Zielordner auf dem NAS auswählen, Zeitplan und Module festlegen.
 
 ## Voraussetzungen
 
@@ -56,6 +57,14 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 ## Hinweis
 
 SynoCourier ist ein privat entwickeltes Projekt und wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.
+
+## Lizenz
+
+Copyright © 2026 Chialya
+
+Licensed under the EUPL: [European Union Public Licence 1.2](LICENSE) (`EUPL-1.2`).
+
+SynoCourier ist ein privates Projekt. Eine Weiterverbreitung ist unerwünscht, bitte gib die App nicht weiter. Diese Bitte ist unverbindlich und schränkt die Rechte aus der Lizenz nicht ein.
 
 ## Entwicklung
 

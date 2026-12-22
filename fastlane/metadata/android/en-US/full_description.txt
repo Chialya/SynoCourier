@@ -1,0 +1,33 @@
+<i>SynoCourier</i> automatically backs up your call log and messages to your own Synology NAS and restores them when needed. The app is meant for private use: no cloud, no account, no ads and no tracking. Your data only goes to your NAS.
+
+<b>Note:</b> The app interface is currently available in German only.
+
+<b>Private and under your control</b>
+<ul>
+<li>Transfer via HTTPS directly to your NAS, no third-party server</li>
+<li>Credentials are stored encrypted on the device (AES-256-GCM, Android Keystore)</li>
+<li>Self-signed NAS certificates can optionally be pinned by fingerprint</li>
+<li>Existing backups are kept if something goes wrong</li>
+</ul>
+
+<b>Features</b>
+<ul>
+<li>Automatic backup: daily at a chosen time, battery-saving or exact, optionally only while charging</li>
+<li>Messenger backup: SMS, Signal and other messengers such as WhatsApp as modules that can be switched on or off individually</li>
+<li>Back up and restore the call log</li>
+<li>Automatic backups only add new entries, “Jetzt sichern” (back up now) does a full comparison</li>
+<li>Guided restore: add only missing entries or replace everything, with progress and result</li>
+<li>Overview of permissions, NAS connection and last backup</li>
+<li>Log of all operations, can be saved as a text file</li>
+</ul>
+
+<b>Requirements</b>
+<ul>
+<li>Android 16 or newer</li>
+<li>Synology NAS with DSM and File Station, reachable via HTTPS</li>
+</ul>
+
+<b>FOSS</b>
+SynoCourier is free and open-source software under the EUPL-1.2. Source code: https://github.com/Chialya/SynoCourier
+
+SynoCourier is a privately developed project and is provided without warranty. Check regularly that your backups were created successfully.

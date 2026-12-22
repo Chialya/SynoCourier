@@ -5,6 +5,8 @@
   </picture>
 </h1>
 
+**🇬🇧 [English version](README.en.md)**
+
 Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.
 
 SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Synology NAS und stellt sie bei Bedarf wieder her. Die App ist privat gedacht: keine Cloud, kein Konto, keine Werbung und kein Tracking. Deine Daten gehen nur an dein NAS.

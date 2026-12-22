@@ -58,6 +58,14 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 
 SynoCourier ist ein privat entwickeltes Projekt und wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.
 
+## Lizenz
+
+Copyright © 2026 Chialya
+
+Licensed under the EUPL: [European Union Public Licence 1.2](LICENSE) (`EUPL-1.2`).
+
+SynoCourier ist ein privates Projekt. Eine Weiterverbreitung ist unerwünscht, bitte gib die App nicht weiter. Diese Bitte ist unverbindlich und schränkt die Rechte aus der Lizenz nicht ein.
+
 ## Entwicklung
 
 Technische Doku für die Entwicklung steht in den `AGENTS*.md`-Dateien. Builds laufen über den Workflow [Android CI](https://github.com/Chialya/SynoCourier/actions/workflows/android-build.yml) und starten nur manuell.

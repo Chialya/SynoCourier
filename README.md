@@ -21,6 +21,16 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 - **Wiederherstellung:** Ein Assistent führt durch die Schritte. Bei SMS und Anrufliste werden nur fehlende Einträge ergänzt. Bei Signal und WhatsApp wählst du zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“.
 - **Übersicht und Protokoll:** Berechtigungen, NAS-Verbindung und letztes Backup auf einen Blick, alle Vorgänge als Protokoll (als Textdatei speicherbar).
 
+## 📲 Download über F-Droid
+
+**Empfohlen:** die F-Droid-Quelle von Chialya einmal hinzufügen, dann kommen Updates automatisch. Dafür auf dem Handy antippen:
+
+<p align="center">
+  <a href="https://fdroid.link/#https://chialya.github.io/FDroid-Repository/fdroid/repo?fingerprint=94208AD4C8653C05A89AE233F1CE9675042BC4F81C7D17859355E0921C9487E4"><img src="https://img.shields.io/badge/F--Droid-Quelle_hinzuf%C3%BCgen-1976d2?style=for-the-badge&logo=fdroid&logoColor=white" height="48" alt="F-Droid-Quelle hinzufügen"></a>
+</p>
+
+Alternativ als APK von den [GitHub Releases](https://github.com/Chialya/SynoCourier/releases).
+
 ## Screenshots
 
 <p align="center">

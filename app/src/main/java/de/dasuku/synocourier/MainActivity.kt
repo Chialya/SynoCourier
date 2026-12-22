@@ -328,6 +328,10 @@ private fun BackupScreen() {
     var smsModuleEnabled by remember { mutableStateOf(AppSettings.isSmsEnabled(context)) }
     var signalModuleEnabled by remember { mutableStateOf(AppSettings.isSignalEnabled(context)) }
     var whatsappModuleEnabled by remember { mutableStateOf(AppSettings.isWhatsAppEnabled(context)) }
+    var notifySuccess by remember { mutableStateOf(AppSettings.notifySuccess(context)) }
+    var notifyFailure by remember { mutableStateOf(AppSettings.notifyFailure(context)) }
+    var notifyRights by remember { mutableStateOf(AppSettings.notifyRights(context)) }
+    var notifyStale by remember { mutableStateOf(AppSettings.notifyStale(context)) }
     var signalFolderDisplay by remember {
         mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
     }
@@ -1969,6 +1973,59 @@ private fun BackupScreen() {
                         color = Color(0xFFB3261E),
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Benachrichtigungen", style = MaterialTheme.typography.titleMedium)
+                    // Ohne Benachrichtigungsrecht nur ausgrauen, Schalterstellung bleibt.
+                    @Composable
+                    fun NotifyRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                                .alpha(if (notificationPermissionGranted) 1f else 0.45f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Switch(
+                                modifier = StandardSwitchModifier,
+                                checked = checked,
+                                enabled = notificationPermissionGranted,
+                                onCheckedChange = {
+                                    FlowLog.event(context, "EINSTELLUNG", "Benachrichtigung „$label“: ${if (it) "an" else "aus"}")
+                                    onChange(it)
+                                },
+                                colors = switchColors
+                            )
+                        }
+                    }
+                    NotifyRow("Backup erfolgreich", notifySuccess) {
+                        notifySuccess = it
+                        AppSettings.setNotifySuccess(context, it)
+                    }
+                    NotifyRow("Backup fehlgeschlagen", notifyFailure) {
+                        notifyFailure = it
+                        AppSettings.setNotifyFailure(context, it)
+                    }
+                    NotifyRow("Erforderliche Rechte fehlen", notifyRights) {
+                        notifyRights = it
+                        AppSettings.setNotifyRights(context, it)
+                    }
+                    NotifyRow("3 Tage ohne Backup", notifyStale) {
+                        notifyStale = it
+                        AppSettings.setNotifyStale(context, it)
+                    }
                 }
             }
         }

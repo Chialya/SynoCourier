@@ -48,6 +48,8 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Statusblock: Button „Jetzt sichern“ wird während des Backups zu „Abbrechen“ (ausgegraut dargestellt, bedienbar); abgebrochenes Backup als „abgebrochen“ rot (auch Startseite), keine Benachrichtigung. Keine technische Schrittliste; kurze Ergebniszeile (SMS/Anrufliste Gesamtzahlen, Signal knapp: Nachrichten-Backup + Abgleich „Files“).
 
 ## Warnung und Log-Upload
+- Block „Benachrichtigungen“ ganz unten auf App-Berechtigungen: Backup erfolgreich (aus), fehlgeschlagen, Rechte fehlen, 3 Tage ohne Backup (alle an).
+- „Rechte fehlen“ nur bei Feststellung im Hintergrund (`RightsWatch`: geplanter Lauf und 12-h-Prüfung), inkl. blockierter Mobile-Hintergrunddaten; je Änderung, höchstens 1×/Tag.
 - Automatik an + Modul aktiv und seit 3 Tagen kein erfolgreiches Backup: Benachrichtigung, höchstens 1×/Tag (`StaleBackupWorker`, unabhängig vom Zeitplan).
 - Nach jedem Backup-Lauf (auch fehlgeschlagen) und bei der Warnung: Ablauf- und Backup-Log nach `<NAS-Ziel>/Logs/<Modell>_<Kennung>_{Ablauf,Backup}.txt`, wird überschrieben (`LogUploader`).
 

@@ -68,6 +68,16 @@ object AppSettings {
     fun setWhatsAppEnabled(context: Context, enabled: Boolean) =
         modules(context).edit().putBoolean(KEY_WHATSAPP_ENABLED, enabled).apply()
 
+    // Benachrichtigungen (Schalter auf der Seite App-Berechtigungen)
+    fun notifySuccess(context: Context): Boolean = modules(context).getBoolean("notify_success", false)
+    fun setNotifySuccess(context: Context, on: Boolean) = modules(context).edit().putBoolean("notify_success", on).apply()
+    fun notifyFailure(context: Context): Boolean = modules(context).getBoolean("notify_failure", true)
+    fun setNotifyFailure(context: Context, on: Boolean) = modules(context).edit().putBoolean("notify_failure", on).apply()
+    fun notifyRights(context: Context): Boolean = modules(context).getBoolean("notify_rights", true)
+    fun setNotifyRights(context: Context, on: Boolean) = modules(context).edit().putBoolean("notify_rights", on).apply()
+    fun notifyStale(context: Context): Boolean = modules(context).getBoolean("notify_stale", true)
+    fun setNotifyStale(context: Context, on: Boolean) = modules(context).edit().putBoolean("notify_stale", on).apply()
+
     fun hasEnabledModules(context: Context): Boolean =
         isCallLogEnabled(context) || isSmsEnabled(context) || isSignalEnabled(context) || isWhatsAppEnabled(context)
 

@@ -17,6 +17,7 @@ class StaleBackupWorker(context: Context, params: WorkerParameters) : Worker(con
     override fun doWork(): Result {
         val app = applicationContext
         val now = System.currentTimeMillis()
+        runCatching { RightsWatch.check(app) }
         if (!BackupRuntimeSettings.isAutoEnabled(app) || !BackupRuntimeSettings.hasEnabledBackupModules(app)) {
             BackupRuntimeSettings.setStaleWatchStart(app, 0L)
             return Result.success()

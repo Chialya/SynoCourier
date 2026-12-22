@@ -60,7 +60,7 @@ class BackupWorker(
                 "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
             BackupRuntimeSettings.recordRun(app, false, message)
             BackupRuntimeSettings.recordNotice(app, message)
-            Notifier.show(app, false, message)
+            Notifier.showRights(app, message)
         }
         if (!isStopped) {
             runCatching { BackupScheduler.scheduleNext(app, fromWorker = true) }
@@ -98,6 +98,7 @@ class BackupWorker(
             FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, NAS erreicht=$reached")
         }
         runCatching { SystemDiagnostics.recheckBlockedDataStatus(applicationContext, "Worker") }
+        if (scheduled) runCatching { RightsWatch.check(applicationContext) }
         if (outcome.skipped) {
             finishScheduledRun(scheduled)
             return Result.success(output(false, true, outcome.message))

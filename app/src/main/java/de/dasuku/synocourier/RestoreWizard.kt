@@ -925,14 +925,16 @@ internal fun RestoreWizard(config: BackupConfig?) {
                 }
             }
 
+            // SMS: Mit SynoCourier als Standard-SMS-App geht es von Seite 4 nur vorwärts, sonst ginge der gemerkte Stand verloren.
+            val backLocked = step >= 5 || (step == 3 && smsAppResetPending)
             Text(
-                if (step >= 5) "zurück" else "Zurück",
+                if (backLocked) "zurück" else "Zurück",
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = 12.dp)
-                    .alpha(if (step >= 5) 0.45f else if (step >= 1) 1f else 0.38f)
-                    .then(if (step in 1..4) Modifier.clickable { step = if (step == 3 && yearBased) 1 else step - 1 } else Modifier),
-                color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    .alpha(if (backLocked) 0.45f else if (step >= 1) 1f else 0.38f)
+                    .then(if (step in 1..4 && !backLocked) Modifier.clickable { step = if (step == 3 && yearBased) 1 else step - 1 } else Modifier),
+                color = if (backLocked) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
         }

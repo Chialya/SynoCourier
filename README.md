@@ -30,9 +30,6 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
     <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width=180>
     <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07.png" width=180>
     <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" width=180>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" width=180>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width=180>
-    <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" width=180>
 </p>
 
 ## Datenschutz und Sicherheit

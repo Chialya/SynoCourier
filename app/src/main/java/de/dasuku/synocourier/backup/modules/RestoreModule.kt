@@ -3,7 +3,9 @@ package de.dasuku.synocourier.backup.modules
 import android.content.Context
 import de.dasuku.synocourier.backup.CallLogBackupRestorer
 import de.dasuku.synocourier.backup.SignalBackupRestorer
+import de.dasuku.synocourier.backup.SmsBackupRestorer
 import de.dasuku.synocourier.backup.WhatsAppBackupRestorer
+import de.dasuku.synocourier.backup.YearFileRestorer
 import de.dasuku.synocourier.model.BackupConfig
 
 /** Einheitlicher Fortschritt für den Wizard: Stufe, Zähler-Text und Anteil (0..1). */
@@ -14,17 +16,19 @@ data class RestoreOutcome(val summary: String)
 
 /**
  * Gemeinsame Schnittstelle für echte Wiederherstellungen.
- * Modul-IDs entsprechen dem Wizard (calls, signal). SMS und WhatsApp sind noch Simulation und daher nicht registriert.
+ * Modul-IDs entsprechen dem Wizard (sms, calls, signal, whatsapp).
  */
 interface RestoreModule {
     val id: String
     val initialStage: String
+    /** Jahresdateien: mehrere Jahre wählbar, nur „Nur fehlende Einträge“. */
+    val yearBased: Boolean get() = false
     fun listBackups(context: Context, config: BackupConfig): List<RestoreItem> =
         RestoreCatalog.list(context, config, id)
     suspend fun restore(
         context: Context,
         config: BackupConfig,
-        backupPath: String,
+        backupPaths: List<String>,
         replaceExisting: Boolean,
         onProgress: suspend (RestoreProgress) -> Unit
     ): RestoreOutcome
@@ -33,32 +37,54 @@ interface RestoreModule {
     val unknownError: String
 }
 
-object CallsRestoreModule : RestoreModule {
-    override val id = "calls"
-    override val initialStage = "Anruflisten-Backup wird geladen …"
-    override val unknownError = "Unbekannter Fehler bei der Anruflisten-Wiederherstellung."
+/** Anrufliste und SMS: gleicher Ablauf über [YearFileRestorer], unterschiedlich sind nur Quelle und Texte. */
+class YearRestoreModule(
+    override val id: String,
+    private val restorer: YearFileRestorer,
+    /** Mehrzahl für Texte, z. B. „Anruflisteneinträge“. */
+    private val entries: String,
+    override val initialStage: String,
+    override val unknownError: String
+) : RestoreModule {
+    override val yearBased = true
 
     override suspend fun restore(
         context: Context,
         config: BackupConfig,
-        backupPath: String,
+        backupPaths: List<String>,
         replaceExisting: Boolean,
         onProgress: suspend (RestoreProgress) -> Unit
     ): RestoreOutcome {
-        val result = CallLogBackupRestorer.restore(context, config, backupPath) { p ->
+        val result = restorer.restore(context, config, backupPaths) { p ->
             onProgress(RestoreProgress(p.stage, "${p.completedRecords} von ${p.totalRecords} Einträge", p.fraction))
         }
         return RestoreOutcome(
-            "${result.recordsInserted} fehlende Anruflisteneinträge ergänzt. ${result.recordsUnchanged} bereits vorhandene Einträge blieben unverändert."
+            "${result.recordsInserted} fehlende $entries ergänzt. ${result.recordsUnchanged} bereits vorhandene Einträge blieben unverändert."
         )
     }
 
     override fun runningHint(replaceExisting: Boolean) =
-        "Es werden ausschließlich fehlende Anruflisteneinträge ergänzt; vorhandene bleiben unverändert."
+        "Es werden ausschließlich fehlende $entries ergänzt; vorhandene bleiben unverändert."
 
     override fun failureText(error: String, replaceExisting: Boolean) =
-        "Die Anruflisteneinträge konnten nicht vollständig ergänzt werden: $error. Vorhandene Anrufe blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
+        "Die $entries konnten nicht vollständig ergänzt werden: ${error.trimEnd('.')}. Vorhandene Einträge blieben unverändert; bereits ergänzte Einträge bleiben erhalten. Bitte sende die Log-Datei an den Ersteller."
 }
+
+val CallsRestoreModule = YearRestoreModule(
+    id = "calls",
+    restorer = CallLogBackupRestorer,
+    entries = "Anruflisteneinträge",
+    initialStage = "Anruflisten-Backup wird geladen …",
+    unknownError = "Unbekannter Fehler bei der Anruflisten-Wiederherstellung."
+)
+
+val SmsRestoreModule = YearRestoreModule(
+    id = "sms",
+    restorer = SmsBackupRestorer,
+    entries = "SMS-Einträge",
+    initialStage = "SMS-Backup wird geladen …",
+    unknownError = "Unbekannter Fehler bei der SMS-Wiederherstellung."
+)
 
 object SignalRestoreModule : RestoreModule {
     override val id = "signal"
@@ -68,11 +94,11 @@ object SignalRestoreModule : RestoreModule {
     override suspend fun restore(
         context: Context,
         config: BackupConfig,
-        backupPath: String,
+        backupPaths: List<String>,
         replaceExisting: Boolean,
         onProgress: suspend (RestoreProgress) -> Unit
     ): RestoreOutcome {
-        val result = SignalBackupRestorer.restore(context, config, backupPath, replaceExisting) { p ->
+        val result = SignalBackupRestorer.restore(context, config, backupPaths.single(), replaceExisting) { p ->
             val counter = if (p.totalFiles == 0) "${p.scannedDirectories} Ordner geprüft"
             else "${p.completedFiles} von ${p.totalFiles} Dateien"
             onProgress(RestoreProgress(p.stage, counter, p.fraction))
@@ -103,11 +129,11 @@ object WhatsAppRestoreModule : RestoreModule {
     override suspend fun restore(
         context: Context,
         config: BackupConfig,
-        backupPath: String,
+        backupPaths: List<String>,
         replaceExisting: Boolean,
         onProgress: suspend (RestoreProgress) -> Unit
     ): RestoreOutcome {
-        val result = WhatsAppBackupRestorer.restore(context, config, backupPath, replaceExisting) { p ->
+        val result = WhatsAppBackupRestorer.restore(context, config, backupPaths.single(), replaceExisting) { p ->
             val counter = if (p.totalFiles == 0) "${p.scannedDirectories} Ordner geprüft"
             else "${p.completedFiles} von ${p.totalFiles} Dateien"
             onProgress(RestoreProgress(p.stage, counter, p.fraction))
@@ -131,6 +157,6 @@ object WhatsAppRestoreModule : RestoreModule {
 }
 
 object RestoreModules {
-    val all: List<RestoreModule> = listOf(CallsRestoreModule, SignalRestoreModule, WhatsAppRestoreModule)
+    val all: List<RestoreModule> = listOf(SmsRestoreModule, CallsRestoreModule, SignalRestoreModule, WhatsAppRestoreModule)
     fun byId(id: String): RestoreModule? = all.firstOrNull { it.id == id }
 }

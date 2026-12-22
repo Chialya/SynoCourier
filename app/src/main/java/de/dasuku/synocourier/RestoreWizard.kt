@@ -129,9 +129,7 @@ import androidx.core.view.WindowCompat
 import de.dasuku.synocourier.backup.BackupManager
 import de.dasuku.synocourier.backup.BackupLog
 import de.dasuku.synocourier.backup.FlowLog
-import de.dasuku.synocourier.backup.modules.RestoreCatalog
 import de.dasuku.synocourier.backup.modules.RestoreItem
-import de.dasuku.synocourier.backup.modules.RestoreModule
 import de.dasuku.synocourier.backup.modules.RestoreModules
 import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
@@ -201,20 +199,19 @@ internal fun RestoreWizard(config: BackupConfig?) {
         }
     }
     var restoreBackups by remember { mutableStateOf<List<RestoreItem>>(emptyList()) }
-    var selectedBackupPath by remember { mutableStateOf("") }
+    // Bei SMS/Anrufliste sind mehrere Jahre wählbar, sonst genau ein Backup.
+    var selectedBackupPaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var restoreLoading by remember { mutableStateOf(false) }
     var restoreError by remember { mutableStateOf("") }
     var restoreMode by remember { mutableStateOf("merge") }
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
-    var simulatedRestoreSuccess by remember { mutableStateOf(true) }
-    var simulatedRestoreProgress by remember { mutableStateOf(0f) }
-    var simulatedRestoreStage by remember { mutableStateOf("Vorbereitung …") }
-    // Echte Wiederherstellung über RestoreModules (null = Simulation, z. B. SMS/WhatsApp).
-    var activeRestoreModule by remember { mutableStateOf<RestoreModule?>(null) }
+    var restoreSuccess by remember { mutableStateOf(true) }
+    var restoreProgress by remember { mutableStateOf(0f) }
+    var restoreStage by remember { mutableStateOf("Vorbereitung …") }
     var restoreCounter by remember { mutableStateOf("") }
-    var actualRestoreText by remember { mutableStateOf("") }
+    var restoreResultText by remember { mutableStateOf("") }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -269,10 +266,16 @@ internal fun RestoreWizard(config: BackupConfig?) {
         "whatsapp" -> "WhatsApp"
         else -> "Modul"
     }
-    val selectedBackup = restoreBackups.firstOrNull { it.path == selectedBackupPath }
-    val restoreMethodLabel = if (selectedModule == "calls") {
-        "Nur fehlende Einträge"
-    } else if (restoreMode == "replace") {
+    val restoreModule = RestoreModules.byId(selectedModule)
+    val yearBased = restoreModule?.yearBased == true
+    val selectedBackups = restoreBackups.filter { it.path in selectedBackupPaths }
+    val selectedBackupLabel = if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
+    val selectedBackupText = if (selectedBackups.size > 1) {
+        selectedBackups.mapNotNull { it.year }.distinct().joinToString()
+    } else {
+        selectedBackups.firstOrNull()?.displayTimestamp.orEmpty()
+    }
+    val restoreMethodLabel = if (restoreMode == "replace") {
         "Vollständiger Ersatz"
     } else {
         "Nur fehlende Einträge"
@@ -288,13 +291,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
     }
 
     LaunchedEffect(selectedModule) {
-        if (selectedModule == "calls") restoreMode = "merge"
+        if (yearBased) restoreMode = "merge"
     }
 
     LaunchedEffect(step, selectedModule, config) {
         if (step == 1) {
             restoreBackups = emptyList()
-            selectedBackupPath = ""
+            selectedBackupPaths = emptyList()
             restoreError = ""
             if (config == null) {
                 restoreError = "Bitte zuerst eine gespeicherte NAS-Verbindung erfolgreich testen."
@@ -303,11 +306,10 @@ internal fun RestoreWizard(config: BackupConfig?) {
             restoreLoading = true
             try {
                 val found = withContext(Dispatchers.IO) {
-                    RestoreModules.byId(selectedModule)?.listBackups(context.applicationContext, config)
-                        ?: RestoreCatalog.list(context.applicationContext, config, selectedModule)
+                    restoreModule?.listBackups(context.applicationContext, config).orEmpty()
                 }
                 restoreBackups = found
-                selectedBackupPath = found.firstOrNull()?.path.orEmpty()
+                selectedBackupPaths = found.take(1).map { it.path }
             } catch (e: Exception) {
                 restoreError = e.message ?: "Die NAS-Backups konnten nicht gelesen werden."
             } finally {
@@ -327,55 +329,35 @@ internal fun RestoreWizard(config: BackupConfig?) {
         }
     }
 
-    LaunchedEffect(step, selectedModule, selectedBackupPath, restoreMode) {
+    LaunchedEffect(step, selectedModule, selectedBackupPaths, restoreMode) {
         if (step != 5) return@LaunchedEffect
-        simulatedRestoreProgress = 0f
+        restoreProgress = 0f
         restoreCounter = ""
-        actualRestoreText = ""
-        val module = RestoreModules.byId(selectedModule)
-        activeRestoreModule = module
-
-        if (module != null) {
-            val replace = restoreMode == "replace"
-            simulatedRestoreStage = module.initialStage
-            try {
-                val restoreConfig = config
-                    ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
-                val outcome = withContext(Dispatchers.IO) {
-                    module.restore(context.applicationContext, restoreConfig, selectedBackupPath, replace) { progress ->
-                        withContext(Dispatchers.Main) {
-                            restoreCounter = progress.counter
-                            simulatedRestoreProgress = progress.fraction
-                            simulatedRestoreStage = progress.stage
-                        }
+        restoreResultText = ""
+        val module = restoreModule ?: return@LaunchedEffect
+        val replace = restoreMode == "replace"
+        restoreStage = module.initialStage
+        try {
+            val restoreConfig = config
+                ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
+            val outcome = withContext(Dispatchers.IO) {
+                module.restore(context.applicationContext, restoreConfig, selectedBackupPaths, replace) { progress ->
+                    withContext(Dispatchers.Main) {
+                        restoreCounter = progress.counter
+                        restoreProgress = progress.fraction
+                        restoreStage = progress.stage
                     }
                 }
-                actualRestoreText = outcome.summary
-                simulatedRestoreSuccess = true
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                actualRestoreText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
-                simulatedRestoreSuccess = false
             }
-            step = 6
-        } else {
-            val stages = listOf(
-                0.01f to "Backup wird vorbereitet …",
-                0.20f to "Backup-Inhalt wird geprüft …",
-                0.42f to "Einträge werden abgeglichen …",
-                0.68f to "Daten werden übertragen (Simulation) …",
-                0.90f to "Abschluss wird vorbereitet …"
-            )
-            repeat(50) { index ->
-                kotlinx.coroutines.delay(120)
-                simulatedRestoreProgress = (index + 1) / 50f
-                simulatedRestoreStage = stages.lastOrNull { simulatedRestoreProgress >= it.first }?.second
-                    ?: stages.first().second
-            }
-            simulatedRestoreStage = "Simulation abgeschlossen"
-            step = 6
+            restoreResultText = outcome.summary
+            restoreSuccess = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            restoreResultText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
+            restoreSuccess = false
         }
+        step = 6
     }
 
     Card(
@@ -522,7 +504,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                     restoreBackups.forEachIndexed { index, backup ->
                                         Row(
                                             Modifier.fillMaxWidth()
-                                                .clickable { selectedBackupPath = backup.path }
+                                                .clickable {
+                                                    selectedBackupPaths = when {
+                                                        !yearBased -> listOf(backup.path)
+                                                        backup.path in selectedBackupPaths -> selectedBackupPaths - backup.path
+                                                        else -> selectedBackupPaths + backup.path
+                                                    }
+                                                }
                                                 .padding(vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -536,7 +524,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text(backup.displayTimestamp, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                             }
-                                            if (selectedBackupPath == backup.path) {
+                                            if (backup.path in selectedBackupPaths) {
                                                 Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(19.dp))
                                             }
                                         }
@@ -549,25 +537,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         }
                     }
                     Button(
-                        onClick = {
-                            if (selectedModule == "calls") {
-                                refreshRestoreRequirement()
-                                val callsRestoreRequirementGranted =
-                                    Requirements.isGranted(context, Manifest.permission.WRITE_CALL_LOG) &&
-                                        Requirements.isGranted(context, Manifest.permission.READ_CALL_LOG)
-                                if (callsRestoreRequirementGranted) {
-                                    countdownDone = false
-                                    countdownValue = 10
-                                    swipeProgress = 0f
-                                    step = 4
-                                } else {
-                                    step = 3
-                                }
-                            } else {
-                                step = 2
-                            }
-                        },
-                        enabled = !restoreLoading && restoreError.isBlank() && selectedBackup != null,
+                        onClick = { step = 2 },
+                        enabled = !restoreLoading && restoreError.isBlank() && selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
                 }
@@ -584,14 +555,11 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         symbol = Icons.Filled.FolderOpen,
                         onClick = { restoreMode = "merge" }
                     )
-                    if (selectedModule != "calls") {
+                    if (!yearBased) {
                         RestoreModeCard(
                             selected = restoreMode == "replace",
                             title = "Vollständiger Ersatz",
-                            description = when (selectedModule) {
-                                "signal", "whatsapp" -> "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten."
-                                else -> "Die vorhandenen Daten dieses Moduls durch den Inhalt des ausgewählten Backups ersetzen."
-                            },
+                            description = "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten.",
                             recommended = false,
                             symbol = Icons.Filled.Folder,
                             onClick = { restoreMode = "replace" }
@@ -610,7 +578,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 step = 3
                             }
                         },
-                        enabled = selectedBackup != null,
+                        enabled = selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Weiter") }
                 }
@@ -706,7 +674,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     ) { Text("Weiter") }
                 }
                 4 -> {
-                    val warningColor = if (restoreMode == "replace" && selectedModule != "calls") {
+                    val warningColor = if (restoreMode == "replace") {
                         Color(0xFFB3261E)
                     } else {
                         PermOrange
@@ -715,21 +683,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         buildAnnotatedString {
                             append("Bei der Anruflisten-Wiederherstellung werden ausschließlich fehlende Einträge ergänzt. Vorhandene lokale Anrufe bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
                         }
-                    } else if (restoreMode == "replace" && (selectedModule == "signal" || selectedModule == "whatsapp")) {
+                    } else if (restoreMode == "replace") {
                         buildAnnotatedString {
                             append("Alle Dateien des ausgewählten NAS-Backups werden auf dem Handy ")
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                                 append("vollständig ersetzt")
                             }
                             append(". Zusätzliche lokale Dateien und andere ${if (selectedModule == "whatsapp") "WhatsApp" else "Signal"}-Backup-Ordner bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
-                        }
-                    } else if (restoreMode == "replace") {
-                        buildAnnotatedString {
-                            append("Beim Start der Wiederherstellung werden vorhandene Daten auf deinem Handy überschrieben und durch die zuvor ausgewählten Sicherungsdaten ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                append("vollständig ersetzt")
-                            }
-                            append(". Dabei können aktuelle Daten verloren gehen, welche nicht in der Sicherung enthalten sind. Möchtest du die Wiederherstellung wirklich starten?")
                         }
                     } else {
                         buildAnnotatedString {
@@ -751,7 +711,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 RestoreInfoRow("Modul", moduleLabel)
-                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow(selectedBackupLabel, selectedBackupText)
                                 RestoreInfoRow(
                                     "Methode",
                                     restoreMethodLabel
@@ -775,21 +735,14 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             progress = swipeProgress,
                             onProgressChange = { swipeProgress = it },
                             onComplete = {
-                                simulatedRestoreProgress = 0f
-                                simulatedRestoreStage = "Vorbereitung …"
+                                restoreProgress = 0f
+                                restoreStage = "Vorbereitung …"
                                 step = 5
                             }
                         )
                     }
                 }
                 5 -> {
-                    val simulatedTotal = when (selectedModule) {
-                        "sms" -> 12
-                        "calls" -> 8
-                        else -> 24
-                    }
-                    val runningModule = activeRestoreModule
-                    val simulatedCompleted = (simulatedTotal * simulatedRestoreProgress).toInt()
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -802,22 +755,18 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 RestoreInfoRow("Modul", moduleLabel)
-                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow(selectedBackupLabel, selectedBackupText)
                                 RestoreInfoRow("Methode", restoreMethodLabel)
                             }
                         }
                         OperationProgressPanel(
                             title = "Wiederherstellung läuft",
-                            stage = simulatedRestoreStage,
-                            counter = if (runningModule != null) restoreCounter else "$simulatedCompleted von $simulatedTotal",
-                            fraction = simulatedRestoreProgress
+                            stage = restoreStage,
+                            counter = restoreCounter,
+                            fraction = restoreProgress
                         )
                         Text(
-                            when {
-                                runningModule != null -> runningModule.runningHint(restoreMode == "replace")
-                                else ->
-                                    "Simulation – es werden keine Daten auf dem Gerät oder NAS kopiert oder verändert."
-                            },
+                            restoreModule?.runningHint(restoreMode == "replace").orEmpty(),
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -826,21 +775,6 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     }
                 }
                 6 -> {
-                    val resultText = when {
-                        activeRestoreModule != null -> actualRestoreText
-                        simulatedRestoreSuccess -> when (selectedModule) {
-                            "sms" -> "12 SMS-Einträge wurden wiederhergestellt. Das Backup war vollständig."
-                            "calls" -> "8 Anruflisteneinträge wurden wiederhergestellt. Das Backup war nicht vollständig."
-                            "signal", "whatsapp" -> "24 Dateien wurden wiederhergestellt. Das Backup war vollständig."
-                            else -> "Die Wiederherstellung wurde erfolgreich abgeschlossen."
-                        }
-                        else -> when (selectedModule) {
-                            "sms" -> "Die SMS-Einträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
-                            "calls" -> "Die Anruflisteneinträge konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
-                            "signal", "whatsapp" -> "Die Backup-Dateien konnten nicht vollständig wiederhergestellt werden. Bitte sende die Log-Datei an den Ersteller."
-                            else -> "Die Wiederherstellung ist fehlgeschlagen. Bitte sende die Log-Datei an den Ersteller."
-                        }
-                    }
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -856,7 +790,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 RestoreInfoRow("Modul", moduleLabel)
-                                RestoreInfoRow("Backup-Datum", selectedBackup?.displayTimestamp.orEmpty())
+                                RestoreInfoRow(selectedBackupLabel, selectedBackupText)
                                 RestoreInfoRow(
                                     "Methode",
                                     restoreMethodLabel
@@ -864,31 +798,30 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             }
                         }
                         Icon(
-                            imageVector = if (simulatedRestoreSuccess) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                            contentDescription = if (simulatedRestoreSuccess) "Erfolgreich" else "Fehlgeschlagen",
-                            tint = if (simulatedRestoreSuccess) Color(0xFF2E7D32) else Color(0xFFB3261E),
+                            imageVector = if (restoreSuccess) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                            contentDescription = if (restoreSuccess) "Erfolgreich" else "Fehlgeschlagen",
+                            tint = if (restoreSuccess) Color(0xFF2E7D32) else Color(0xFFB3261E),
                             modifier = Modifier.padding(bottom = 12.dp).size(76.dp)
                         )
                         Text(
-                            resultText,
+                            restoreResultText,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 21.dp),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                            color = if (simulatedRestoreSuccess) MaterialTheme.colorScheme.onSurface else Color(0xFFB3261E),
+                            color = if (restoreSuccess) MaterialTheme.colorScheme.onSurface else Color(0xFFB3261E),
                             textAlign = TextAlign.Center
                         )
                         if (selectedModule == "sms") {
                             Text("Standard-SMS-App zurückstellen", style = MaterialTheme.typography.titleMedium)
                             Text("Stelle anschließend deine vorherige SMS-App wieder als Standard ein.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Auch dieser Schritt wird in der Testversion nur angezeigt.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(
                             onClick = {
                                 step = 0
-                                simulatedRestoreProgress = 0f
-                                simulatedRestoreStage = "Vorbereitung …"
+                                restoreProgress = 0f
+                                restoreStage = "Vorbereitung …"
                                 selectedModule = ""
                                 restoreBackups = emptyList()
-                                selectedBackupPath = ""
+                                selectedBackupPaths = emptyList()
                                 restoreMode = "merge"
                                 countdownDone = false
                                 countdownValue = 10
@@ -910,23 +843,6 @@ internal fun RestoreWizard(config: BackupConfig?) {
                 color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
-            if (step == 6) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        "Ergebnis: ${if (simulatedRestoreSuccess) "Erfolgreich" else "Fehlgeschlagen"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Switch(
-                        checked = simulatedRestoreSuccess,
-                        onCheckedChange = { simulatedRestoreSuccess = it }
-                    )
-                }
-            }
         }
     }
 }

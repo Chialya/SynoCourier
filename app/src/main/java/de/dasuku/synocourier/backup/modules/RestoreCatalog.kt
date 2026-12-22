@@ -13,10 +13,12 @@ data class RestoreItem(
     val path: String,
     val displayTimestamp: String,
     val detail: String,
-    val sortTimestamp: Long
+    val sortTimestamp: Long,
+    /** Kalenderjahr bei SMS/Anrufliste, sonst null. */
+    val year: Int? = null
 )
 
-/** Listet die NAS-Backups eines Moduls für den Wiederherstellungs-Wizard (Modul-IDs: sms, calls, signal). */
+/** Listet die NAS-Backups eines Moduls für den Wiederherstellungs-Wizard (Modul-IDs: sms, calls, signal, whatsapp). */
 object RestoreCatalog {
     fun list(
         context: Context,
@@ -76,24 +78,17 @@ object RestoreCatalog {
                         val legacyTimestamp = if (filenameTimestamp == null) entry.creationTimeMillis?.let { Date(it) } else null
                         val sortTime = filenameTimestamp?.time ?: legacyTimestamp?.time ?: backupDate?.time ?: 0L
                         val displayTime = (filenameTimestamp ?: legacyTimestamp)?.let {
-                            val timestampPattern = if (module == "calls") "dd.MM.yyyy HH:mm" else "dd.MM.yyyy HH:mm:ss"
-                            java.text.SimpleDateFormat(timestampPattern, Locale.GERMANY).format(it)
-                        } ?: backupDate?.let {
-                            if (module == "calls") {
-                                "Datum nicht verfügbar"
-                            } else if (dateMatch.groupValues[2].isBlank()) {
-                                java.text.SimpleDateFormat("yyyy", Locale.GERMANY).format(it)
-                            } else {
-                                java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
-                            }
-                        } ?: "Datum nicht lesbar"
-                        val displayTimestamp = if (module == "calls") "$yearText - $displayTime" else displayTime
+                            java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(it)
+                        } ?: backupDate?.takeIf { dateMatch.groupValues[2].isNotBlank() }?.let {
+                            java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
+                        } ?: "Datum nicht verfügbar"
                         RestoreItem(
                             name = entry.name,
                             path = entry.path,
-                            displayTimestamp = displayTimestamp,
+                            displayTimestamp = "$yearText - $displayTime",
                             detail = "Datei · ${formatRestoreBackupSize(entry.size)}",
-                            sortTimestamp = sortTime
+                            sortTimestamp = sortTime,
+                            year = yearText.toInt()
                         )
                     }
                     else -> {
@@ -112,7 +107,7 @@ object RestoreCatalog {
                         )
                     }
                 }
-            }.sortedWith(compareByDescending<RestoreItem> { it.sortTimestamp }.thenByDescending { it.name })
+            }.sortedWith(compareByDescending<RestoreItem> { it.year ?: 0 }.thenByDescending { it.sortTimestamp }.thenByDescending { it.name })
         } finally {
             client.logoutQuietly()
         }

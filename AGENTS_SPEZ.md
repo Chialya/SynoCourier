@@ -79,16 +79,21 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Signal schreibt gerade (letzte Änderung < 5 min): Signal auslassen, Rest sichern, einmaliger Nachlauf nach 5 min; schreibt Signal dann noch → Fehlermeldung, kein weiterer Versuch.
 
 ## Wiederherstellungsassistent (7 Seiten, 7 Fortschrittssegmente)
-1. Modul: vier Karten (WhatsApp sichtbar, deaktiviert). Nicht gewählt `#ECE1CE` + Rahmen 1 dp `#D2C5B1`; gewählt `#E4EAD9` + Rahmen 2 dp `#35A853`. Elevation 2 dp, keine Innenschatten, kein Hinweistext.
-2. Backup-Liste: je Eintrag eine Zeile Datum + Uhrzeit fett; Mini-Icon, grüner Punkt, Karten, Abstände unverändert. Überschrift „Signal Backups auf dem NAS“ normal. Zeit: Signal aus Ordnername `signal-backup-YYYY-MM-DD-HH-MM-SS`; neue SMS aus Dateiname; alte ohne Uhrzeit aus NAS-Erstellzeit; Anrufliste „YYYY - dd.MM.yyyy HH:mm“ (Jahr aus Dateiname).
-3. „Wiederherstellungsmethode“: „Nur fehlende Einträge“ / „Vollständiger Ersatz“. Keine Zeile „Ausgewähltes Backup“. Bei Anrufliste übersprungen (nur „Nur fehlende Einträge“, kein Chip „Empfohlen“).
+1. Modul: vier Karten, alle wählbar. Nicht gewählt `#ECE1CE` + Rahmen 1 dp `#D2C5B1`; gewählt `#E4EAD9` + Rahmen 2 dp `#35A853`. Elevation 2 dp, keine Innenschatten, kein Hinweistext.
+2. Backup-Liste: je Eintrag eine Zeile Datum + Uhrzeit fett; Mini-Icon, grüner Punkt, Karten, Abstände unverändert. Überschrift „Signal Backups auf dem NAS“ normal. Zeit: Signal aus Ordnername `signal-backup-YYYY-MM-DD-HH-MM-SS`; SMS und Anrufliste „YYYY - dd.MM.yyyy HH:mm“ (Jahr aus Dateiname, Zeit aus Dateiname bzw. NAS-Erstellzeit), jüngstes Jahr oben. Jahresauswahl bei SMS/Anrufliste: Antippen wählt an/ab, mehrere Jahre möglich, jüngstes vorausgewählt; Signal/WhatsApp genau ein Backup.
+3. „Wiederherstellungsmethode“: „Nur fehlende Einträge“ / „Vollständiger Ersatz“. Keine Zeile „Ausgewähltes Backup“. Bei SMS und Anrufliste nur „Nur fehlende Einträge“.
 4. „Berechtigungen“: nur wenn Voraussetzung des gewählten Moduls fehlt, sonst übersprungen. SMS: `ROLE_SMS` (Systemdialog). Anrufliste: `WRITE_CALL_LOG` zur Laufzeit, bei Fehlschlag Anleitung + „App-Info öffnen“. Signal: `signal_folder_uri` mit persistierter Schreibfreigabe, Ordner `SignalBackups`. WhatsApp: nur `whatsapp_folder_uri`. Chip rot „Erforderlich“ / grün „Erteilt“ mit 1-dp-Rahmen in Textfarbe; Aktionsbutton nach Erteilung aus; „Weiter“ nur wenn erfüllt; Prüfung bei Rückkehr. Nur eine Überschrift (über den Balken).
-5. „Wiederherstellung starten“: weißer Infoblock `#FFF8F1` (Modul, Backup-Datum/-Zeit, „Methode: …“; „Bezeichnung: Wert“, einzeilig, 12 sp). Warndreieck 84 dp, Kontur abgerundet, nicht gefüllt, Ausrufezeichen; rot bei Ersatz, orange bei „Nur fehlende Einträge“. Warntext mittig, 15 sp, wortgetreu freigegeben, bei Ersatz nur „vollständig ersetzt“ fett. Abstände Compose 14 / 12 / 21 dp (sichtbar je ~21 dp). Swipe-Regler 62 dp hoch, gelber Kreis 54 dp; Countdown 10 s nur Zahl 24 sp, danach nur „Zum Starten wischen“ 15 sp. Keine Wartezeit-/Erklärungskarte.
+5. „Wiederherstellung starten“: weißer Infoblock `#FFF8F1` (Modul, Backup-Datum/-Zeit bzw. bei mehreren „Backup-Jahre“, „Methode: …“; „Bezeichnung: Wert“, einzeilig, 12 sp). Warndreieck 84 dp, Kontur abgerundet, nicht gefüllt, Ausrufezeichen; rot bei Ersatz, orange bei „Nur fehlende Einträge“. Warntext mittig, 15 sp, wortgetreu freigegeben, bei Ersatz nur „vollständig ersetzt“ fett. Abstände Compose 14 / 12 / 21 dp (sichtbar je ~21 dp). Swipe-Regler 62 dp hoch, gelber Kreis 54 dp; Countdown 10 s nur Zahl 24 sp, danach nur „Zum Starten wischen“ 15 sp. Keine Wartezeit-/Erklärungskarte.
 6. „Wiederherstellung läuft“: Infoblock, Ladekreis, Balken, Prozent, Phase, modulabhängiger Zähler; Rücknavigation aus; danach automatisch Seite 7.
-7. Ergebnis: Infoblock wie Seite 5; Symbol 76 dp grünes Häkchen / rotes X; Text nach Datenart (SMS, Anrufe, Dateien für Signal/WhatsApp); Fehler nennt Datenart + bittet um Log an Ersteller. „zurück“ klein, ausgegraut, funktionslos; darunter Schalter Erfolg/Fehler (Designphase). SMS-Hinweis zum Zurückstellen der Standard-SMS-App bleibt.
-- Echte Wiederherstellung: Signal (beide Methoden) und Anrufliste („Nur fehlende Einträge“); übrige Werte/Module simuliert, ohne Datenänderung.
+7. Ergebnis: Infoblock wie Seite 5; Symbol 76 dp grünes Häkchen / rotes X; Text nach Datenart (SMS, Anrufe, Dateien für Signal/WhatsApp); Fehler nennt Datenart + bittet um Log an Ersteller. „zurück“ klein, ausgegraut, funktionslos. SMS-Hinweis zum Zurückstellen der Standard-SMS-App bleibt.
+- Alle Module stellen echt wieder her, keine Simulation: Signal/WhatsApp mit beiden Methoden, SMS/Anrufliste nur „Nur fehlende Einträge“.
 
-## Signal-Wiederherstellung
+## SMS-/Anruflisten-Wiederherstellung
+- Alle gewählten Jahresdateien erst laden und prüfen; ist eine ungültig, wird nichts geschrieben. Vorhandene Einträge nie ändern oder löschen.
+- Anrufliste: Vergleich über alle acht Felder, mengenbasiert.
+- SMS: Vergleich nur über Zeit, Art, Nummer, Text (`_id`, `thread_id`, `read` … sind gerätespezifisch); mehrfach gesicherte Fassungen einmal ergänzen, zuletzt gesicherte gilt. Entwürfe auslassen (Android löscht sonst vorhandene). Postausgang/Warteschlange als „fehlgeschlagen“, damit nichts gesendet wird. SIM-Zuordnung entfällt. Danach Abschlussprüfung. Auch alte `sms_YYYY_yyyyMMdd[_HHmmss].json`.
+
+## Signal-Wiederherstellung (WhatsApp identisch, Ordner `WhatsAppBackups`, Präfix `whatsapp-backup-`)
 - Quellen: gewählter Ordner `SignalBackups/signal-backup-…` + gemeinsamer `SignalBackups/files` inkl. Unterordner.
 - Download temporär, Größenprüfung, dann lokal anlegen und erneut prüfen; bei Fehler nur die unvollständige neue Datei entfernen.
 - „Nur fehlende Einträge“: vorhandene lokale Dateien nie überschreiben.

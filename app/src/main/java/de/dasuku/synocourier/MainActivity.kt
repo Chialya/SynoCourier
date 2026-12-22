@@ -250,9 +250,12 @@ private fun BackupScreen() {
     } else {
         PaddingValues(horizontal = 18.dp)
     }
-    // Übersteht einen Neubau der Ansicht; eine gemerkte SMS-Wiederherstellung öffnet Seite 5.
-    var currentPage by rememberSaveable {
-        mutableStateOf(if (savedRestoreState(context) != null) 5 else 1)
+    // Übersteht einen Neubau der Ansicht; eine gemerkte SMS-Wiederherstellung öffnet beim App-Start Seite 5.
+    var currentPage by rememberSaveable { mutableStateOf(1) }
+    val freshlyOpened = isFreshlyOpened()
+    remember {
+        if (freshlyOpened && savedRestoreState(context) != null) currentPage = 5
+        true
     }
     // Reihenfolge wie im Menü; gilt auch für das Blättern per Wischgeste.
     val menuPages = listOf(

@@ -181,7 +181,20 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
     return true
 }
 
-/** Gemerkter Stand der SMS-Wiederherstellung (Seiten 4, 5 und 7). */
+/**
+ * true beim ersten Aufbau einer Ansicht nach App-Start oder erneutem Öffnen; false, wenn Android
+ * sie nur neu aufbaut (z. B. Drehen).
+ */
+@Composable
+internal fun isFreshlyOpened(): Boolean {
+    var processId by rememberSaveable { mutableStateOf(0) }
+    return remember {
+        val current = android.os.Process.myPid()
+        (processId != current).also { processId = current }
+    }
+}
+
+/** Gemerkter Stand der SMS-Wiederherstellung (Seite 4 oder 7). */
 internal class SavedRestoreState(
     val step: Int,
     val backups: List<RestoreItem>,
@@ -202,12 +215,12 @@ internal class SavedRestoreState(
         .toString()
 }
 
-/** Ergebnis (Seite 7) immer, frühere Seiten nur, wenn SynoCourier noch Standard-SMS-App ist. */
+/** Ergebnis (Seite 7) immer, Seite 4 nur, wenn SynoCourier noch Standard-SMS-App ist. */
 internal fun savedRestoreState(context: Context): SavedRestoreState? {
     val json = AppSettings.restoreState(context)
         ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return null
     val step = json.optInt("step")
-    if (step !in listOf(3, 4, 6)) return null
+    if (step != 3 && step != 6) return null
     if (step != 6 && !SmsAppReminder.isDefaultSmsApp(context)) return null
     val items = json.optJSONArray("backups") ?: return null
     val backups = List(items.length()) { index ->
@@ -260,8 +273,9 @@ internal fun RestoreWizard(config: BackupConfig?) {
     var restoreStage by remember { mutableStateOf("Vorbereitung …") }
     var restoreCounter by remember { mutableStateOf("") }
     var restoreResultText by rememberSaveable { mutableStateOf("") }
+    val freshlyOpened = isFreshlyOpened()
     remember {
-        savedRestoreState(context)?.let { state ->
+        if (freshlyOpened) savedRestoreState(context)?.let { state ->
             selectedModule = "sms"
             restoreBackups = state.backups
             selectedBackupPaths = state.backups.map { it.path }
@@ -332,14 +346,14 @@ internal fun RestoreWizard(config: BackupConfig?) {
         }
     }
 
-    // SMS: Stand merken, solange SynoCourier Standard-SMS-App ist (auch über einen Neustart der App).
-    // Nach dem Zurückstellen oder vor Seite 4 wird nichts mehr gemerkt.
+    // SMS: Ab Seite 4 mit SynoCourier als Standard-SMS-App wird der Stand gemerkt. App-Start und Öffnen der
+    // Wiederherstellung führen dann dorthin, auch nach „Zurück“ – bis die SMS-App zurückgestellt ist.
     val smsAppResetPending = selectedModule == "sms" && restoreSmsRoleGranted
-    LaunchedEffect(step, smsAppResetPending, selectedBackupPaths) {
-        val state = if (smsAppResetPending && step >= 3) {
+    LaunchedEffect(step, smsAppResetPending, restoreSmsRoleGranted, selectedBackupPaths) {
+        if (restoreSmsRoleGranted && !(smsAppResetPending && step >= 3)) return@LaunchedEffect
+        val state = if (smsAppResetPending) {
             SavedRestoreState(
-                // Ein unterbrochener Lauf startet nie von selbst.
-                step = if (step == 5) 4 else step,
+                step = if (step == 6) 6 else 3,
                 backups = restoreBackups.filter { it.path in selectedBackupPaths },
                 success = restoreSuccess,
                 resultText = restoreResultText
@@ -925,16 +939,14 @@ internal fun RestoreWizard(config: BackupConfig?) {
                 }
             }
 
-            // SMS: Mit SynoCourier als Standard-SMS-App geht es von Seite 4 nur vorwärts, sonst ginge der gemerkte Stand verloren.
-            val backLocked = step >= 5 || (step == 3 && smsAppResetPending)
             Text(
-                if (backLocked) "zurück" else "Zurück",
+                if (step >= 5) "zurück" else "Zurück",
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = 12.dp)
-                    .alpha(if (backLocked) 0.45f else if (step >= 1) 1f else 0.38f)
-                    .then(if (step in 1..4 && !backLocked) Modifier.clickable { step = if (step == 3 && yearBased) 1 else step - 1 } else Modifier),
-                color = if (backLocked) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    .alpha(if (step >= 5) 0.45f else if (step >= 1) 1f else 0.38f)
+                    .then(if (step in 1..4) Modifier.clickable { step = if (step == 3 && yearBased) 1 else step - 1 } else Modifier),
+                color = if (step >= 5) MaterialTheme.colorScheme.onSurfaceVariant else if (step >= 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge
             )
         }

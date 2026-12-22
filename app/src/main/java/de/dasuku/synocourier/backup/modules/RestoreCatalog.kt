@@ -16,7 +16,7 @@ data class RestoreItem(
     val sortTimestamp: Long,
     /** Kalenderjahr bei SMS/Anrufliste, sonst null. */
     val year: Int? = null
-)
+) : java.io.Serializable
 
 /** Listet die NAS-Backups eines Moduls für den Wiederherstellungs-Wizard (Modul-IDs: sms, calls, signal, whatsapp). */
 object RestoreCatalog {

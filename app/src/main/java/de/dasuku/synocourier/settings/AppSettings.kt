@@ -68,6 +68,15 @@ object AppSettings {
     fun setWhatsAppEnabled(context: Context, enabled: Boolean) =
         modules(context).edit().putBoolean(KEY_WHATSAPP_ENABLED, enabled).apply()
 
+    /**
+     * Ergebnis der letzten Wiederherstellung (JSON), bis es mit „Abschließen“ bestätigt ist. Liegt auf dem
+     * Gerät, weil Android die App beim Wechsel der Standard-SMS-App beenden kann.
+     */
+    fun restoreResult(context: Context): String? = modules(context).getString("restore_result", null)
+    fun setRestoreResult(context: Context, json: String?) {
+        modules(context).edit().putString("restore_result", json).commit()
+    }
+
     // Benachrichtigungen (Schalter auf der Seite App-Berechtigungen)
     fun notifySuccess(context: Context): Boolean = modules(context).getBoolean("notify_success", false)
     fun setNotifySuccess(context: Context, on: Boolean) = modules(context).edit().putBoolean("notify_success", on).apply()

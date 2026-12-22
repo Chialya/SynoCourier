@@ -23,4 +23,4 @@
   - `SignalBackups/files`: Anlage bei fehlendem Ordner, Bestand bleibt, verständlicher Fehler.
   - Signal neu: Schnellprüfung, gezielte Unterordner, „Signal schreibt“ → Nachlauf nach 5 min; Backup abbrechen.
   - Berechtigungen: Pflicht/optional je aktivem Modul; `WRITE_CALL_LOG` erteilen/entziehen, SMS-Rolle, SAF-Ordner Signal; Statusblock-Buttons nur bei rotem Status aktiv.
-  - Wiederherstellung: SMS (Standard-SMS-App, rote Hinweise + Benachrichtigung zum Zurückstellen, währenddessen empfangene SMS ist danach in der alten App, mehrere Jahre, zweiter Lauf ergänzt 0; danach „Jetzt sichern“ ohne doppelte SMS), Anrufliste mit mehreren Jahren und Seite 3, WhatsApp. Signal/Anrufliste vor dieser Änderung von D geprüft: ok.
+  - Wiederherstellung: SMS (Standard-SMS-App, rote Hinweise + Benachrichtigung zum Zurückstellen, nach App-Info wieder Seite 7 mit aktivem „Abschließen“, währenddessen empfangene SMS ist danach in der alten App, mehrere Jahre, zweiter Lauf ergänzt 0; danach „Jetzt sichern“ ohne doppelte SMS), Anrufliste mit mehreren Jahren und Seite 3, WhatsApp. Signal/Anrufliste vor dieser Änderung von D geprüft: ok.

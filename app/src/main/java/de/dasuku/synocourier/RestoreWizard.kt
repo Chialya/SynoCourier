@@ -99,6 +99,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -182,8 +184,11 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
 @Composable
 internal fun RestoreWizard(config: BackupConfig?) {
     val context = LocalContext.current
-    var step by remember { mutableStateOf(0) }
-    var selectedModule by remember { mutableStateOf("") }
+    // Auswahl übersteht einen Neustart der Ansicht. Ein unterbrochener Lauf (5) startet nie von selbst, sondern zeigt wieder Seite 5 (4).
+    var step by rememberSaveable(stateSaver = Saver<Int, Int>(save = { if (it == 5) 4 else it }, restore = { it })) {
+        mutableStateOf(0)
+    }
+    var selectedModule by rememberSaveable { mutableStateOf("") }
     // Sperre schon bei der Modulauswahl prüfen: läuft ein Backup, gar nicht erst starten.
     var restoreBlockedMessage by remember { mutableStateOf("") }
     fun selectRestoreModule(module: String): Boolean {
@@ -198,12 +203,12 @@ internal fun RestoreWizard(config: BackupConfig?) {
             true
         }
     }
-    var restoreBackups by remember { mutableStateOf<List<RestoreItem>>(emptyList()) }
+    var restoreBackups by rememberSaveable { mutableStateOf<List<RestoreItem>>(emptyList()) }
     // Bei SMS/Anrufliste sind mehrere Jahre wählbar, sonst genau ein Backup.
-    var selectedBackupPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedBackupPaths by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var restoreLoading by remember { mutableStateOf(false) }
     var restoreError by remember { mutableStateOf("") }
-    var restoreMode by remember { mutableStateOf("merge") }
+    var restoreMode by rememberSaveable { mutableStateOf("merge") }
     var countdownDone by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableStateOf(10) }
     var swipeProgress by remember { mutableStateOf(0f) }
@@ -212,6 +217,21 @@ internal fun RestoreWizard(config: BackupConfig?) {
     var restoreStage by remember { mutableStateOf("Vorbereitung …") }
     var restoreCounter by remember { mutableStateOf("") }
     var restoreResultText by remember { mutableStateOf("") }
+    // Bezeichnung und Wert der Zeile „Backup-Datum“ eines gespeicherten Ergebnisses.
+    var finishedBackup by remember { mutableStateOf<Pair<String, String>?>(null) }
+    remember {
+        AppSettings.restoreResult(context)?.let { saved ->
+            runCatching { org.json.JSONObject(saved) }.getOrNull()?.let { json ->
+                selectedModule = json.optString("module")
+                restoreMode = json.optString("mode")
+                restoreSuccess = json.optBoolean("success")
+                restoreResultText = json.optString("text")
+                finishedBackup = json.optString("backupLabel") to json.optString("backup")
+                step = 6
+            }
+        }
+        true
+    }
     val restoreRoleManager = remember { context.getSystemService(RoleManager::class.java) }
     var restoreSmsRoleGranted by remember {
         mutableStateOf(restoreRoleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true)
@@ -269,8 +289,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
     val restoreModule = RestoreModules.byId(selectedModule)
     val yearBased = restoreModule?.yearBased == true
     val selectedBackups = restoreBackups.filter { it.path in selectedBackupPaths }
-    val selectedBackupLabel = if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
-    val selectedBackupText = if (selectedBackups.size > 1) {
+    val selectedBackupLabel = finishedBackup?.first ?: if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
+    val selectedBackupText = finishedBackup?.second ?: if (selectedBackups.size > 1) {
         selectedBackups.mapNotNull { it.year }.distinct().joinToString()
     } else {
         selectedBackups.firstOrNull()?.displayTimestamp.orEmpty()
@@ -357,6 +377,17 @@ internal fun RestoreWizard(config: BackupConfig?) {
             restoreResultText = module.failureText(e.message?.takeIf { it.isNotBlank() } ?: module.unknownError, replace)
             restoreSuccess = false
         }
+        AppSettings.setRestoreResult(
+            context,
+            org.json.JSONObject()
+                .put("module", selectedModule)
+                .put("mode", restoreMode)
+                .put("success", restoreSuccess)
+                .put("text", restoreResultText)
+                .put("backupLabel", selectedBackupLabel)
+                .put("backup", selectedBackupText)
+                .toString()
+        )
         refreshRestoreRequirement()
         if (selectedModule == "sms" && restoreSmsRoleGranted) Notifier.showResetSmsApp(context.applicationContext)
         step = 6
@@ -815,14 +846,33 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             color = if (restoreSuccess) MaterialTheme.colorScheme.onSurface else Color(0xFFB3261E),
                             textAlign = TextAlign.Center
                         )
-                        if (selectedModule == "sms" && restoreSmsRoleGranted) {
+                        // SMS: erst zurückstellen („App-Info“), dann ist „Abschließen“ bedienbar.
+                        val smsAppResetPending = selectedModule == "sms" && restoreSmsRoleGranted
+                        if (smsAppResetPending) {
                             ResetSmsAppWarning(
-                                "SynoCourier ist noch die Standard-SMS-App. Stelle jetzt wieder deine vorherige SMS-App ein (Einstellungen → Apps → Standard-Apps). Bis dahin gehen eingehende MMS verloren.",
-                                Modifier.padding(bottom = 21.dp)
+                                "Stelle jetzt wieder deine vorherige SMS-App ein!",
+                                Modifier.padding(bottom = 21.dp),
+                                TextAlign.Center
                             )
+                        }
+                        if (selectedModule == "sms") {
+                            Button(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            android.net.Uri.fromParts("package", context.packageName, null)
+                                        )
+                                    )
+                                },
+                                enabled = smsAppResetPending,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            ) { Text("App-Info") }
                         }
                         Button(
                             onClick = {
+                                AppSettings.setRestoreResult(context, null)
+                                finishedBackup = null
                                 step = 0
                                 restoreProgress = 0f
                                 restoreStage = "Vorbereitung …"
@@ -834,6 +884,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 countdownValue = 10
                                 swipeProgress = 0f
                             },
+                            enabled = !smsAppResetPending,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Abschließen") }
                     }
@@ -994,12 +1045,13 @@ internal fun RestoreStatusChip(
 
 /** Roter Hinweis (Seiten 4 und 7): Standard-SMS-App muss zurückgestellt werden. */
 @Composable
-internal fun ResetSmsAppWarning(text: String, modifier: Modifier = Modifier) {
+internal fun ResetSmsAppWarning(text: String, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) {
     Text(
         text,
         modifier = modifier.fillMaxWidth(),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color(0xFFB3261E)
+        color = Color(0xFFB3261E),
+        textAlign = textAlign
     )
 }
 

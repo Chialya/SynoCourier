@@ -113,6 +113,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -245,7 +246,10 @@ private fun BackupScreen() {
     } else {
         PaddingValues(horizontal = 18.dp)
     }
-    var currentPage by remember { mutableStateOf(1) }
+    // Übersteht Neustart der Ansicht/App; ein nicht abgeschlossenes Wiederherstellungsergebnis öffnet Seite 5.
+    var currentPage by rememberSaveable {
+        mutableStateOf(if (AppSettings.restoreResult(context) != null) 5 else 1)
+    }
     // Reihenfolge wie im Menü; gilt auch für das Blättern per Wischgeste.
     val menuPages = listOf(
         "Startseite" to 1,

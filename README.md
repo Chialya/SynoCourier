@@ -1,4 +1,9 @@
-# SynoCourier
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/titel-dunkel.png">
+    <img src="docs/titel.png" width="178" alt="SynoCourier">
+  </picture>
+</h1>
 
 Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.
 

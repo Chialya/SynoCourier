@@ -17,6 +17,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 object CredentialVault {
     private const val PREFS_NAME = "nasbackup_secure_store"
@@ -62,7 +64,7 @@ object CredentialVault {
             .edit()
             .putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, successful)
         if (!successful) editor.remove(PREF_CONNECTION_TEST_AT)
-        check(editor.commit()) { "Verbindungsstatus konnte nicht gespeichert werden." }
+        check(editor.commit()) { tr(R.string.verbindungsstatus_konnte_nicht_gespeichert) }
     }
 
     fun recordConnectionTest(context: Context, successful: Boolean) {
@@ -74,7 +76,7 @@ object CredentialVault {
                 .putLong(PREF_LAST_CONTACT_AT, System.currentTimeMillis())
                 .putBoolean(PREF_LAST_CONTACT_OK, successful)
                 .commit()
-        ) { "Verbindungstestergebnis konnte nicht gespeichert werden." }
+        ) { tr(R.string.verbindungstestergebnis_konnte_nicht) }
     }
 
     /** Letzter Kontakt zum NAS (Anmeldung bei Test, Backup, Ordnerauswahl …) und ob er geklappt hat. */
@@ -94,7 +96,7 @@ object CredentialVault {
             .getLong(PREF_CONNECTION_TEST_AT, 0L)
 
     fun saveSessionCookie(context: Context, nasUrl: String, username: String, cookie: String) {
-        require(cookie.startsWith("id=") && cookie.length > 3) { "DSM-Session-Cookie ist ungültig." }
+        require(cookie.startsWith("id=") && cookie.length > 3) { tr(R.string.dsm_session_cookie_ist_ungueltig) }
         val scope = sessionCookieScope(nasUrl, username)
         val aad = "de.dasuku.synocourier:session-cookie:v1:$scope".toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -104,7 +106,7 @@ object CredentialVault {
         val stored = cipher.iv + encrypted
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString("session_cookie_$scope", Base64.encodeToString(stored, Base64.NO_WRAP))
-            .commit()) { "DSM-Session-Cookie konnte nicht gespeichert werden." }
+            .commit()) { tr(R.string.dsm_session_cookie_konnte_nicht_gespeichert) }
     }
 
     fun loadSessionCookie(context: Context, nasUrl: String, username: String): String? {
@@ -123,7 +125,7 @@ object CredentialVault {
     }
 
     fun saveSessionId(context: Context, nasUrl: String, username: String, sid: String) {
-        require(sid.isNotBlank()) { "DSM-Session-ID ist ungültig." }
+        require(sid.isNotBlank()) { tr(R.string.dsm_session_id_ist_ungueltig) }
         val scope = sessionCookieScope(nasUrl, username)
         val aad = "de.dasuku.synocourier:session-id:v1:$scope".toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -133,7 +135,7 @@ object CredentialVault {
         val stored = cipher.iv + encrypted
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString("session_id_$scope", Base64.encodeToString(stored, Base64.NO_WRAP))
-            .commit()) { "DSM-Session-ID konnte nicht gespeichert werden." }
+            .commit()) { tr(R.string.dsm_session_id_konnte_nicht_gespeichert) }
     }
 
     fun loadSessionId(context: Context, nasUrl: String, username: String): String? {
@@ -154,7 +156,7 @@ object CredentialVault {
     fun clearSessionId(context: Context, nasUrl: String, username: String) {
         val scope = sessionCookieScope(nasUrl, username)
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .remove("session_id_$scope").commit()) { "DSM-Session-ID konnte nicht gelöscht werden." }
+            .remove("session_id_$scope").commit()) { tr(R.string.dsm_session_id_konnte_nicht_geloescht_werden) }
     }
 
     fun clearSessionCookie(context: Context, nasUrl: String, username: String) {
@@ -162,7 +164,7 @@ object CredentialVault {
         check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .remove("session_cookie_$scope")
             .remove("session_id_$scope")
-            .commit()) { "DSM-Sitzung konnte nicht gelöscht werden." }
+            .commit()) { tr(R.string.dsm_sitzung_konnte_nicht_geloescht_werden) }
     }
 
     /** Löscht alle gespeicherten DSM-Sitzungen (alle Benutzer/Adressen). */
@@ -172,12 +174,12 @@ object CredentialVault {
         preferences.all.keys
             .filter { it.startsWith("session_cookie_") || it.startsWith("session_id_") }
             .forEach { editor.remove(it) }
-        check(editor.commit()) { "DSM-Sitzungen konnten nicht gelöscht werden." }
+        check(editor.commit()) { tr(R.string.dsm_sitzungen_konnten_nicht_geloescht_werden) }
     }
 
     fun clearAll(context: Context) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        check(preferences.edit().clear().commit()) { "Gespeicherte Zugangsdaten und Sessions konnten nicht gelöscht werden." }
+        check(preferences.edit().clear().commit()) { tr(R.string.gespeicherte_zugangsdaten_und_sessions) }
 
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
@@ -213,7 +215,7 @@ object CredentialVault {
             editor.putBoolean(PREF_CONNECTION_TEST_SUCCESSFUL, false)
             editor.remove(PREF_CONNECTION_TEST_AT)
         }
-        check(editor.commit()) { "NAS-Konfiguration konnte nicht gespeichert werden." }
+        check(editor.commit()) { tr(R.string.nas_konfiguration_konnte_nicht_gespeichert) }
 
         return securityLevel()
     }
@@ -234,7 +236,7 @@ object CredentialVault {
     private fun decrypt(context: Context, encoded: String, useAad: Boolean): BackupConfig? {
         return try {
             val stored = Base64.decode(encoded, Base64.NO_WRAP)
-            require(stored.size > 12 + 16) { "Die verschlüsselte Konfiguration ist unvollständig." }
+            require(stored.size > 12 + 16) { tr(R.string.die_verschluesselte_konfiguration_ist) }
 
             val iv = stored.copyOfRange(0, 12)
             val ciphertext = stored.copyOfRange(12, stored.size)
@@ -258,22 +260,22 @@ object CredentialVault {
             if (Build.VERSION.SDK_INT >= 31) {
                 // Reflection avoids compile-time dependence on KeyInfo API additions.
                 when (keyInfo.javaClass.getMethod("getSecurityLevel").invoke(keyInfo) as Int) {
-                    2 -> "StrongBox (hardwaregestützt)"
-                    1 -> "TEE (hardwaregestützt)"
-                    else -> "Software-Keystore"
+                    2 -> tr(R.string.strongbox_hardwaregestuetzt)
+                    1 -> tr(R.string.tee_hardwaregestuetzt)
+                    else -> tr(R.string.software_keystore)
                 }
             } else {
                 val hardwareBacked = keyInfo.javaClass
                     .getMethod("isInsideSecureHardware")
                     .invoke(keyInfo) as Boolean
                 if (hardwareBacked) {
-                    "Hardwaregestützter Android-Keystore"
+                    tr(R.string.hardwaregestuetzter_android_keystore)
                 } else {
-                    "Software-Keystore"
+                    tr(R.string.software_keystore)
                 }
             }
         }.getOrElse {
-            "Android Keystore aktiv (Hardwarestatus nicht ermittelbar: ${it.javaClass.simpleName})"
+            tr(R.string.android_keystore_aktiv_hardwarestatus_nicht, it.javaClass.simpleName)
         }
     }
 

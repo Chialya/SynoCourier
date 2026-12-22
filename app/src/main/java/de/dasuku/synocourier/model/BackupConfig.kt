@@ -2,6 +2,8 @@ package de.dasuku.synocourier.model
 
 import org.json.JSONObject
 import java.net.URI
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 data class BackupConfig(
     val nasUrl: String,
@@ -14,30 +16,30 @@ data class BackupConfig(
     fun validate() {
         val uri = runCatching { URI(nasUrl.trim()) }.getOrNull()
         require(uri != null && uri.scheme?.equals("https", ignoreCase = true) == true && !uri.host.isNullOrBlank()) {
-            "Die NAS-Adresse muss eine gültige HTTPS-Adresse mit Hostname sein."
+            tr(R.string.die_nas_adresse_muss_eine_gueltige_https)
         }
         require(uri.userInfo == null && uri.query == null && uri.fragment == null) {
-            "Die NAS-Adresse darf keine Zugangsdaten, Query oder Fragment enthalten."
+            tr(R.string.die_nas_adresse_darf_keine_zugangsdaten_query)
         }
-        require(uri.port == -1 || uri.port in 1..65535) { "Der HTTPS-Port ist ungültig." }
+        require(uri.port == -1 || uri.port in 1..65535) { tr(R.string.der_https_port_ist_ungueltig) }
         require(uri.path.isNullOrEmpty() || uri.path == "/") {
-            "Bitte nur die NAS-Adresse mit Port eintragen, ohne zusätzlichen Pfad."
+            tr(R.string.bitte_nur_die_nas_adresse_mit_port_eintragen)
         }
-        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
-        require(targetPath.startsWith("/")) { "Der NAS-Zielpfad muss mit / beginnen." }
+        require(username.isNotBlank()) { tr(R.string.der_dsm_benutzername_fehlt) }
+        require(targetPath.startsWith("/")) { tr(R.string.der_nas_zielpfad_muss_mit_beginnen) }
         require(targetPath.drop(1).any { !it.isWhitespace() && it != '/' }) {
-            "Der NAS-Zielpfad muss mindestens einen Ordnernamen enthalten."
+            tr(R.string.der_nas_zielpfad_muss_mindestens_einen)
         }
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(targetPath)) {
-            "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
+            tr(R.string.der_nas_zielpfad_darf_keine_uebergeordneten)
         }
 
         val pin = certPin.replace(":", "").replace(" ", "").trim()
         require(pin.isEmpty() || (pin.length == 64 && pin.all { it.digitToIntOrNull(16) != null })) {
-            "Der NAS-Zertifikat-Fingerprint muss aus 64 SHA-256-Hex-Zeichen bestehen."
+            tr(R.string.der_nas_zertifikat_fingerprint_muss_aus_64)
         }
         require(!acceptSelfSignedCertificates || pin.isNotEmpty()) {
-            "Für selbstsignierte Zertifikate muss ein SHA-256-Fingerabdruck hinterlegt sein."
+            tr(R.string.fuer_selbstsignierte_zertifikate_muss_ein_sha)
         }
     }
 

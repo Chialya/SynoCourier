@@ -2,6 +2,8 @@ package de.dasuku.synocourier.backup
 
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Gemeinsame Sperre für alle Vorgänge, die NAS und Lauf-Log ([BackupLog]) benutzen:
@@ -18,10 +20,10 @@ object RunCoordinator {
 
     // Ohne Schlusspunkt: Aufrufer hängen die Meldung meist in einen Satz mit eigenem Punkt ein.
     class BusyException(val running: String) :
-        IOException("$running läuft bereits. Bitte warten, bis der Vorgang beendet ist")
+        IOException(tr(R.string.laeuft_bereits_bitte_warten_bis_der_vorgang, displayName(running)))
 
     /** Vom Benutzer abgebrochenes Backup; wird an Fortschrittspunkten ausgelöst. */
-    class CancelledException : RuntimeException("Backup abgebrochen")
+    class CancelledException : RuntimeException(tr(R.string.backup_abgebrochen_2))
 
     private val current = AtomicReference<String?>(null)
     @Volatile private var backupCancelRequested = false
@@ -40,7 +42,17 @@ object RunCoordinator {
         if (backupCancelRequested && current.get() == BACKUP) throw CancelledException()
     }
 
-    /** Name des laufenden Vorgangs oder null. */
+    /** Anzeigename in der eingestellten Sprache; die Konstanten selbst sind nur interne Schlüssel. */
+    fun displayName(label: String?): String = when (label) {
+        BACKUP -> tr(R.string.backup)
+        RESTORE_SIGNAL -> tr(R.string.wiederherstellung_2, "Signal")
+        RESTORE_WHATSAPP -> tr(R.string.wiederherstellung_2, "WhatsApp")
+        RESTORE_SMS -> tr(R.string.sms_wiederherstellung)
+        RESTORE_CALLS -> tr(R.string.anruflisten_wiederherstellung)
+        else -> tr(R.string.ein_anderer_vorgang)
+    }
+
+    /** Schlüssel des laufenden Vorgangs oder null. */
     fun running(): String? = current.get()
 
     fun tryAcquire(label: String): Boolean =
@@ -52,7 +64,7 @@ object RunCoordinator {
 
     /** Führt [block] exklusiv aus oder wirft [BusyException], ohne das Log anzufassen. */
     inline fun <T> exclusive(label: String, block: () -> T): T {
-        if (!tryAcquire(label)) throw BusyException(running() ?: "Ein anderer Vorgang")
+        if (!tryAcquire(label)) throw BusyException(running().orEmpty())
         try {
             return block()
         } finally {

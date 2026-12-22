@@ -82,7 +82,7 @@ internal fun SettingsJumpButton(key: String, enabled: Boolean = true) {
     ) {
         Icon(
             Icons.Filled.Edit,
-            contentDescription = "Zur Einstellung springen",
+            contentDescription = tr(R.string.zur_einstellung_springen),
             tint = Color.White,
             modifier = Modifier.size(18.dp)
         )

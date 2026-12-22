@@ -209,7 +209,7 @@ internal fun PermissionStatusRow(label: String, granted: Boolean, needed: Boolea
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Text(
-            if (granted) "Erteilt" else "Nicht erteilt",
+            if (granted) tr(R.string.erteilt) else tr(R.string.nicht_erteilt),
             color = permissionColor(granted, needed),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontSize = 15.sp,
@@ -260,7 +260,7 @@ internal fun OperationProgressPanel(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         // Einzeilig: ein langer Zähler darf nicht umbrechen, sonst springt die Blockhöhe.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Fortschritt", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(tr(R.string.fortschritt), style = MaterialTheme.typography.bodySmall, maxLines = 1)
             Text(
                 counter,
                 modifier = Modifier.weight(1f),
@@ -311,4 +311,14 @@ internal fun ShimmerText(text: String, active: Boolean) {
             )
         )
     )
+}
+
+/** Hängt [text] an und setzt den Teil [emphasis] darin fett; die Wortstellung bestimmt die Sprachdatei. */
+internal fun androidx.compose.ui.text.AnnotatedString.Builder.appendEmphasized(text: String, emphasis: String) {
+    val start = text.indexOf(emphasis)
+    append(text)
+    if (start >= 0) {
+        val offset = length - text.length
+        addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), offset + start, offset + start + emphasis.length)
+    }
 }

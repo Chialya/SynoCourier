@@ -11,6 +11,8 @@ import android.provider.Settings
 import de.dasuku.synocourier.MainActivity
 import de.dasuku.synocourier.permissions.Requirements
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Alle Benachrichtigungen; welche gesendet werden, steuern die Schalter in [AppSettings]. */
 object Notifier {
@@ -26,13 +28,13 @@ object Notifier {
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_OK, "Backup erfolgreich", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_OK, tr(R.string.backup_erfolgreich), NotificationManager.IMPORTANCE_LOW)
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ERROR, "Backup fehlgeschlagen", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ERROR, tr(R.string.backup_fehlgeschlagen), NotificationManager.IMPORTANCE_DEFAULT)
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SMS_APP, "Standard-SMS-App zurückstellen", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_SMS_APP, tr(R.string.standard_sms_app_zurueckstellen), NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
@@ -43,17 +45,17 @@ object Notifier {
             manager.cancel(NOTIFICATION_ID)
             manager.cancel(STALE_NOTIFICATION_ID)
             if (AppSettings.notifySuccess(context)) {
-                post(context, NOTIFICATION_ID, CHANNEL_OK, "SynoCourier: Backup erfolgreich", message)
+                post(context, NOTIFICATION_ID, CHANNEL_OK, tr(R.string.synocourier_backup_erfolgreich), message)
             }
         } else if (AppSettings.notifyFailure(context)) {
-            post(context, NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Backup " + if (partial) "unvollständig" else "fehlgeschlagen", message)
+            post(context, NOTIFICATION_ID, CHANNEL_ERROR, if (partial) tr(R.string.synocourier_backup_unvollstaendig) else tr(R.string.synocourier_backup_fehlgeschlagen), message)
         }
     }
 
     /** Im Hintergrund festgestellt, dass erforderliche Rechte fehlen. */
     fun showRights(context: Context, message: String) {
         if (!AppSettings.notifyRights(context)) return
-        post(context, RIGHTS_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Erforderliche Rechte fehlen", message)
+        post(context, RIGHTS_NOTIFICATION_ID, CHANNEL_ERROR, tr(R.string.synocourier_erforderliche_rechte_fehlen), message)
     }
 
     fun cancelRights(context: Context) {
@@ -63,7 +65,7 @@ object Notifier {
     /** Warnung, wenn seit mehreren Tagen kein Backup mehr erfolgreich war. */
     fun showStale(context: Context, message: String) {
         if (!AppSettings.notifyStale(context)) return
-        post(context, STALE_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Kein aktuelles Backup", message)
+        post(context, STALE_NOTIFICATION_ID, CHANNEL_ERROR, tr(R.string.synocourier_kein_aktuelles_backup), message)
     }
 
     /** Solange SynoCourier Standard-SMS-App ist ([SmsAppReminder]); Antippen öffnet die Android-Seite „Standard-Apps“. Kommt nach dem Wegwischen sofort lautlos wieder. */
@@ -71,8 +73,8 @@ object Notifier {
         context,
         SMS_APP_NOTIFICATION_ID,
         CHANNEL_SMS_APP,
-        "SynoCourier: Standard-SMS-App zurückstellen",
-        "SynoCourier ist noch die Standard-SMS-App. Hier tippen und wieder deine vorherige SMS-App auswählen. Bis dahin gehen eingehende MMS verloren.",
+        tr(R.string.synocourier_standard_sms_app_zurueckstellen),
+        tr(R.string.synocourier_ist_noch_die_standard_sms_app),
         Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
     ) {
         setOngoing(true)

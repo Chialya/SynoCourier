@@ -74,9 +74,9 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     var notifyFailure by mutableStateOf(AppSettings.notifyFailure(context))
     var notifyRights by mutableStateOf(AppSettings.notifyRights(context))
     var notifyStale by mutableStateOf(AppSettings.notifyStale(context))
-    var signalFolderDisplay by mutableStateOf(AppSettings.signalFolderDisplay(context) ?: "Nicht ausgewählt")
+    var signalFolderDisplay by mutableStateOf(AppSettings.signalFolderDisplay(context).orEmpty())
     val signalFolderValid get() = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
-    var whatsappFolderDisplay by mutableStateOf(AppSettings.whatsappFolderDisplay(context) ?: "Nicht ausgewählt")
+    var whatsappFolderDisplay by mutableStateOf(AppSettings.whatsappFolderDisplay(context).orEmpty())
     val whatsappFolderValid get() = whatsappFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
     var targetPath by mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     var showNasFolderPicker by mutableStateOf(false)
@@ -95,7 +95,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     var requireCharging by mutableStateOf(initialSchedule.requireCharging)
     var securityText by mutableStateOf(
             runCatching { CredentialVault.securityLevel() }
-                .getOrDefault("Noch kein Android-Keystore-Schlüssel angelegt")
+                .getOrDefault(tr(R.string.noch_kein_android_keystore_schluessel))
         )
     // Alle Berechtigungs-Rohwerte kommen ausschließlich aus Requirements.readPermissions.
     var permissionState by mutableStateOf(Requirements.readPermissions(context))
@@ -116,7 +116,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     var backupProgressPhase by mutableStateOf("")
     var backupProgressDetail by mutableStateOf("")
     var saving by mutableStateOf(false)
-    var nasFeedback by mutableStateOf("")
+    var nasFeedback by mutableStateOf(NasFeedback())
     var connectionTestSuccessful by mutableStateOf(initialConfig != null && CredentialVault.hasSuccessfulConnectionTest(context))
     var connectionTestAt by mutableStateOf(CredentialVault.connectionTestAt(context))
     var nasContactAt by mutableStateOf(CredentialVault.lastNasContactAt(context))
@@ -150,13 +150,13 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     private var lastPermissionLine by mutableStateOf("")
     val appVersion = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull() ?: "unbekannt"
+    }.getOrNull() ?: tr(R.string.unbekannt)
 
     // Restsekunden bis zum nächsten erlaubten Verbindungstest (Schutz vor Sperre durch das NAS).
     var testLockSeconds by mutableStateOf(0)
     var status by mutableStateOf(
             BackupRuntimeSettings.lastRunMessage(context).ifBlank {
-                "Noch kein Backup ausgeführt."
+                tr(R.string.noch_kein_backup_ausgefuehrt)
             }
         )
     var lastRunAt by mutableStateOf(BackupRuntimeSettings.lastRunAt(context))
@@ -215,7 +215,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         noticeAt = BackupRuntimeSettings.noticeAt(context)
         lastRunOk = BackupRuntimeSettings.lastRunOk(context)
         lastRunCancelled = BackupRuntimeSettings.lastRunCancelled(context)
-        status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+        status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { tr(R.string.noch_kein_backup_ausgefuehrt) }
         logText = BackupLog.read(context)
     }
 
@@ -229,17 +229,17 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         noticeText = BackupRuntimeSettings.noticeText(context)
         noticeAt = BackupRuntimeSettings.noticeAt(context)
         dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
-        if (!busy) status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { "Noch kein Backup ausgeführt." }
+        if (!busy) status = BackupRuntimeSettings.lastRunMessage(context).ifBlank { tr(R.string.noch_kein_backup_ausgefuehrt) }
         logText = BackupLog.read(context)
     }
 
     fun onPermissionsResult() {
         val current = refreshPermissionStatus()
         status = when {
-            !current.callLog -> "Die Anruflistenberechtigung wurde nicht erteilt."
-            !current.localNetwork -> "Zugriff auf Geräte in der Nähe wurde nicht freigegeben."
-            !current.notifications -> "Benachrichtigungen sind noch nicht erlaubt."
-            else -> "Alle anforderbaren Berechtigungen wurden erteilt."
+            !current.callLog -> tr(R.string.die_anruflistenberechtigung_wurde_nicht)
+            !current.localNetwork -> tr(R.string.zugriff_auf_geraete_in_der_naehe_wurde_nicht)
+            !current.notifications -> tr(R.string.benachrichtigungen_sind_noch_nicht_erlaubt)
+            else -> tr(R.string.alle_anforderbaren_berechtigungen_wurden)
         }
     }
 
@@ -287,13 +287,13 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         runCatching {
             context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
                 it.write("=== Ablaufprotokoll ===\n" + FlowLog.read(context) + "\n=== Backup-Protokoll ===\n" + BackupLog.read(context))
-            } ?: throw java.io.IOException("Logdatei konnte nicht geschrieben werden.")
+            } ?: throw java.io.IOException(tr(R.string.logdatei_konnte_nicht_geschrieben_werden))
         }.onSuccess {
             logText = BackupLog.read(context)
             logStartedAt = BackupLog.startedAt(context)
-            android.widget.Toast.makeText(context, "Logdatei gespeichert.", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, tr(R.string.logdatei_gespeichert), android.widget.Toast.LENGTH_SHORT).show()
         }.onFailure { error ->
-            android.widget.Toast.makeText(context, "Logdatei konnte nicht gespeichert werden: " + error.message, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, tr(R.string.logdatei_konnte_nicht_gespeichert_werden, error.message), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -307,21 +307,21 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     )
 
     fun validatedConfig(): BackupConfig {
-        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        require(nasHost.isNotBlank()) { tr(R.string.die_nas_domain_fehlt) }
         val port = nasPort.toIntOrNull()
-        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
-        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
+        require(port != null && port in 1..65535) { tr(R.string.der_nas_port_fehlt_oder_ist_ungueltig) }
+        require(username.isNotBlank()) { tr(R.string.der_dsm_benutzername_fehlt) }
         val config = currentConfig()
-        require(config.password.isNotBlank()) { "Das NAS-Passwort fehlt." }
+        require(config.password.isNotBlank()) { tr(R.string.das_nas_passwort_fehlt) }
         return config.also { it.validate() }
     }
 
     fun nasValidationError(): String? = runCatching {
-        require(nasHost.isNotBlank()) { "Die NAS-Domain fehlt." }
+        require(nasHost.isNotBlank()) { tr(R.string.die_nas_domain_fehlt) }
         val port = nasPort.toIntOrNull()
-        require(port != null && port in 1..65535) { "Der NAS-Port fehlt oder ist ungültig." }
-        require(username.isNotBlank()) { "Der DSM-Benutzername fehlt." }
-        require((passwordDraft.isNotBlank() || storedPassword.isNotBlank())) { "Das NAS-Passwort fehlt." }
+        require(port != null && port in 1..65535) { tr(R.string.der_nas_port_fehlt_oder_ist_ungueltig) }
+        require(username.isNotBlank()) { tr(R.string.der_dsm_benutzername_fehlt) }
+        require((passwordDraft.isNotBlank() || storedPassword.isNotBlank())) { tr(R.string.das_nas_passwort_fehlt) }
         currentConfig().validate()
     }.exceptionOrNull()?.message
 
@@ -332,10 +332,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun clearTransientNasFeedback() {
-        if (nasFeedback.contains("gespeichert", ignoreCase = true) ||
-            nasFeedback.contains("gelöscht", ignoreCase = true) ||
-            nasFeedback.contains("zurückgesetzt", ignoreCase = true) ||
-            nasFeedback.contains("entfernt", ignoreCase = true)) nasFeedback = ""
+        if (nasFeedback.transient) nasFeedback = NasFeedback()
     }
 
     fun onNasFieldFocusLost() {
@@ -366,11 +363,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         requireCharging = false
         dailyEnabled = false
         savedConfig = null
-        securityText = "Noch nicht initialisiert"
+        securityText = tr(R.string.noch_nicht_initialisiert)
         connectionTestSuccessful = false
         connectionTestAt = 0L
-        nasFeedback = "Alle gespeicherten Einstellungen und Session-Cookies wurden gelöscht."
-        nasValidationMessage = "Die NAS-Domain fehlt."
+        nasFeedback = NasFeedback(tr(R.string.alle_gespeicherten_einstellungen_und_session), transient = true)
+        nasValidationMessage = tr(R.string.die_nas_domain_fehlt)
         showResetNasDialog = false
         showDeletePasswordDialog = false
         showDeleteFingerprintDialog = false
@@ -403,7 +400,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         AppSettings.setNasTargetState(context, nasTargetState)
         // Automatisches Backup bleibt eingeschaltet, ist aber über die zentrale Freigabe gesperrt
         // (NAS_NOT_CONFIRMED), bis Test + Zielordner-Bestätigung erfolgt sind.
-        nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
+        nasFeedback = NasFeedback.saved()
         return config
     }
 
@@ -424,7 +421,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     fun showPlanningFailed() {
         android.widget.Toast.makeText(
             context,
-            "Termin konnte nicht geplant werden. Automatisches Backup wurde ausgeschaltet.",
+            tr(R.string.termin_konnte_nicht_geplant_werden),
             android.widget.Toast.LENGTH_LONG
         ).show()
     }
@@ -474,11 +471,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         if (busy || testLockSeconds > 0) return
         FlowLog.event(context, "AKTION", "Verbindungstest gestartet")
         if (hasUnsavedNasChanges()) {
-            nasFeedback = "Bitte zuerst die geänderten NAS-Einstellungen speichern."
+            nasFeedback = NasFeedback(tr(R.string.bitte_zuerst_die_geaenderten_nas))
             return
         }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            nasFeedback = "Berechtigung für lokale Netzwerkgeräte fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            nasFeedback = NasFeedback(tr(R.string.berechtigung_fuer_lokale_netzwerkgeraete))
             return
         }
         val config = try {
@@ -487,13 +484,13 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             connectionTestSuccessful = false
             CredentialVault.setSuccessfulConnectionTest(context, false)
             connectionTestAt = 0L
-            nasFeedback = "Fehler: " + (e.message ?: "Bitte prüfe die NAS-Einstellungen.")
+            nasFeedback = NasFeedback.error(e.message ?: tr(R.string.bitte_pruefe_die_nas_einstellungen))
             return
         }
 
         viewModelScope.launch {
             busy = true
-            nasFeedback = "Verbindungstest läuft ..."
+            nasFeedback = NasFeedback(tr(R.string.verbindungstest_laeuft))
             try {
                 val result = kotlinx.coroutines.withTimeout(15_000) {
                     withContext(Dispatchers.IO) {
@@ -506,7 +503,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
                 connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasContactAt = connectionTestAt
                 nasContactOk = true
-                nasFeedback = result.message
+                nasFeedback = NasFeedback(result.message, NasFeedback.Kind.SUCCESS)
             } catch (e: Exception) {
                 connectionTestSuccessful = false
                 FlowLog.event(context, "AKTION", "Verbindungstest fehlgeschlagen: ${e.message.orEmpty().take(200)}")
@@ -514,11 +511,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
                 connectionTestAt = CredentialVault.connectionTestAt(context)
                 nasContactAt = connectionTestAt
                 nasContactOk = false
-                nasFeedback = if (e is kotlinx.coroutines.TimeoutCancellationException) {
-                    "Fehler: Zeitüberschreitung – die NAS hat innerhalb von 15 Sekunden nicht geantwortet."
+                nasFeedback = NasFeedback.error(if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                    tr(R.string.zeitueberschreitung_die_nas_hat_innerhalb_von)
                 } else {
-                    "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
-                }
+                    e.message ?: tr(R.string.verbindungstest_fehlgeschlagen)
+                })
             } finally {
                 testLockSeconds = 5
                 busy = false
@@ -529,38 +526,38 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     fun runBackupNow() {
         backupProgressFraction = 0f
         backupProgressPhase = ""
-        backupProgressDetail = "Backup wird vorbereitet ..."
+        backupProgressDetail = tr(R.string.backup_wird_vorbereitet)
         FlowLog.event(context, "AKTION", "Manuelles Backup angefordert (Module: " +
             listOfNotNull(
                 "Anrufe".takeIf { callLogModuleEnabled }, "SMS".takeIf { smsModuleEnabled }, "Signal".takeIf { signalModuleEnabled }, "WhatsApp".takeIf { whatsappModuleEnabled }
             ).ifEmpty { listOf("keine") }.joinToString() + ")")
         if (!callLogModuleEnabled && !smsModuleEnabled && !signalModuleEnabled && !whatsappModuleEnabled) {
-            status = "Kein Backup-Modul aktiviert. Es wurde nichts gesichert."
+            status = tr(R.string.kein_backup_modul_aktiviert_es_wurde_nichts)
             return
         }
         if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
-            status = "Für den Zugriff auf die NAS im WLAN wird „Geräte in der Nähe“ benötigt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            status = tr(R.string.fuer_den_zugriff_auf_die_nas_im_wlan_wird)
             return
         }
         if (callLogModuleEnabled && !callLogPermissionGranted) {
-            status = "Die Anruflistenberechtigung fehlt. Bitte auf der Seite „Berechtigungen“ den Zugriff freigeben."
+            status = tr(R.string.die_anruflistenberechtigung_fehlt_bitte_auf)
             return
         }
         if (smsModuleEnabled && !smsPermissionGranted) {
-            status = "Die SMS-Berechtigung muss manuell in den Android-App-Einstellungen freigegeben werden."
+            status = tr(R.string.die_sms_berechtigung_muss_manuell_in_den)
             return
         }
 
         try {
             saveScheduleConfig()
         } catch (e: Exception) {
-            status = e.message ?: "Einstellungen konnten nicht gespeichert werden."
+            status = e.message ?: tr(R.string.einstellungen_konnten_nicht_gespeichert)
             return
         }
 
         viewModelScope.launch {
             busy = true
-            status = "Backup wird vorbereitet und zur NAS übertragen ..."
+            status = tr(R.string.backup_wird_vorbereitet_und_zur_nas)
             try {
                 // Ausführung im BackupWorker (gleicher Weg wie automatisch); Ergebnis, Log und
                 // Benachrichtigung schreibt ausschließlich der Worker.
@@ -591,7 +588,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = e.message ?: "Backup konnte nicht gestartet werden."
+                status = e.message ?: tr(R.string.backup_konnte_nicht_gestartet_werden)
             } finally {
                 logText = BackupLog.read(context)
                 logStartedAt = BackupLog.startedAt(context)

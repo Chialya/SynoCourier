@@ -38,6 +38,8 @@ import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
@@ -116,7 +118,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                     "$listPath?${form("api" to "SYNO.FileStation.List", "version" to listVersion.toString(), "method" to "list_share")}",
                     renewSession = false
                 )
-                ensureSuccess(probe, "Wiederverwendung der DSM-Sitzung")
+                ensureSuccess(probe, tr(R.string.wiederverwendung_der_dsm_sitzung))
                 return
             } catch (e: NasException) {
                 if (e.code !in NasErrors.SESSION_LOST) throw e
@@ -141,10 +143,10 @@ class SynologyFileStationClient(private val context: Context, private val config
             "format" to "sid"
         )
         val response = post(authPath, body)
-        ensureSuccess(response, "DSM-Anmeldung", authApi = true)
+        ensureSuccess(response, tr(R.string.dsm_anmeldung), authApi = true)
         val sid = response.optJSONObject("data")?.optString("sid").orEmpty()
         if (sid.isBlank()) {
-            throw NasException("DSM hat keine Session-ID zurückgegeben.", false)
+            throw NasException(tr(R.string.dsm_hat_keine_session_id_zurueckgegeben), false)
         }
 
         sessionId = sid
@@ -172,7 +174,7 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     private fun uploadOnce(file: File, remoteDirectory: String, overwrite: Boolean, remoteFileName: String) {
         requireSession()
-        if (!file.isFile) throw NasException("Lokale Exportdatei fehlt: ${file.name}", false)
+        if (!file.isFile) throw NasException(tr(R.string.lokale_exportdatei_fehlt, file.name), false)
 
         val boundary = "----SynoCourier-${UUID.randomUUID().toString().replace("-", "")}"
         val head = (
@@ -198,12 +200,12 @@ class SynologyFileStationClient(private val context: Context, private val config
             "api" to "SYNO.FileStation.Upload",
             "version" to uploadVersion.toString(),
             "method" to "upload",
-            "_sid" to (sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false))
+            "_sid" to (sessionId ?: throw NasException(tr(R.string.es_besteht_keine_dsm_sitzung), false))
         )
-        val response = executeJson(requestBuilder("$uploadPath?$query").post(body).build(), "Netzwerkfehler beim Upload")
-        ensureSuccess(response, "Upload von ${file.name}", path = remoteDirectory, isFolder = true)
+        val response = executeJson(requestBuilder("$uploadPath?$query").post(body).build(), isUpload = true)
+        ensureSuccess(response, tr(R.string.upload_von, file.name), path = remoteDirectory, isFolder = true)
         if (response.optJSONObject("data")?.optBoolean("blSkip", false) == true) {
-            throw NasException("Die NAS hat den Upload von ${file.name} übersprungen.", false)
+            throw NasException(tr(R.string.die_nas_hat_den_upload_von_uebersprungen, file.name), false)
         }
     }
 
@@ -218,16 +220,16 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     fun searchSummary(folder: String): SearchSummary {
         requireSession()
-        if (dirSizeVersion < 2) throw NasException("DSM stellt SYNO.FileStation.DirSize nicht bereit.", false)
+        if (dirSizeVersion < 2) throw NasException(tr(R.string.dsm_stellt_syno_filestation_dirsize_nicht), false)
         val started = post(dirSizePath, form(
             "api" to "SYNO.FileStation.DirSize",
             "version" to dirSizeVersion.toString(),
             "method" to "start",
             "path" to JSONArray().put(folder).toString()
         ))
-        ensureSuccess(started, "NAS-Ordnerstatistik starten", path = folder, isFolder = true)
+        ensureSuccess(started, tr(R.string.nas_ordnerstatistik_starten), path = folder, isFolder = true)
         val taskId = started.optJSONObject("data")?.optString("taskid").orEmpty()
-        if (taskId.isBlank()) throw NasException("NAS lieferte keine DirSize-Auftrags-ID.", false)
+        if (taskId.isBlank()) throw NasException(tr(R.string.nas_lieferte_keine_dirsize_auftrags_id), false)
         repeat(240) {
             val status = post(dirSizePath, form(
                 "api" to "SYNO.FileStation.DirSize",
@@ -235,27 +237,27 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "method" to "status",
                 "taskid" to JSONObject.quote(taskId)
             ))
-            ensureSuccess(status, "NAS-Ordnerstatistik abfragen", path = folder, isFolder = true)
+            ensureSuccess(status, tr(R.string.nas_ordnerstatistik_abfragen), path = folder, isFolder = true)
             val data = status.optJSONObject("data")
-                ?: throw NasException("NAS lieferte keinen DirSize-Status.", false)
+                ?: throw NasException(tr(R.string.nas_lieferte_keinen_dirsize_status), false)
             if (data.optBoolean("finished", false)) {
                 val count = data.optInt("num_file", -1)
                 val totalSize = data.optLong("total_size", -1L)
                 if (count < 0 || totalSize < 0L) {
-                    throw NasException("NAS lieferte keine gültige DirSize-Dateistatistik.", false)
+                    throw NasException(tr(R.string.nas_lieferte_keine_gueltige_dirsize), false)
                 }
                 return SearchSummary(count, totalSize)
             }
             Thread.sleep(250)
         }
-        throw NasException("Zeitüberschreitung bei der NAS-Ordnerstatistik.", true)
+        throw NasException(tr(R.string.zeitueberschreitung_bei_der_nas), true)
     }
 
     fun listDirectory(folder: String): List<RemoteEntry> {
         val listStarted = System.nanoTime()
         try {
         requireSession()
-        if (listVersion < 2) throw NasException("DSM unterstützt keine Dateigrößen beim Auflisten.", false)
+        if (listVersion < 2) throw NasException(tr(R.string.dsm_unterstuetzt_keine_dateigroessen_beim), false)
         val output = mutableListOf<RemoteEntry>()
         var offset = 0
         var total = Int.MAX_VALUE
@@ -266,28 +268,28 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "limit" to "200", "filetype" to "all",
                 "additional" to JSONArray().put("size").put("time").toString()
             ), logHttp = false)
-            ensureSuccess(response, "Ordner auflisten", path = folder, isFolder = true)
-            val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
-            val files = data.optJSONArray("files") ?: throw NasException("NAS-Dateiliste fehlt.", false)
+            ensureSuccess(response, tr(R.string.ordner_auflisten), path = folder, isFolder = true)
+            val data = response.optJSONObject("data") ?: throw NasException(tr(R.string.nas_ordnerdaten_fehlen), false)
+            val files = data.optJSONArray("files") ?: throw NasException(tr(R.string.nas_dateiliste_fehlt), false)
             total = data.optInt("total", -1)
-            if (total < 0 || (files.length() == 0 && offset < total)) throw NasException("NAS-Dateiliste unvollständig.", false)
+            if (total < 0 || (files.length() == 0 && offset < total)) throw NasException(tr(R.string.nas_dateiliste_unvollstaendig), false)
             for (i in 0 until files.length()) {
                 val item = files.getJSONObject(i)
                 val name = item.optString("name")
                 val path = item.optString("path")
                 if (name.isBlank() || path.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
-                    throw NasException("Ungültiger Eintrag in der NAS-Dateiliste.", false)
+                    throw NasException(tr(R.string.ungueltiger_eintrag_in_der_nas_dateiliste), false)
                 }
                 val dir = item.optBoolean("isdir", false)
                 val additional = item.optJSONObject("additional")
                 val size = if (dir) 0L else additional?.takeIf { it.has("size") }?.optLong("size", -1L) ?: -1L
-                if (size < 0) throw NasException("Dateigröße fehlt: " + path, false)
+                if (size < 0) throw NasException(tr(R.string.dateigroesse_fehlt, path), false)
                 val creationSeconds = additional?.optJSONObject("time")?.optLong("crtime", 0L)?.takeIf { it > 0L }
                 output += RemoteEntry(name, path, dir, size, creationSeconds?.times(1000L))
             }
             offset += files.length()
         }
-        if (output.size != total) throw NasException("NAS-Dateiliste unvollständig.", false)
+        if (output.size != total) throw NasException(tr(R.string.nas_dateiliste_unvollstaendig), false)
         return output
         } finally {
             directoryListCalls++
@@ -298,13 +300,13 @@ class SynologyFileStationClient(private val context: Context, private val config
     /** Freigegebene Ordner der NAS (oberste Ebene für die Zielordner-Auswahl). */
     fun listShares(): List<RemoteEntry> {
         requireSession()
-        return listFolderEntries("Freigaben auflisten", "list_share", emptyList(), "shares")
+        return listFolderEntries(tr(R.string.freigaben_auflisten), "list_share", emptyList(), "shares")
     }
 
     /** Nur Unterordner eines NAS-Ordners, ohne Dateien und Größen (für die Zielordner-Auswahl). */
     fun listSubfolders(folder: String): List<RemoteEntry> {
         requireSession()
-        return listFolderEntries("Ordner auflisten", "list", listOf("folder_path" to folder, "filetype" to "dir"), "files")
+        return listFolderEntries(tr(R.string.ordner_auflisten), "list", listOf("folder_path" to folder, "filetype" to "dir"), "files")
     }
 
     private fun listFolderEntries(
@@ -325,8 +327,8 @@ class SynologyFileStationClient(private val context: Context, private val config
                 ) + params).toTypedArray()
             ), logHttp = false)
             ensureSuccess(response, action, path = params.firstOrNull { it.first == "folder_path" }?.second, isFolder = true)
-            val data = response.optJSONObject("data") ?: throw NasException("NAS-Ordnerdaten fehlen.", false)
-            val items = data.optJSONArray(arrayName) ?: throw NasException("NAS-Ordnerliste fehlt.", false)
+            val data = response.optJSONObject("data") ?: throw NasException(tr(R.string.nas_ordnerdaten_fehlen), false)
+            val items = data.optJSONArray(arrayName) ?: throw NasException(tr(R.string.nas_ordnerliste_fehlt), false)
             total = data.optInt("total", items.length())
             if (items.length() == 0) break
             for (i in 0 until items.length()) {
@@ -344,22 +346,22 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     fun createFolder(parent: String, name: String) {
         requireSession()
-        if (createVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Erstellen von Ordnern.", false)
+        if (createVersion < 1) throw NasException(tr(R.string.dsm_bietet_keine_filestation_funktion_zum), false)
         val response = post(createPath, form(
             "api" to "SYNO.FileStation.CreateFolder", "version" to createVersion.toString(),
             "method" to "create", "folder_path" to JSONArray().put(parent).toString(),
             "name" to JSONArray().put(name).toString(), "force_parent" to "true"
         ))
-        ensureSuccess(response, "Ordner anlegen", path = "$parent/$name", isFolder = true)
+        ensureSuccess(response, tr(R.string.ordner_anlegen), path = "$parent/$name", isFolder = true)
     }
 
     fun renamePath(path: String, newName: String) {
         requireSession()
         if (renameVersion < 1) {
-            throw NasException("DSM bietet keine FileStation-Funktion zum sicheren Umbenennen.", false)
+            throw NasException(tr(R.string.dsm_bietet_keine_filestation_funktion_zum_2), false)
         }
         require(path.isNotBlank() && newName.isNotBlank() && !newName.contains('/') && !newName.contains('\\')) {
-            "Der NAS-Umbenennungspfad ist ungültig."
+            tr(R.string.der_nas_umbenennungspfad_ist_ungueltig)
         }
         val response = post(renameApiPath, form(
             "api" to "SYNO.FileStation.Rename",
@@ -368,35 +370,35 @@ class SynologyFileStationClient(private val context: Context, private val config
             "path" to JSONArray().put(path).toString(),
             "name" to JSONArray().put(newName).toString()
         ))
-        ensureSuccess(response, "Umbenennen", path = path)
+        ensureSuccess(response, tr(R.string.umbenennen), path = path)
     }
 
     fun deletePath(path: String, recursive: Boolean) {
         requireSession()
-        if (deleteVersion < 1) throw NasException("DSM bietet keine FileStation-Funktion zum Löschen.", false)
+        if (deleteVersion < 1) throw NasException(tr(R.string.dsm_bietet_keine_filestation_funktion_zum_3), false)
         val start = post(deleteApiPath, form(
             "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
             "method" to "start", "path" to JSONArray().put(path).toString(),
             "recursive" to recursive.toString()
         ))
-        ensureSuccess(start, "Löschen", path = path)
+        ensureSuccess(start, tr(R.string.loeschen), path = path)
         val task = start.optJSONObject("data")?.optString("taskid").orEmpty()
-        if (task.isBlank()) throw NasException("NAS lieferte keine Löschauftrags-ID.", false)
+        if (task.isBlank()) throw NasException(tr(R.string.nas_lieferte_keine_loeschauftrags_id), false)
         repeat(240) {
             Thread.sleep(500)
             val status = post(deleteApiPath, form(
                 "api" to "SYNO.FileStation.Delete", "version" to deleteVersion.toString(),
                 "method" to "status", "taskid" to task
             ))
-            ensureSuccess(status, "Löschen", path = path)
+            ensureSuccess(status, tr(R.string.loeschen), path = path)
             if (status.optJSONObject("data")?.optBoolean("finished", false) == true) return
         }
-        throw NasException("Zeitüberschreitung beim Löschen von " + path, true)
+        throw NasException(tr(R.string.zeitueberschreitung_beim_loeschen_von, path), true)
     }
 
     fun md5(filePath: String): String {
         requireSession()
-        if (md5Version < 1) throw NasException("DSM stellt die FileStation-MD5-API nicht bereit.", false)
+        if (md5Version < 1) throw NasException(tr(R.string.dsm_stellt_die_filestation_md5_api_nicht), false)
 
         val started = post(md5Path, form(
             "api" to "SYNO.FileStation.MD5",
@@ -404,11 +406,11 @@ class SynologyFileStationClient(private val context: Context, private val config
             "method" to "start",
             "file_path" to JSONObject.quote(filePath)
         ))
-        ensureSuccess(started, "Prüfsumme berechnen", path = filePath)
+        ensureSuccess(started, tr(R.string.pruefsumme_berechnen), path = filePath)
         val taskId = started.optJSONObject("data")?.let {
             it.optString("taskid").ifBlank { it.optString("task_id") }
         }.orEmpty()
-        if (taskId.isBlank()) throw NasException("Die NAS lieferte keine MD5-Auftrags-ID.", false)
+        if (taskId.isBlank()) throw NasException(tr(R.string.die_nas_lieferte_keine_md5_auftrags_id), false)
 
         // DSM benötigt kurz Zeit, um den MD5-Auftrag anzulegen.
         Thread.sleep(500)
@@ -419,19 +421,19 @@ class SynologyFileStationClient(private val context: Context, private val config
                 "method" to "status",
                 "taskid" to JSONObject.quote(taskId)
             ))
-            ensureSuccess(status, "Prüfsumme berechnen", path = filePath)
+            ensureSuccess(status, tr(R.string.pruefsumme_berechnen), path = filePath)
             val data = status.optJSONObject("data")
-                ?: throw NasException("NAS lieferte keinen MD5-Status.", false)
+                ?: throw NasException(tr(R.string.nas_lieferte_keinen_md5_status), false)
             if (data.optBoolean("finished", false)) {
                 val hash = data.optString("md5").lowercase()
                 if (!hash.matches(Regex("[0-9a-f]{32}"))) {
-                    throw NasException("NAS lieferte keine gültige MD5-Prüfsumme.", false)
+                    throw NasException(tr(R.string.nas_lieferte_keine_gueltige_md5_pruefsumme), false)
                 }
                 return hash
             }
             Thread.sleep(250)
         }
-        throw NasException("Zeitüberschreitung bei der MD5-Berechnung auf der NAS.", true)
+        throw NasException(tr(R.string.zeitueberschreitung_bei_der_md5_berechnung), true)
     }
 
     fun downloadToFile(remoteFilePath: String, destination: File, expectedSize: Long): Long =
@@ -440,9 +442,9 @@ class SynologyFileStationClient(private val context: Context, private val config
     private fun downloadOnce(remoteFilePath: String, destination: File, expectedSize: Long): Long {
         requireSession()
         if (downloadVersion < 2) {
-            throw NasException("DSM stellt die FileStation-Download-API nicht bereit.", false)
+            throw NasException(tr(R.string.dsm_stellt_die_filestation_download_api_nicht), false)
         }
-        val sid = sessionId ?: throw NasException("Es besteht keine DSM-Sitzung.", false)
+        val sid = sessionId ?: throw NasException(tr(R.string.es_besteht_keine_dsm_sitzung), false)
         val query = form(
             "api" to "SYNO.FileStation.Download",
             "version" to downloadVersion.toString(),
@@ -460,16 +462,16 @@ class SynologyFileStationClient(private val context: Context, private val config
             }
             call.execute().use { response ->
                 val body = response.body
-                    ?: throw NasException("Die NAS lieferte keinen Dateiinhalt für '$remoteFilePath'.", false)
+                    ?: throw NasException(tr(R.string.die_nas_lieferte_keinen_dateiinhalt_fuer, remoteFilePath), false)
                 val contentType = body.contentType()?.toString().orEmpty()
                 if (!response.isSuccessful || contentType.contains("application/json", ignoreCase = true) ||
                     contentType.contains("text/html", ignoreCase = true)
                 ) {
                     val responseText = body.string()
                     val json = runCatching { JSONObject(responseText) }.getOrNull()
-                    if (json != null) ensureSuccess(json, "Herunterladen", path = remoteFilePath)
+                    if (json != null) ensureSuccess(json, tr(R.string.herunterladen), path = remoteFilePath)
                     throw NasException(
-                        "Download von '$remoteFilePath' fehlgeschlagen (HTTP ${response.code}).",
+                        tr(R.string.download_von_fehlgeschlagen_http, remoteFilePath, response.code),
                         response.code >= 500
                     )
                 }
@@ -490,7 +492,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 }
                 if (received != expectedSize || destination.length() != expectedSize) {
                     throw NasException(
-                        "Download-Prüfung für '$remoteFilePath' fehlgeschlagen (erwartet $expectedSize Byte, empfangen $received Byte).",
+                        tr(R.string.download_pruefung_fuer_fehlgeschlagen, remoteFilePath, expectedSize, received),
                         false
                     )
                 }
@@ -508,22 +510,22 @@ class SynologyFileStationClient(private val context: Context, private val config
         } catch (e: SSLException) {
             destination.delete()
             BackupLog.failure(context, "DOWNLOAD/TLS", e)
-            throw NasException("TLS-Fehler beim Download: ${e.message}", false, e)
+            throw NasException(tr(R.string.tls_fehler_beim_download, e.message), false, e)
         } catch (e: SocketTimeoutException) {
             destination.delete()
             BackupLog.failure(context, "DOWNLOAD-TIMEOUT", e)
-            throw NasException("Zeitüberschreitung beim Download von '$remoteFilePath'.", true, e)
+            throw NasException(tr(R.string.zeitueberschreitung_beim_download_von, remoteFilePath), true, e)
         } catch (e: IOException) {
             destination.delete()
             BackupLog.failure(context, "DOWNLOAD/IO", e)
             if (findUnknownHost(e) != null) {
                 throw NasException(
-                    "DNS-Auflösung fehlgeschlagen: Host '$host' konnte nicht aufgelöst werden. Prüfe die NAS-Adresse und die DNS-Verbindung des Smartphones.",
+                    tr(R.string.dns_aufloesung_fehlgeschlagen_host_konnte, host),
                     true,
                     e
                 )
             }
-            throw NasException("Download von '$remoteFilePath' fehlgeschlagen: ${e.message}", true, e)
+            throw NasException(tr(R.string.download_von_fehlgeschlagen, remoteFilePath, e.message), true, e)
         }
     }
 
@@ -554,7 +556,7 @@ class SynologyFileStationClient(private val context: Context, private val config
 
         if (size != expectedSize) {
             throw NasException(
-                "Größenprüfung fehlgeschlagen für $fileName (lokal $expectedSize Byte, NAS $size Byte).",
+                tr(R.string.groessenpruefung_fehlgeschlagen_fuer_lokal, fileName, expectedSize, size),
                 true
             )
         }
@@ -574,14 +576,14 @@ class SynologyFileStationClient(private val context: Context, private val config
             "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.List,SYNO.FileStation.CreateFolder,SYNO.FileStation.Delete,SYNO.FileStation.MD5,SYNO.FileStation.DirSize,SYNO.FileStation.Download,SYNO.FileStation.Rename"
         )
         val response = get("$baseApiPath/query.cgi?$query")
-        ensureSuccess(response, "Abfrage der DSM-API")
+        ensureSuccess(response, tr(R.string.abfrage_der_dsm_api))
         val data = response.optJSONObject("data")
-            ?: throw NasException("DSM lieferte keine API-Informationen.", false)
+            ?: throw NasException(tr(R.string.dsm_lieferte_keine_api_informationen), false)
         apiInformationText = data.toString(2)
         val auth = data.optJSONObject("SYNO.API.Auth")
-            ?: throw NasException("DSM stellt SYNO.API.Auth nicht bereit.", false)
+            ?: throw NasException(tr(R.string.dsm_stellt_syno_api_auth_nicht_bereit), false)
         val upload = data.optJSONObject("SYNO.FileStation.Upload")
-            ?: throw NasException("FileStation Upload API ist nicht verfügbar.", false)
+            ?: throw NasException(tr(R.string.filestation_upload_api_ist_nicht_verfuegbar), false)
         val list = data.optJSONObject("SYNO.FileStation.List")
         val create = data.optJSONObject("SYNO.FileStation.CreateFolder")
         val delete = data.optJSONObject("SYNO.FileStation.Delete")
@@ -595,7 +597,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         uploadPath = normalizeApiPath(upload.optString("path", uploadPath))
         uploadVersion = upload.optInt("maxVersion", uploadVersion).coerceAtMost(2)
         if (uploadVersion < 2) {
-            throw NasException("Die NAS bietet keine unterstützte FileStation-Upload-API Version 2.", false)
+            throw NasException(tr(R.string.die_nas_bietet_keine_unterstuetzte), false)
         }
 
         if (list != null) {
@@ -636,7 +638,7 @@ class SynologyFileStationClient(private val context: Context, private val config
 
     /** Wirft bei abgelaufener Sitzung, damit [withSessionRenewal] greift; andere Fehler wertet der Aufrufer aus. */
     private fun checkSession(response: JSONObject): JSONObject {
-        if (!sessionId.isNullOrBlank() && errorCode(response) in NasErrors.SESSION_LOST) ensureSuccess(response, "NAS-Anfrage")
+        if (!sessionId.isNullOrBlank() && errorCode(response) in NasErrors.SESSION_LOST) ensureSuccess(response, tr(R.string.nas_anfrage))
         return response
     }
 
@@ -678,7 +680,7 @@ class SynologyFileStationClient(private val context: Context, private val config
      */
     private fun executeJson(
         request: Request,
-        networkErrorPrefix: String = "NAS nicht erreichbar",
+        isUpload: Boolean = false,
         logHttp: Boolean = true
     ): JSONObject {
         val requestStarted = System.nanoTime()
@@ -701,25 +703,25 @@ class SynologyFileStationClient(private val context: Context, private val config
             throw e
         } catch (e: SSLException) {
             BackupLog.failure(context, "TLS", e)
-            throw NasException("TLS-Fehler: ${e.message}", false, e)
+            throw NasException(tr(R.string.tls_fehler, e.message), false, e)
         } catch (e: SocketTimeoutException) {
             BackupLog.failure(context, "HTTP-TIMEOUT", e)
-            val message = if (networkErrorPrefix == "Netzwerkfehler beim Upload") {
-                "Zeitüberschreitung beim Upload: Die NAS hat nicht rechtzeitig geantwortet."
+            val message = if (isUpload) {
+                tr(R.string.zeitueberschreitung_beim_upload_die_nas_hat)
             } else {
-                "Zeitüberschreitung: Die NAS hat nicht rechtzeitig geantwortet."
+                tr(R.string.zeitueberschreitung_die_nas_hat_nicht)
             }
             throw NasException(message, true, e)
         } catch (e: IOException) {
             BackupLog.failure(context, "HTTP/IO", e)
             if (findUnknownHost(e) != null) {
                 throw NasException(
-                    "DNS-Auflösung fehlgeschlagen: Host '$host' konnte nicht aufgelöst werden. Prüfe die NAS-Adresse und die DNS-Verbindung des Smartphones.",
+                    tr(R.string.dns_aufloesung_fehlgeschlagen_host_konnte, host),
                     true,
                     e
                 )
             }
-            throw NasException("$networkErrorPrefix: ${e.message}", true, e)
+            throw NasException(if (isUpload) tr(R.string.netzwerkfehler_beim_upload, e.message) else tr(R.string.nas_nicht_erreichbar, e.message), true, e)
         }
     }
 
@@ -733,18 +735,18 @@ class SynologyFileStationClient(private val context: Context, private val config
                 if (count < 0) break
                 output.write(buffer, 0, count)
                 if (output.size() > MAX_RESPONSE_BYTES) {
-                    throw IOException("Die Antwort der NAS ist unerwartet groß.")
+                    throw IOException(tr(R.string.die_antwort_der_nas_ist_unerwartet_gross))
                 }
             }
             output.toString(StandardCharsets.UTF_8.name())
         }.orEmpty()
 
         if (logResponse) BackupLog.serverResponse(context, status, response.protocol.toString(), 0L, text)
-        if (status !in 200..299) throw NasException("HTTP-Status $status von der NAS.", status >= 500)
+        if (status !in 200..299) throw NasException(tr(R.string.http_status_von_der_nas, status), status >= 500)
         return try {
             JSONObject(text)
         } catch (e: Exception) {
-            throw NasException("Die NAS lieferte keine gültige JSON-Antwort.", false, e)
+            throw NasException(tr(R.string.die_nas_lieferte_keine_gueltige_json_antwort), false, e)
         }
     }
 
@@ -761,7 +763,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         val deadline = deadlineNanos ?: return null
         val remainingNanos = deadline - System.nanoTime()
         if (remainingNanos <= 0L) {
-            throw SocketTimeoutException("Zeitüberschreitung beim Verbindungstest.")
+            throw SocketTimeoutException(tr(R.string.zeitueberschreitung_beim_verbindungstest))
         }
         return ((remainingNanos + 999_999L) / 1_000_000L)
             .coerceIn(1L, Int.MAX_VALUE.toLong())
@@ -803,7 +805,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         path.trimEnd('/') == config.targetPath.trim().trimEnd('/')
 
     private fun requireSession() {
-        if (sessionId.isNullOrBlank()) throw NasException("Es besteht keine DSM-Sitzung.", false)
+        if (sessionId.isNullOrBlank()) throw NasException(tr(R.string.es_besteht_keine_dsm_sitzung), false)
     }
 
     private fun normalizeApiPath(path: String): String =
@@ -842,7 +844,7 @@ class SynologyFileStationClient(private val context: Context, private val config
                 context.init(null, arrayOf<TrustManager>(pinnedTrustManager), null)
                 PinnedTls(context.socketFactory, pinnedTrustManager)
             } catch (e: GeneralSecurityException) {
-                throw IllegalArgumentException("NAS-Zertifikat-Pinning konnte nicht initialisiert werden.", e)
+                throw IllegalArgumentException(tr(R.string.nas_zertifikat_pinning_konnte_nicht), e)
             }
         }
 
@@ -852,7 +854,7 @@ class SynologyFileStationClient(private val context: Context, private val config
             )
             factory.init(null as java.security.KeyStore?)
             return factory.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
-                ?: throw GeneralSecurityException("Android-System-Zertifikatsprüfung ist nicht verfügbar.")
+                ?: throw GeneralSecurityException(tr(R.string.android_system_zertifikatspruefung_ist_nicht))
         }
     }
 
@@ -861,22 +863,22 @@ class SynologyFileStationClient(private val context: Context, private val config
         private val systemTrustManager: X509TrustManager?
     ) : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-            throw CertificateException("Clientzertifikate werden nicht unterstützt.")
+            throw CertificateException(tr(R.string.clientzertifikate_werden_nicht_unterstuetzt))
         }
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
             val certificates = chain?.takeIf { it.isNotEmpty() }
-                ?: throw CertificateException("Die NAS hat kein Serverzertifikat geliefert.")
+                ?: throw CertificateException(tr(R.string.die_nas_hat_kein_serverzertifikat_geliefert))
             if (systemTrustManager != null) {
-                systemTrustManager.checkServerTrusted(certificates, authType ?: throw CertificateException("TLS-Authentifizierungstyp fehlt."))
+                systemTrustManager.checkServerTrusted(certificates, authType ?: throw CertificateException(tr(R.string.tls_authentifizierungstyp_fehlt)))
             }
             try {
                 val actual = MessageDigest.getInstance("SHA-256").digest(certificates[0].encoded)
                 if (!MessageDigest.isEqual(expected, actual)) {
-                    throw CertificateException("Der NAS-Zertifikat-Fingerprint stimmt nicht überein.")
+                    throw CertificateException(tr(R.string.der_nas_zertifikat_fingerprint_stimmt_nicht))
                 }
             } catch (e: GeneralSecurityException) {
-                throw CertificateException("Das NAS-Zertifikat konnte nicht geprüft werden.", e)
+                throw CertificateException(tr(R.string.das_nas_zertifikat_konnte_nicht_geprueft), e)
             }
         }
 

@@ -16,6 +16,8 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Täglicher Zeitplan. Zwei getrennte Aufträge:
@@ -43,7 +45,7 @@ object BackupScheduler {
     fun scheduleDaily(context: Context): Boolean {
         val app = context.applicationContext
         val config = CredentialVault.load(app)
-            ?: throw IllegalStateException("NAS-Zugangsdaten sind nicht gespeichert. Bitte zuerst Speichern drücken.")
+            ?: throw IllegalStateException(tr(R.string.nas_zugangsdaten_sind_nicht_gespeichert_bitte))
         config.validate()
         BackupRuntimeSettings.setAutoEnabled(app, true)
         updateSuspension(app)
@@ -194,8 +196,7 @@ object BackupScheduler {
             }
         }
         cancel(app)
-        val message = "Der nächste Termin konnte nicht geplant werden. Das automatische Backup wurde ausgeschaltet. " +
-            "Bitte in der App wieder einschalten."
+        val message = tr(R.string.der_naechste_termin_konnte_nicht_geplant)
         BackupRuntimeSettings.recordNotice(app, message)
         Notifier.show(app, false, message)
         return false
@@ -229,7 +230,7 @@ object BackupScheduler {
         ExactAlarmScheduler.cancel(app)
         // Der auslösende Auftrag läuft beim Planen noch: dann den anderen Namen verwenden.
         val name = planNames.firstOrNull { !isRunning(manager, it) }
-            ?: throw IllegalStateException("Kein freier Termin-Auftrag.")
+            ?: throw IllegalStateException(tr(R.string.kein_freier_termin_auftrag))
         planNames.filter { it != name }.forEach { cancelUnlessRunning(manager, it) }
         val delayMillis = Duration.between(now, target).toMillis().coerceAtLeast(0L)
         // Bewusst ohne Netz-/Lade-Bedingung: Android würde sonst unbegrenzt darauf warten.
@@ -237,7 +238,7 @@ object BackupScheduler {
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .build()
         manager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request).result.get()
-        if (!hasPlan(manager, app)) throw IllegalStateException("WorkManager hat keinen Termin angelegt.")
+        if (!hasPlan(manager, app)) throw IllegalStateException(tr(R.string.workmanager_hat_keinen_termin_angelegt))
         BackupRuntimeSettings.setPlannedAt(app, targetMillis)
         val modeNote = if (exactMode) " (Exaktzeit gewählt, Freigabe fehlt → WorkManager)" else ""
         FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target$modeNote (Android startet frühestens dann, Wartezeit ${delayMillis / 60000} min)")
@@ -255,7 +256,7 @@ object BackupScheduler {
         if (!planOrDisable(app)) return
 
         RunConditions.missing(app, AppSettings.schedule(app).requireCharging)?.let { reason ->
-            val message = "Backup nicht ausgeführt: $reason Nächster Versuch zum nächsten geplanten Termin."
+            val message = tr(R.string.backup_nicht_ausgefuehrt_naechster_versuch, reason)
             FlowLog.event(app, "ZEITPLAN", message)
             BackupRuntimeSettings.recordRun(app, false, message)
             Notifier.show(app, false, message)

@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import java.util.concurrent.TimeUnit
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Stellt im Hintergrund fest, ob inzwischen erforderliche Rechte fehlen (inkl. blockierter
@@ -40,9 +42,9 @@ object RightsWatch {
         p.edit().putLong(KEY_NOTIFIED_AT, now).apply()
 
         val message = if (missing) {
-            "Erforderliche Rechte fehlen. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen."
+            tr(R.string.erforderliche_rechte_fehlen_bitte_die_app)
         } else {
-            "Erforderliches Recht fehlt: Mobile-Hintergrunddaten. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen."
+            tr(R.string.erforderliches_recht_fehlt_mobile)
         }
         FlowLog.event(app, "WARNUNG", "$message (im Hintergrund festgestellt)")
         Notifier.showRights(app, message)

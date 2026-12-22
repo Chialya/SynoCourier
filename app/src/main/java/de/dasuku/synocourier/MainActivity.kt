@@ -179,13 +179,13 @@ private fun BackupScreen(model: MainViewModel) {
     }
     // Reihenfolge wie im Menü; gilt auch für das Blättern per Wischgeste.
     val menuPages = listOf(
-        "Startseite" to 1,
-        "Berechtigungen" to 2,
-        "Verbindung" to 3,
-        "Backup" to 4,
-        "Wiederherstellung" to 5,
-        "Log" to 7,
-        "Über" to 6
+        tr(R.string.startseite) to 1,
+        tr(R.string.berechtigungen) to 2,
+        tr(R.string.verbindung) to 3,
+        tr(R.string.backup) to 4,
+        tr(R.string.wiederherstellung) to 5,
+        tr(R.string.log) to 7,
+        tr(R.string.ueber) to 6
     )
     var swipeDistance by remember { mutableStateOf(0f) }
     val swipeThresholdPx = with(LocalDensity.current) { 60.dp.toPx() }
@@ -288,7 +288,7 @@ private fun BackupScreen(model: MainViewModel) {
                     )
                 }
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = "Menü", tint = Color(0xFF173344)) }
+                    IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Filled.Menu, contentDescription = tr(R.string.menue), tint = Color(0xFF173344)) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         menuPages.forEach { (label, page) ->
                             DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(menuIconFor(page), contentDescription = null, tint = Color(0xFF2B2418)) }, onClick = { currentPage = page; menuExpanded = false; focusManager.clearFocus() })
@@ -348,7 +348,7 @@ private fun BackupScreen(model: MainViewModel) {
                     onPickWhatsAppFolder = { whatsappFolderPicker.launch(null) }
                 )
                 5 -> {
-                    PageTitle("Wiederherstellung", 5)
+                    PageTitle(tr(R.string.wiederherstellung), 5)
                     RestoreWizard(config = model.savedConfig?.takeIf { model.connectionTestSuccessful })
                 }
                 6 -> AboutPage(model.appVersion)
@@ -399,7 +399,7 @@ internal fun PageTitle(text: String, page: Int) {
 internal fun DashboardResultLine(label: String, ok: Boolean, text: String) {
     val color = if (ok) Color(0xFF2E7D32) else Color(0xFFB3261E)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text("$label ", style = MaterialTheme.typography.bodyMedium)
         Text(if (ok) "✓ " else "✕ ", color = color, style = MaterialTheme.typography.titleMedium)
         Text(text, color = color, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

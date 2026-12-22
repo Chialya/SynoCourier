@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.dp
 /** Seite 6: Über. */
 @Composable
 internal fun AboutPage(appVersion: String) {
-    PageTitle("Über", 6)
+    PageTitle(tr(R.string.ueber), 6)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD2C5B1)), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("SynoCourier", style = MaterialTheme.typography.titleLarge)
-            Text("Version: $appVersion", style = MaterialTheme.typography.bodyMedium)
+            Text(tr(R.string.version, appVersion), style = MaterialTheme.typography.bodyMedium)
             Text("© Chialya 2026", style = MaterialTheme.typography.bodyMedium)
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
             Text(
@@ -33,15 +33,15 @@ internal fun AboutPage(appVersion: String) {
                 ),
                 modifier = Modifier.clickable { uriHandler.openUri("https://github.com/Chialya/SynoCourier") }
             )
-            Text("Zweck", style = MaterialTheme.typography.titleMedium)
-            Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
-            Text("Entwicklung", style = MaterialTheme.typography.titleMedium)
-            Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt. Die App ist FOSS (freie, quelloffene Software) unter der EUPL-1.2.")
-            Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
-            Text("Die Zugangsdaten werden verschlüsselt auf dem Android-Gerät gespeichert. Die Sicherungsdaten werden an das konfigurierte NAS per HTTPS übertragen.")
-            Text("Die App verzichtet auf Werbung, Tracker und externe Inhalte. Sie verbindet sich nur mit dem eigenen NAS und verwendet ausschließlich Open-Source-Bibliotheken.")
-            Text("Hinweis", style = MaterialTheme.typography.titleMedium)
-            Text("Die App wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden, und bewahre zusätzliche Sicherungskopien auf.")
+            Text(tr(R.string.zweck), style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.synocourier_dient_dazu_anruflisten_sms_und))
+            Text(tr(R.string.entwicklung), style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.synocourier_ist_ein_eigenstaendiges_und))
+            Text(tr(R.string.datenschutz_und_sicherheit), style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.die_zugangsdaten_werden_verschluesselt_auf))
+            Text(tr(R.string.die_app_verzichtet_auf_werbung_tracker_und))
+            Text(tr(R.string.hinweis), style = MaterialTheme.typography.titleMedium)
+            Text(tr(R.string.die_app_wird_ohne_gewaehr_bereitgestellt))
         }
     }
 }

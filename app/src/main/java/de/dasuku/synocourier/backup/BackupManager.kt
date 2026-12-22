@@ -20,6 +20,8 @@ import java.io.IOException
 import java.time.ZoneId
 import de.dasuku.synocourier.settings.AppSettings
 import de.dasuku.synocourier.permissions.Requirements
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 object BackupManager {
     data class ConnectionResult(val message: String, val apiInfo: String)
@@ -58,16 +60,16 @@ object BackupManager {
         onProgress: (BackupProgress) -> Unit = {}
     ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
-            val running = RunCoordinator.running() ?: "Ein anderer Vorgang"
+            val running = RunCoordinator.running()
             // Läuft bereits ein Backup, entfällt dieser Lauf. Bei einer Wiederherstellung
             // versucht es ein geplanter Lauf nach 5 s noch einmal (retryable).
             return if (running == RunCoordinator.BACKUP && partialRun && !fullSync) {
                 // Der laufende Vorgang ersetzt den geplanten Lauf nicht: 2. Versuch nach 5 s, dann Fehlermeldung.
-                Outcome(false, true, false, "Ein Nachlauf läuft gerade. Das Backup wurde nicht gestartet.")
+                Outcome(false, true, false, tr(R.string.ein_nachlauf_laeuft_gerade_das_backup_wurde))
             } else if (running == RunCoordinator.BACKUP) {
-                Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
+                Outcome(false, false, true, tr(R.string.ein_anderes_backup_laeuft_bereits))
             } else {
-                Outcome(false, true, false, "$running läuft gerade. Das Backup wurde nicht gestartet.")
+                Outcome(false, true, false, tr(R.string.laeuft_gerade_das_backup_wurde_nicht, RunCoordinator.displayName(running)))
             }
         }
 
@@ -91,11 +93,11 @@ object BackupManager {
                 "Aktiv: " + BackupModules.all.joinToString { "${it.label}=${it in modules}" }
             )
             if (modules.isEmpty()) {
-                return Outcome(false, false, true, "Kein Backup-Modul aktiviert. Es wurde nichts gesichert.")
+                return Outcome(false, false, true, tr(R.string.kein_backup_modul_aktiviert_es_wurde_nichts))
             }
             deleteContents(exportDirectory)
             if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
-                return Outcome(false, true, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
+                return Outcome(false, true, false, tr(R.string.temporaeres_exportverzeichnis_konnte_nicht))
             }
 
             val continuousBackup = !fullSync
@@ -154,16 +156,16 @@ object BackupManager {
             return outcome
         } catch (e: RunCoordinator.CancelledException) {
             BackupLog.event(appContext, "BACKUP", "Vom Benutzer abgebrochen")
-            return Outcome(false, false, false, "Backup abgebrochen.", cancelled = true)
+            return Outcome(false, false, false, tr(R.string.backup_abgebrochen), cancelled = true)
         } catch (e: NasException) {
             BackupLog.failure(appContext, "NAS", e)
-            return Outcome(false, e.retryable, false, e.message ?: "NAS-Kommunikation fehlgeschlagen.")
+            return Outcome(false, e.retryable, false, e.message ?: tr(R.string.nas_kommunikation_fehlgeschlagen))
         } catch (e: IOException) {
             BackupLog.failure(appContext, "DATEISYSTEM", e)
-            return Outcome(false, true, false, "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}.")
+            return Outcome(false, true, false, tr(R.string.export_fehlgeschlagen, e.message ?: tr(R.string.dateifehler)))
         } catch (e: Exception) {
             BackupLog.failure(appContext, "BACKUP", e)
-            return Outcome(false, true, false, "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}.")
+            return Outcome(false, true, false, tr(R.string.backup_fehlgeschlagen_2, e.message ?: e.javaClass.simpleName))
         } finally {
             BackupLog.event(appContext, "BACKUP", "Vorgang beendet; Gesamtdauer ${elapsedMs(backupStarted)} ms")
             client?.logoutQuietly()
@@ -178,7 +180,7 @@ object BackupManager {
         try {
             client.login()
             return ConnectionResult(
-                "Verbindung und DSM-Anmeldung erfolgreich.",
+                tr(R.string.verbindung_und_dsm_anmeldung_erfolgreich),
                 client.apiInformation()
             )
         } finally {
@@ -203,7 +205,7 @@ object BackupManager {
         config.validate()
         val cleaned = name.trim()
         require(cleaned.isNotEmpty() && cleaned != "." && cleaned != ".." && !cleaned.contains('/') && !cleaned.contains('\\')) {
-            "Ungültiger Ordnername."
+            tr(R.string.ungueltiger_ordnername)
         }
         val client = SynologyFileStationClient(context.applicationContext, config, timeoutMs = 15_000)
         try {
@@ -218,9 +220,9 @@ object BackupManager {
     fun normalizeBasePath(path: String): String {
         val cleaned = path.trim().replace('\\', '/').replace(Regex("/+"), "/").trimEnd('/')
         val absolute = if (cleaned.startsWith("/")) cleaned else "/$cleaned"
-        require(absolute.isNotBlank() && absolute != "/") { "Bitte einen NAS-Zielordner angeben." }
+        require(absolute.isNotBlank() && absolute != "/") { tr(R.string.bitte_einen_nas_zielordner_angeben) }
         require(!Regex("(^|/)\\.\\.(/|$)").containsMatchIn(absolute)) {
-            "Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten."
+            tr(R.string.der_nas_zielpfad_darf_keine_uebergeordneten)
         }
         return absolute
     }

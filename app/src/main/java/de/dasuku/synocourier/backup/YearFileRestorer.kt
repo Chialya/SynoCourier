@@ -12,6 +12,8 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 data class YearRestoreProgress(
     val completedRecords: Int,
@@ -36,8 +38,8 @@ abstract class YearFileRestorer(
     private val runLabel: String,
     protected val logTag: String,
     /** Wortteil für Meldungen: „Anruflisten“ → „Anruflisten-Backup“. */
-    private val label: String,
-    protected val entryLabel: String,
+    private val label: () -> String,
+    protected val entryLabel: () -> String,
     private val folder: String,
     private val dataset: String,
     private val formatVersion: Int,
@@ -51,7 +53,7 @@ abstract class YearFileRestorer(
     protected open fun checkAccess(context: Context) {
         requiredPermissions.forEach { permission ->
             if (!Requirements.isGranted(context, permission)) {
-                throw SecurityException("Die Berechtigung ${permission.substringAfterLast('.')} fehlt.")
+                throw SecurityException(tr(R.string.die_berechtigung_fehlt, permission.substringAfterLast('.')))
             }
         }
     }
@@ -94,14 +96,14 @@ abstract class YearFileRestorer(
             BackupLog.event(app, logTag, "Ausgewählte NAS-Pfade: ${paths.joinToString()}")
             config.validate()
             checkAccess(app)
-            if (paths.isEmpty()) throw IOException("Es ist kein $label-Backup ausgewählt.")
+            if (paths.isEmpty()) throw IOException(tr(R.string.es_ist_kein_backup_ausgewaehlt, label()))
 
             val records = consolidate(app, loadRecords(app, config, paths, onProgress))
             val total = records.size
             BackupLog.event(app, logTag, "Backup geladen: $total Einträge aus ${paths.size} Datei(en).")
             if (records.isEmpty()) return YearRestoreResult(0, 0)
 
-            onProgress(YearRestoreProgress(0, total, "Lokale Einträge werden eingelesen …"))
+            onProgress(YearRestoreProgress(0, total, tr(R.string.lokale_eintraege_werden_eingelesen)))
             val from = records.minOf { it.getLong("date") }
             val to = records.maxOf { it.getLong("date") }
             val scanStarted = System.nanoTime()
@@ -110,7 +112,7 @@ abstract class YearFileRestorer(
 
             val result = insertMissing(app, records, local, onProgress)
             if (result.recordsInserted > 0) {
-                onProgress(YearRestoreProgress(total, total, "Ergänzte Einträge werden geprüft …"))
+                onProgress(YearRestoreProgress(total, total, tr(R.string.ergaenzte_eintraege_werden_geprueft)))
                 verify(app, records, from, to)
             }
             BackupLog.event(
@@ -118,7 +120,7 @@ abstract class YearFileRestorer(
                 logTag,
                 "Wiederherstellung abgeschlossen: ${result.recordsInserted} ergänzt; ${result.recordsUnchanged} unverändert; $total Backup-Einträge."
             )
-            onProgress(YearRestoreProgress(total, total, "$runLabel abgeschlossen."))
+            onProgress(YearRestoreProgress(total, total, tr(R.string.abgeschlossen, RunCoordinator.displayName(runLabel))))
             return result
         } catch (e: SecurityException) {
             BackupLog.failure(app, "${logTag}_PERMISSION", e)
@@ -141,16 +143,16 @@ abstract class YearFileRestorer(
         val files = paths.map { path ->
             val name = path.trimEnd('/').substringAfterLast('/')
             val year = fileNamePattern.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
-                ?: throw IOException("Der ausgewählte $label-Backup-Dateiname ist ungültig.")
+                ?: throw IOException(tr(R.string.der_ausgewaehlte_backup_dateiname_ist, label()))
             if (path.trimEnd('/') != "$remoteDirectory/$name") {
-                throw IOException("Der ausgewählte $label-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.")
+                throw IOException(tr(R.string.der_ausgewaehlte_backup_pfad_passt_nicht_zum, label()))
             }
             name to year
         }
 
         val client = SynologyFileStationClient(app, config)
         try {
-            onProgress(YearRestoreProgress(0, 0, "NAS-Verbindung wird aufgebaut …"))
+            onProgress(YearRestoreProgress(0, 0, tr(R.string.nas_verbindung_wird_aufgebaut)))
             val loginStarted = System.nanoTime()
             client.login()
             BackupLog.step(app, "DSM-Anmeldung für $runLabel", loginStarted, "erfolgreich")
@@ -158,8 +160,8 @@ abstract class YearFileRestorer(
 
             return files.sortedBy { it.second }.flatMap { (name, year) ->
                 val entry = remoteEntries.firstOrNull { it.name == name && !it.isDirectory }
-                    ?: throw IOException("Das ausgewählte $label-Backup $name ist auf dem NAS nicht mehr vorhanden.")
-                onProgress(YearRestoreProgress(0, 0, "$label-Backup $year wird heruntergeladen …"))
+                    ?: throw IOException(tr(R.string.das_ausgewaehlte_backup_ist_auf_dem_nas_nicht, label(), name))
+                onProgress(YearRestoreProgress(0, 0, tr(R.string.backup_wird_heruntergeladen, label(), year)))
                 val temporaryFile = File(app.cacheDir, "$dataset-restore-${UUID.randomUUID()}.json")
                 try {
                     client.downloadToFile(entry.path, temporaryFile, entry.size)
@@ -175,30 +177,30 @@ abstract class YearFileRestorer(
 
     private fun parseFile(file: File, year: Int): List<JSONObject> {
         val backup = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }
-            .getOrElse { throw IOException("Die JSON-Datei des $label-Backups $year ist beschädigt.", it) }
+            .getOrElse { throw IOException(tr(R.string.die_json_datei_des_backups_ist_beschaedigt, label(), year), it) }
         if (backup.optInt("formatVersion", -1) != formatVersion || backup.optString("dataset") != dataset) {
-            throw IOException("Das $label-Backup $year verwendet ein unbekanntes JSON-Format.")
+            throw IOException(tr(R.string.das_backup_verwendet_ein_unbekanntes_json, label(), year))
         }
         if (backup.optInt("year", -1) != year) {
-            throw IOException("Das Jahr im Dateinamen und im $label-Backup stimmen nicht überein.")
+            throw IOException(tr(R.string.das_jahr_im_dateinamen_und_im_backup_stimmen, label()))
         }
         val zone = runCatching {
             ZoneId.of(backup.optString("timeZone").ifBlank { ZoneId.systemDefault().id })
         }.getOrElse {
-            throw IOException("Die Zeitzone im $label-Backup ist ungültig.", it)
+            throw IOException(tr(R.string.die_zeitzone_im_backup_ist_ungueltig, label()), it)
         }
         val records = backup.optJSONArray("records")
-            ?: throw IOException("Das $label-Backup $year enthält keine Datensatzliste.")
+            ?: throw IOException(tr(R.string.das_backup_enthaelt_keine_datensatzliste, label(), year))
         if (backup.has("recordCount") && backup.optInt("recordCount", -1) != records.length()) {
-            throw IOException("Die Datensatzanzahl im $label-Backup $year ist unvollständig.")
+            throw IOException(tr(R.string.die_datensatzanzahl_im_backup_ist, label(), year))
         }
         return List(records.length()) { index ->
             val position = index + 1
             val input = records.optJSONObject(index)
-                ?: throw IOException("$entryLabel $position ist beschädigt.")
+                ?: throw IOException(tr(R.string.ist_beschaedigt, entryLabel(), position))
             validateRecord(input, position).also { record ->
                 if (Instant.ofEpochMilli(record.getLong("date")).atZone(zone).year != year) {
-                    throw IOException("$entryLabel $position liegt außerhalb des Kalenderjahres $year.")
+                    throw IOException(tr(R.string.liegt_ausserhalb_des_kalenderjahres, entryLabel(), position, year))
                 }
             }
         }
@@ -225,7 +227,7 @@ abstract class YearFileRestorer(
                 val uri = app.contentResolver.insert(contentUri, contentValues(record, local.columns))
                 // Ohne Schreibrecht liefert Android keinen Fehler, sondern eine Schein-Adresse mit ID 0.
                 if (uri == null || uri.lastPathSegment == "0") {
-                    throw IOException("$entryLabel konnte nicht eingefügt werden ($inserted bereits ergänzt)")
+                    throw IOException(tr(R.string.konnte_nicht_eingefuegt_werden_bereits, entryLabel(), inserted))
                 }
                 inserted++
             }
@@ -236,7 +238,7 @@ abstract class YearFileRestorer(
                     YearRestoreProgress(
                         completed,
                         total,
-                        if (present) "Vorhandene Einträge bleiben unverändert …" else "Fehlende Einträge werden ergänzt …"
+                        if (present) tr(R.string.vorhandene_eintraege_bleiben_unveraendert) else tr(R.string.fehlende_eintraege_werden_ergaenzt)
                     )
                 )
             }

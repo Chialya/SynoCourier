@@ -8,6 +8,8 @@ import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.settings.AppSettings
 import java.io.File
 import java.time.ZoneId
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Gemeinsamer Kontext eines Backup-Laufs: eine NAS-Sitzung, ein Basispfad, ein Exportordner. */
 class RunContext(
@@ -32,7 +34,7 @@ class RunContext(
         moduleIndex = index
         moduleCount = count.coerceAtLeast(1)
         moduleLabel = label
-        report(0f, "Start")
+        report(0f, tr(R.string.start))
     }
 
     /** Meldet den Fortschritt innerhalb des aktuellen Moduls (0..1, null = unbestimmt). */
@@ -41,7 +43,7 @@ class RunContext(
         val overall = moduleFraction?.let {
             ((moduleIndex + it.coerceIn(0f, 1f)) / moduleCount).coerceIn(0f, 1f)
         }
-        progressSink(BackupProgress(overall, "$moduleLabel (${moduleIndex + 1}/$moduleCount)", detail))
+        progressSink(BackupProgress(overall, "${moduleDisplayName(moduleLabel)} (${moduleIndex + 1}/$moduleCount)", detail))
     }
 }
 
@@ -56,7 +58,7 @@ data class ModuleResult(val summary: String, val deferred: Boolean = false)
  * Neues Modul = neue Implementierung + Eintrag in [BackupModules.all].
  */
 interface BackupModule {
-    /** Kurzname für Log und Einstellungen. */
+    /** Fester Schlüssel für Log und Einstellungen; Anzeige über [moduleDisplayName]. */
     val label: String
 
     fun isEnabled(context: Context): Boolean
@@ -67,24 +69,29 @@ interface BackupModule {
     fun backup(ctx: RunContext): ModuleResult
 }
 
+/** Anzeigename eines Moduls in der eingestellten Sprache. SMS, Signal und WhatsApp heißen überall gleich. */
+fun moduleDisplayName(label: String): String = if (label == BackupModules.CALLS) tr(R.string.anrufliste) else label
+
 /** Registrierte Module in fester Reihenfolge (Ergebniszeile: SMS, Anrufe, Signal, WhatsApp). */
 object BackupModules {
+    const val CALLS = "Anrufliste"
+
     val sms = YearFileModule(
         label = "SMS",
         folder = "SMS",
         filePrefix = "sms_",
         dataset = "sms",
-        unit = "SMS",
+        unit = { "SMS" },
         requiredPermissions = listOf(Manifest.permission.READ_SMS),
         enabled = AppSettings::isSmsEnabled,
         merge = SnapshotExporter::mergeSms
     )
     val calls = YearFileModule(
-        label = "Anrufliste",
+        label = CALLS,
         folder = "Calls",
         filePrefix = "calls_",
         dataset = "calls",
-        unit = "Anrufe",
+        unit = { tr(R.string.anrufe) },
         requiredPermissions = listOf(Manifest.permission.READ_CALL_LOG),
         enabled = AppSettings::isCallLogEnabled,
         merge = SnapshotExporter::mergeCalls

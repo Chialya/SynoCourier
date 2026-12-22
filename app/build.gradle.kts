@@ -19,6 +19,11 @@ android {
         compose = true
     }
 
+    androidResources {
+        // Sprachauswahl in den Android-Einstellungen; Liste entsteht aus den vorhandenen values-Ordnern.
+        generateLocaleConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

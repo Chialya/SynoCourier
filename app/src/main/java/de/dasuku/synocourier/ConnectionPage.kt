@@ -51,7 +51,7 @@ internal fun ConnectionPage(model: MainViewModel) {
     val focusManager = LocalFocusManager.current
     val switchColors = appSwitchColors()
     with(model) {
-        PageTitle("Verbindungen", 3)
+        PageTitle(tr(R.string.verbindungen), 3)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -72,7 +72,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                     OutlinedTextField(
                         value = nasHost,
                         onValueChange = { nasHost = it.trim().removePrefix("https://").substringBefore("/") },
-                        label = { Text("NAS-Adresse") },
+                        label = { Text(tr(R.string.nas_adresse)) },
                         placeholder = { Text("nas.example.de") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
@@ -85,7 +85,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                     OutlinedTextField(
                         value = nasPort,
                         onValueChange = { nasPort = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Port") },
+                        label = { Text(tr(R.string.port)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -104,7 +104,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                         // Anderer Benutzer: gespeichertes Passwort gilt nicht mehr, muss neu eingegeben werden.
                         if (it.trim() != savedConfig?.username) storedPassword = ""
                     },
-                    label = { Text("DSM-Benutzername") },
+                    label = { Text(tr(R.string.dsm_benutzername)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -119,7 +119,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                         passwordDraft = it
                         passwordVisible = false
                     },
-                    label = { Text("Passwort") },
+                    label = { Text(tr(R.string.passwort)) },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     visualTransformation = if (passwordFocused && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = KeyboardOptions(
@@ -134,12 +134,12 @@ internal fun ConnectionPage(model: MainViewModel) {
                             IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = passwordFocused && passwordInput.isNotEmpty()) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = if (passwordVisible) "Passwort verbergen" else "Passwort anzeigen"
+                                    contentDescription = if (passwordVisible) tr(R.string.passwort_verbergen) else tr(R.string.passwort_anzeigen)
                                 )
                             }
                             if (storedPassword.isNotEmpty() || passwordDraft.isNotEmpty()) {
                                 IconButton(onClick = { showDeletePasswordDialog = true }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Gespeichertes Passwort löschen")
+                                    Icon(Icons.Filled.Delete, contentDescription = tr(R.string.gespeichertes_passwort_loeschen))
                                 }
                             }
                         }
@@ -161,7 +161,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Selbstsignierte Zertifikate akzeptieren", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(R.string.selbstsignierte_zertifikate_akzeptieren), style = MaterialTheme.typography.bodyMedium)
                         Switch(
                             checked = acceptSelfSignedCertificates,
                             onCheckedChange = {
@@ -178,19 +178,19 @@ internal fun ConnectionPage(model: MainViewModel) {
                         onValueChange = { certPin = it },
                         label = {
                             Text(if (acceptSelfSignedCertificates) {
-                                "Zertifikat-Fingerprint (erforderlich)"
+                                tr(R.string.zertifikat_fingerprint_erforderlich)
                             } else {
-                                "Zertifikat-Fingerprint (optional)"
+                                tr(R.string.zertifikat_fingerprint_optional)
                             })
                         },
-                        placeholder = { Text("SHA-256 / 64 Hex-Zeichen") },
+                        placeholder = { Text(tr(R.string.sha_256_64_hex_zeichen)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         trailingIcon = {
                             if (certPin.isNotBlank()) {
                                 IconButton(onClick = { showDeleteFingerprintDialog = true }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Fingerprint löschen")
+                                    Icon(Icons.Filled.Delete, contentDescription = tr(R.string.fingerprint_loeschen))
                                 }
                             }
                         },
@@ -201,9 +201,9 @@ internal fun ConnectionPage(model: MainViewModel) {
                 }
                 Text(
                     if (acceptSelfSignedCertificates) {
-                        "Selbstsignierte Zertifikate werden nur mit passendem SHA-256-Fingerprint akzeptiert."
+                        tr(R.string.selbstsignierte_zertifikate_werden_nur_mit)
                     } else {
-                        "Reguläre Zertifikate werden durch Android geprüft; der Fingerprint kann zusätzlich verwendet werden."
+                        tr(R.string.regulaere_zertifikate_werden_durch_android)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -214,10 +214,10 @@ internal fun ConnectionPage(model: MainViewModel) {
                             focusManager.clearFocus()
                             try {
                                 saveConfig()
-                                nasFeedback = "Einstellungen gespeichert. Bitte Verbindung testen."
+                                nasFeedback = NasFeedback.saved()
                                 saving = true
                             } catch (e: Exception) {
-                                nasFeedback = "Fehler: " + (e.message ?: e.javaClass.simpleName)
+                                nasFeedback = NasFeedback.error(e.message ?: e.javaClass.simpleName, transient = true)
                             }
                         },
                         enabled = !busy && !saving && nasInputValid && hasUnsavedNasChanges(),
@@ -225,7 +225,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (saving) Color(0xFF16834A) else MaterialTheme.colorScheme.primary
                         )
-                    ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
+                    ) { Text(if (saving) tr(R.string.gespeichert) else tr(R.string.speichern)) }
                     Button(
                         onClick = { focusManager.clearFocus(); testConnection() },
                         enabled = !busy && testLockSeconds == 0 && nasInputValid && !hasUnsavedNasChanges(),
@@ -234,16 +234,16 @@ internal fun ConnectionPage(model: MainViewModel) {
                         if (busy) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
-                                Text("Prüfe ...")
+                                Text(tr(R.string.pruefe))
                             }
                         } else if (testLockSeconds > 0) {
-                            Text("Testen ($testLockSeconds)")
-                        } else ShimmerText("Testen", active = connectionTestPending)
+                            Text(tr(R.string.testen, testLockSeconds))
+                        } else ShimmerText(tr(R.string.testen_2), active = connectionTestPending)
                     }
                 }
-                Text("Zugangsdaten sind verschlüsselt gespeichert.", style = MaterialTheme.typography.bodySmall)
+                Text(tr(R.string.zugangsdaten_sind_verschluesselt_gespeichert), style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Schlüsselschutz: AES-256-GCM, ${securityText.substringBefore('(').trim()}",
+                    tr(R.string.schluesselschutz_aes_256_gcm, securityText.substringBefore('(').trim()),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(
@@ -253,7 +253,7 @@ internal fun ConnectionPage(model: MainViewModel) {
                     TextButton(
                         onClick = { showResetNasDialog = true }
                     ) {
-                        Text("Alles zurücksetzen", color = MaterialTheme.colorScheme.error)
+                        Text(tr(R.string.alles_zuruecksetzen), color = MaterialTheme.colorScheme.error)
                     }
                 }
                 if (nasValidationMessage.isNotBlank()) {
@@ -264,23 +264,23 @@ internal fun ConnectionPage(model: MainViewModel) {
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                val testHint = "Bitte Verbindung testen"
-                if (nasFeedback.isNotBlank() || connectionTestSuccessful || connectionTestPending) {
-                    val feedback = nasFeedback.ifBlank {
-                        if (connectionTestPending) "$testHint." else "NAS-Verbindung zuletzt erfolgreich getestet."
-                    }
+                val testHint = tr(R.string.bitte_verbindung_testen)
+                if (nasFeedback.text.isNotBlank() || connectionTestSuccessful || connectionTestPending) {
+                    val feedback = nasFeedback.takeIf { it.text.isNotBlank() }
+                        ?: if (connectionTestPending) NasFeedback("$testHint.")
+                        else NasFeedback(tr(R.string.nas_verbindung_zuletzt_erfolgreich_getestet), NasFeedback.Kind.SUCCESS)
                     Text(
                         buildAnnotatedString {
-                            val i = feedback.indexOf(testHint)
-                            if (i < 0) append(feedback) else {
-                                append(feedback.substring(0, i))
+                            val i = feedback.text.indexOf(testHint)
+                            if (i < 0) append(feedback.text) else {
+                                append(feedback.text.substring(0, i))
                                 withStyle(SpanStyle(color = Color(0xFFB3261E))) { append(testHint) }
-                                append(feedback.substring(i + testHint.length))
+                                append(feedback.text.substring(i + testHint.length))
                             }
                         },
                         color = when {
-                            feedback.startsWith("Fehler:") -> MaterialTheme.colorScheme.error
-                            connectionTestSuccessful && feedback.contains("erfolgreich", ignoreCase = true) -> Color(0xFF2E7D32)
+                            feedback.kind == NasFeedback.Kind.ERROR -> MaterialTheme.colorScheme.error
+                            connectionTestSuccessful && feedback.kind == NasFeedback.Kind.SUCCESS -> Color(0xFF2E7D32)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         style = MaterialTheme.typography.bodySmall,

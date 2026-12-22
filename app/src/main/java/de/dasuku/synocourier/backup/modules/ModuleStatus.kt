@@ -3,6 +3,8 @@ package de.dasuku.synocourier.backup.modules
 import de.dasuku.synocourier.backup.RunCoordinator
 import de.dasuku.synocourier.network.NasException
 import java.io.IOException
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 enum class ModuleState { SAVED, DEFERRED, FAILED }
 
@@ -15,7 +17,7 @@ data class ModuleStatus(
 ) {
     companion object {
         fun failed(label: String, reason: String, retryable: Boolean) =
-            ModuleStatus(label, ModuleState.FAILED, "$label: nicht gesichert. ${reason.removePrefix("$label: ")}", retryable)
+            ModuleStatus(label, ModuleState.FAILED, tr(R.string.nicht_gesichert, moduleDisplayName(label), reason.removePrefix("$label: ")), retryable)
     }
 }
 
@@ -74,11 +76,11 @@ fun <M> runEachModule(
 }
 
 private fun failureReason(e: Exception): String = when (e) {
-    is MissingPermissionException -> "Die Berechtigung fehlt."
-    is SecurityException -> "Android hat den Zugriff verweigert."
-    is NasException -> e.message ?: "NAS-Kommunikation fehlgeschlagen."
-    is IOException -> "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}."
-    else -> "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}."
+    is MissingPermissionException -> tr(R.string.die_berechtigung_fehlt_2)
+    is SecurityException -> tr(R.string.android_hat_den_zugriff_verweigert)
+    is NasException -> e.message ?: tr(R.string.nas_kommunikation_fehlgeschlagen)
+    is IOException -> tr(R.string.export_fehlgeschlagen, e.message ?: tr(R.string.dateifehler))
+    else -> tr(R.string.backup_fehlgeschlagen_2, e.message ?: e.javaClass.simpleName)
 }
 
-class MissingPermissionException(permission: String) : SecurityException("Berechtigung fehlt: $permission")
+class MissingPermissionException(permission: String) : SecurityException(tr(R.string.berechtigung_fehlt, permission))

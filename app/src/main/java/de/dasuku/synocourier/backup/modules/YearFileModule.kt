@@ -10,6 +10,8 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Gemeinsame Logik für Jahresdateien (`sms_YYYY.json`, `calls_YYYY.json`):
@@ -21,7 +23,7 @@ class YearFileModule(
     private val folder: String,
     private val filePrefix: String,
     private val dataset: String,
-    private val unit: String,
+    private val unit: () -> String,
     override val requiredPermissions: List<String>,
     private val enabled: (Context) -> Boolean,
     private val merge: (Context, File, File?, Int, ZoneId, Boolean) -> SnapshotExporter.MergeResult
@@ -45,10 +47,10 @@ class YearFileModule(
         val toPublish = ArrayList<Pair<File, Boolean>>()
         for ((index, year) in years.withIndex()) {
             val name = "$filePrefix$year.json"
-            ctx.report(index.toFloat() / (years.size * 2).coerceAtLeast(1), "$name abgleichen")
+            ctx.report(index.toFloat() / (years.size * 2).coerceAtLeast(1), tr(R.string.abgleichen, name))
             val matching = remoteFiles.firstOrNull { it.name == name }
             if (matching?.isDirectory == true) {
-                throw IOException("NAS-Ziel '$remoteDirectory/$name' existiert als Ordner.")
+                throw IOException(tr(R.string.nas_ziel_existiert_als_ordner, remoteDirectory, name))
             }
             val existingFile = matching?.let { remote ->
                 File(ctx.exportDirectory, "nas-$name").also { local ->
@@ -64,7 +66,7 @@ class YearFileModule(
 
         val transferStarted = System.nanoTime()
         toPublish.forEachIndexed { index, (file, overwrite) ->
-            ctx.report(0.5f + index.toFloat() / (toPublish.size * 2), "${file.name} hochladen")
+            ctx.report(0.5f + index.toFloat() / (toPublish.size * 2), tr(R.string.hochladen, file.name))
             publishYearFile(client, file, remoteDirectory, overwrite)
         }
         BackupLog.step(
@@ -73,12 +75,12 @@ class YearFileModule(
             transferStarted,
             "${toPublish.size} Dateien veröffentlicht; jede neue Jahresdatei wurde vor dem Austausch geprüft"
         )
-        return ModuleResult("$total $unit")
+        return ModuleResult("$total ${unit()}")
     }
 
     private fun moduleFiles(ctx: RunContext): List<SynologyFileStationClient.RemoteEntry> {
         val entry = ctx.remoteBaseEntries.firstOrNull { it.name == folder } ?: return emptyList()
-        if (!entry.isDirectory) throw IOException("NAS-Ziel '${ctx.basePath}/$folder' existiert als Datei.")
+        if (!entry.isDirectory) throw IOException(tr(R.string.nas_ziel_existiert_als_datei, ctx.basePath, folder))
         return ctx.client.listDirectory("${ctx.basePath}/$folder")
     }
 
@@ -121,7 +123,7 @@ class YearFileModule(
             remoteFileName = pendingName
         )
         if (!client.verifySize(directory, pendingName, file.length())) {
-            throw IOException("Die temporäre Jahresdatei $pendingName konnte auf der NAS nicht vollständig geprüft werden. Die bisherige Jahresdatei blieb unangetastet.")
+            throw IOException(tr(R.string.die_temporaere_jahresdatei_konnte_auf_der_nas, pendingName))
         }
 
         var previousMoved = false
@@ -132,7 +134,7 @@ class YearFileModule(
             }
             client.renamePath(pendingPath, finalName)
             if (!client.verifySize(directory, finalName, file.length())) {
-                throw IOException("Die veröffentlichte Jahresdatei $finalName konnte nicht bestätigt werden.")
+                throw IOException(tr(R.string.die_veroeffentlichte_jahresdatei_konnte_nicht, finalName))
             }
         } catch (error: Exception) {
             if (previousMoved) {
@@ -141,7 +143,7 @@ class YearFileModule(
                 val restoreOld = runCatching { client.renamePath(previousPath, finalName) }
                 if (restoreOld.isFailure) {
                     throw IOException(
-                        "Die neue Jahresdatei konnte nicht bestätigt werden und die vorherige Datei ließ sich nicht an ihren ursprünglichen Namen zurücksetzen. Die alte Datei bleibt unter '$previousPath' erhalten.",
+                        tr(R.string.die_neue_jahresdatei_konnte_nicht_bestaetigt, previousPath),
                         error
                     )
                 }
@@ -174,7 +176,7 @@ fun selectYears(
     val remoteYears = remoteFiles.mapNotNull { entry ->
         val match = yearPattern.matchEntire(entry.name) ?: return@mapNotNull null
         if (entry.isDirectory) {
-            throw IOException("NAS-Jahresdatei '${entry.name}' existiert als Ordner.")
+            throw IOException(tr(R.string.nas_jahresdatei_existiert_als_ordner, entry.name))
         }
         match.groupValues[1].toIntOrNull()
     }.filter { it <= currentYear }

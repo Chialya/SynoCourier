@@ -15,7 +15,7 @@
 4. Assistent Seite 2 überdenken (D): mehrere Backups/Jahre gleichzeitig wählbar, gedacht war eines pro Vorgang. Vorerst so lassen.
 5. WhatsApp (zuletzt, Entscheidung D): Kopie der Signal-Logik; mit echtem WhatsApp-Backup prüfen und anpassen.
 
-6. Sprachen (D): README und F-Droid-Texte gibt es auf Deutsch und Englisch. App-Übersetzung zurückgestellt (später eine `strings.xml` je Sprache, Englisch als Standard); dann „German only“ in `README.en.md` und en-US-Beschreibung entfernen. Englische Screenshots reicht D dann nach.
+6. Sprachen (D): README und F-Droid-Texte gibt es auf Deutsch und Englisch. App für Sprachdateien vorbereitet (Branch `umbau/sprachdateien`, noch in keinem Build): alle Anzeigetexte in `res/values/strings.xml`, vorerst Deutsch. Offen: englische Übersetzung; danach Englisch als Standard in `values`, Deutsch in `values-de`, `unqualifiedResLocale=en`. Dann „German only“ in `README.en.md` und en-US-Beschreibung entfernen. Englische Screenshots reicht D dann nach.
 
 ## Geräteprüfung
 - Bestätigt durch D: Zeitplan und NAS-Meldungen (Build 378), Assistent für Signal und Anrufliste (vor der Jahresauswahl), Sperre auf Seite 7 bei SMS (Build 380), SMS-Erinnerung (auch nach „Beenden erzwingen“), Seite 4 nicht gemerkt, keine doppelten SMS, Zurücksetzen des aktuellen Jahres (Build 381).

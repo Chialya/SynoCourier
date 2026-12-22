@@ -6,6 +6,8 @@ import android.content.Context
 import android.provider.Telephony
 import org.json.JSONObject
 import java.io.IOException
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * SMS: Android lässt nur die Standard-SMS-App schreiben.
@@ -15,8 +17,8 @@ import java.io.IOException
 object SmsBackupRestorer : YearFileRestorer(
     runLabel = RunCoordinator.RESTORE_SMS,
     logTag = "RESTORE_SMS",
-    label = "SMS",
-    entryLabel = "SMS-Eintrag",
+    label = { "SMS" },
+    entryLabel = { tr(R.string.sms_eintrag) },
     folder = "SMS",
     dataset = "sms",
     formatVersion = 1,
@@ -31,12 +33,12 @@ object SmsBackupRestorer : YearFileRestorer(
         "protocol", "reply_path_present", "locked", "error_code"
     )
 
-    override val accessDeniedMessage =
-        "Android verweigert den Schreibzugriff auf die SMS. SynoCourier muss als Standard-SMS-App festgelegt sein"
+    override val accessDeniedMessage get() =
+        tr(R.string.android_verweigert_den_schreibzugriff_auf_die_2)
 
     override fun checkAccess(context: Context) {
         if (!SmsAppReminder.isDefaultSmsApp(context)) {
-            throw SecurityException("SynoCourier ist nicht die Standard-SMS-App.")
+            throw SecurityException(tr(R.string.synocourier_ist_nicht_die_standard_sms_app))
         }
         super.checkAccess(context)
     }
@@ -54,12 +56,12 @@ object SmsBackupRestorer : YearFileRestorer(
                 else -> record.put(
                     field,
                     value.toString().trim().toLongOrNull()
-                        ?: throw IOException("$entryLabel $position enthält ein ungültiges Feld '$field'.")
+                        ?: throw IOException(tr(R.string.enthaelt_ein_ungueltiges_feld, entryLabel(), position, field))
                 )
             }
         }
         if (!record.has("date") || !record.has("type")) {
-            throw IOException("$entryLabel $position enthält ungültige Pflichtfelder.")
+            throw IOException(tr(R.string.enthaelt_ungueltige_pflichtfelder, entryLabel(), position))
         }
         record.put("type", SnapshotExporter.restorableSmsType(record.getLong("type")))
         return record
@@ -87,7 +89,7 @@ object SmsBackupRestorer : YearFileRestorer(
             "date >= ? AND date <= ?",
             arrayOf(from.toString(), to.toString()),
             "date ASC"
-        ) ?: throw IOException("Die lokalen SMS konnten nicht gelesen werden.")
+        ) ?: throw IOException(tr(R.string.die_lokalen_sms_konnten_nicht_gelesen_werden))
         return cursor.use { c ->
             val occurrences = HashMap<String, Int>()
             while (c.moveToNext()) {
@@ -108,6 +110,6 @@ object SmsBackupRestorer : YearFileRestorer(
     override fun verify(context: Context, records: List<JSONObject>, from: Long, to: Long) {
         val present = readLocal(context, from, to).occurrences
         val missing = records.count { keyOf(it) !in present }
-        if (missing > 0) throw IOException("$missing SMS fehlen nach der Abschlussprüfung")
+        if (missing > 0) throw IOException(tr(R.string.sms_fehlen_nach_der_abschlusspruefung, missing))
     }
 }

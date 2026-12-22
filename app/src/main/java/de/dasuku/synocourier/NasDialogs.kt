@@ -36,7 +36,7 @@ internal fun NasDialogs(model: MainViewModel) {
                             AppSettings.setNasTargetState(context, AppSettings.NasTargetState.CONFIRMED)
                             FlowLog.event(context, "EINSTELLUNG", "NAS-Zielordner gewählt: $path")
                         } catch (e: Exception) {
-                            nasFeedback = "Fehler: " + (e.message ?: "Zielordner konnte nicht gespeichert werden.")
+                            nasFeedback = NasFeedback.error(e.message ?: tr(R.string.zielordner_konnte_nicht_gespeichert_werden), transient = true)
                         }
                     },
                     onDismiss = { showNasFolderPicker = false }
@@ -47,8 +47,8 @@ internal fun NasDialogs(model: MainViewModel) {
         if (showResetNasDialog) {
             AlertDialog(
                 onDismissRequest = { showResetNasDialog = false },
-                title = { Text("NAS-Verbindung zurücksetzen?") },
-                text = { Text("Alle gespeicherten NAS-Zugangsdaten, Zertifikat-Einstellungen, Session-Cookies und Backup-Zeitplaneinstellungen werden gelöscht.") },
+                title = { Text(tr(R.string.nas_verbindung_zuruecksetzen)) },
+                text = { Text(tr(R.string.alle_gespeicherten_nas_zugangsdaten)) },
                 confirmButton = {
                     TextButton(onClick = {
                         try {
@@ -56,12 +56,12 @@ internal fun NasDialogs(model: MainViewModel) {
                             resetNasConfig()
                         } catch (e: Exception) {
                             showResetNasDialog = false
-                            nasFeedback = "Fehler: " + (e.message ?: "NAS-Einstellungen konnten nicht zurückgesetzt werden.")
+                            nasFeedback = NasFeedback.error(e.message ?: tr(R.string.nas_einstellungen_konnten_nicht), transient = true)
                         }
-                    }) { Text("Zurücksetzen") }
+                    }) { Text(tr(R.string.zuruecksetzen)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showResetNasDialog = false }) { Text("Abbrechen") }
+                    TextButton(onClick = { showResetNasDialog = false }) { Text(tr(R.string.abbrechen)) }
                 }
             )
         }
@@ -69,17 +69,17 @@ internal fun NasDialogs(model: MainViewModel) {
         if (showDeleteFingerprintDialog) {
             AlertDialog(
                 onDismissRequest = { showDeleteFingerprintDialog = false },
-                title = { Text("Fingerprint löschen?") },
-                text = { Text("Der eingetragene Zertifikat-Fingerprint wird aus dem Feld entfernt.") },
+                title = { Text(tr(R.string.fingerprint_loeschen_2)) },
+                text = { Text(tr(R.string.der_eingetragene_zertifikat_fingerprint_wird)) },
                 confirmButton = {
                     TextButton(onClick = {
                         certPin = ""
                         showDeleteFingerprintDialog = false
                         updateNasValidationMessage()
-                    }) { Text("Löschen") }
+                    }) { Text(tr(R.string.loeschen)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteFingerprintDialog = false }) { Text("Abbrechen") }
+                    TextButton(onClick = { showDeleteFingerprintDialog = false }) { Text(tr(R.string.abbrechen)) }
                 }
             )
         }
@@ -87,8 +87,8 @@ internal fun NasDialogs(model: MainViewModel) {
         if (showDeletePasswordDialog) {
             AlertDialog(
                 onDismissRequest = { showDeletePasswordDialog = false },
-                title = { Text("Passwort löschen?") },
-                text = { Text("Das gespeicherte NAS-Passwort wird dauerhaft aus den App-Einstellungen entfernt.") },
+                title = { Text(tr(R.string.passwort_loeschen)) },
+                text = { Text(tr(R.string.das_gespeicherte_nas_passwort_wird_dauerhaft)) },
                 confirmButton = {
                     TextButton(onClick = {
                         try {
@@ -102,16 +102,16 @@ internal fun NasDialogs(model: MainViewModel) {
                             savedConfig = configWithoutPassword
                             focusManager.clearFocus()
                             showDeletePasswordDialog = false
-                            nasFeedback = "Gespeichertes Passwort gelöscht. Bitte NAS-Verbindung erneut einrichten und testen."
+                            nasFeedback = NasFeedback(tr(R.string.gespeichertes_passwort_geloescht_bitte_nas), transient = true)
                             updateNasValidationMessage()
                         } catch (e: Exception) {
                             showDeletePasswordDialog = false
-                            nasFeedback = "Fehler: " + (e.message ?: "Passwort konnte nicht gelöscht werden.")
+                            nasFeedback = NasFeedback.error(e.message ?: tr(R.string.passwort_konnte_nicht_geloescht_werden), transient = true)
                         }
-                    }) { Text("Löschen") }
+                    }) { Text(tr(R.string.loeschen)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeletePasswordDialog = false }) { Text("Abbrechen") }
+                    TextButton(onClick = { showDeletePasswordDialog = false }) { Text(tr(R.string.abbrechen)) }
                 }
             )
         }

@@ -5,6 +5,10 @@ import androidx.work.Data
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import de.dasuku.synocourier.backup.modules.BackupProgress
+import de.dasuku.synocourier.backup.modules.ModuleState
+import de.dasuku.synocourier.backup.modules.ModuleStatus
+import de.dasuku.synocourier.backup.modules.isPartial
+import de.dasuku.synocourier.backup.modules.updatedWith
 import de.dasuku.synocourier.security.CredentialVault
 
 class BackupWorker(
@@ -85,11 +89,23 @@ class BackupWorker(
                 )
             }
         }
-        var outcome = BackupManager.runBackup(applicationContext, config, fullSync = !scheduled, onProgress = onProgress)
+        val followUpModules = inputData.getStringArray(KEY_FOLLOW_UP_MODULES)?.toSet()
+        var outcome = BackupManager.runBackup(
+            applicationContext,
+            config,
+            fullSync = !scheduled,
+            onlyModules = followUpModules,
+            isFollowUp = followUpModules != null,
+            onProgress = onProgress
+        )
         if (scheduled && !outcome.ok && outcome.retryable) {
             FlowLog.event(applicationContext, "WORKER", "Backup fehlgeschlagen (${outcome.message.take(120)}), zweiter Versuch nach ${RECHECK_DELAY_MS / 1000} s")
             Thread.sleep(RECHECK_DELAY_MS)
-            outcome = BackupManager.runBackup(applicationContext, config, fullSync = false, onProgress = onProgress)
+            // Schon gesicherte Module nicht wiederholen; ohne Modulergebnis (z. B. Anmeldung) alle.
+            val first = outcome.modules
+            val failed = first.filter { it.retryable }.map { it.label }.toSet().ifEmpty { null }
+            val second = BackupManager.runBackup(applicationContext, config, fullSync = false, onlyModules = failed, onProgress = onProgress)
+            outcome = if (failed == null) second else second.completing(first, failed)
         }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (!outcome.skipped) {
@@ -102,14 +118,38 @@ class BackupWorker(
             return Result.success(output(false, true, outcome.message))
         }
 
-        BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message, outcome.cancelled)
+        if (followUpModules != null) {
+            // Die Ergebnisse der übrigen Module aus dem vorherigen Lauf bleiben stehen.
+            val previous = BackupRuntimeSettings.lastRunModules(applicationContext)
+            outcome = outcome.completing(previous, followUpModules)
+            // Dazwischen ist ein anderer Lauf ausgefallen: dessen Meldung nicht mit „erfolgreich“ überdecken.
+            if (previous.isNotEmpty() || !outcome.ok) record(outcome)
+        } else {
+            record(outcome)
+            val deferred = outcome.modules.filter { it.state == ModuleState.DEFERRED }.map { it.label }
+            if (deferred.isNotEmpty()) BackupScheduler.scheduleFollowUp(applicationContext, deferred)
+            else if (outcome.modules.isNotEmpty()) runCatching { BackupScheduler.cancelFollowUp(applicationContext) }
+        }
         // Ein vom Benutzer abgebrochenes Backup braucht keine Benachrichtigung.
-        if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message)
+        if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message, outcome.modules.isPartial())
         // Nach gescheiterter Anmeldung nicht noch einmal anmelden (Sperre durch zu viele Fehlversuche).
         if (CredentialVault.lastNasContactOk(applicationContext)) LogUploader.upload(applicationContext, config)
 
         val data = output(outcome.ok, false, outcome.message)
         return if (outcome.ok) Result.success(data) else Result.failure(data)
+    }
+
+    private fun record(outcome: BackupManager.Outcome) =
+        BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message, outcome.cancelled, outcome.modules)
+
+    /** Fügt das Ergebnis eines Laufs, der nur [labels] sichern sollte, in die [earlier]en Ergebnisse ein. */
+    private fun BackupManager.Outcome.completing(
+        earlier: List<ModuleStatus>,
+        labels: Set<String>
+    ): BackupManager.Outcome {
+        if (cancelled || skipped) return this
+        val newer = modules.ifEmpty { labels.map { ModuleStatus.failed(it, message, retryable) } }
+        return BackupManager.Outcome.of(earlier.updatedWith(newer))
     }
 
     private fun output(ok: Boolean, skipped: Boolean, message: String): Data =
@@ -122,6 +162,7 @@ class BackupWorker(
     companion object {
         const val KEY_SCHEDULED = "scheduled"
         const val KEY_PLANNED_AT = "planned_at"
+        const val KEY_FOLLOW_UP_MODULES = "follow_up_modules"
         const val KEY_OK = "ok"
         const val KEY_SKIPPED = "skipped"
         const val KEY_MESSAGE = "message"

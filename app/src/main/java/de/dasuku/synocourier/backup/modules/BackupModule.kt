@@ -19,6 +19,8 @@ class RunContext(
     val exportDirectory: File,
     val zone: ZoneId,
     val continuousBackup: Boolean,
+    /** Nachlauf nach 5 Minuten: Schreibt Signal/WhatsApp noch immer, gibt es keinen weiteren. */
+    val isFollowUp: Boolean = false,
     private val progressSink: (BackupProgress) -> Unit = {}
 ) {
     @Volatile private var moduleIndex = 0
@@ -46,8 +48,8 @@ class RunContext(
 /** Fortschritt eines Backup-Laufs für die Anzeige (Anteil null = unbestimmt). */
 data class BackupProgress(val fraction: Float?, val phase: String, val detail: String)
 
-/** Ergebnis eines Moduls; [summary] erscheint in der Ergebniszeile. */
-data class ModuleResult(val summary: String)
+/** Ergebnis eines Moduls; [summary] erscheint in der Ergebniszeile. [deferred] = wird im Nachlauf gesichert. */
+data class ModuleResult(val summary: String, val deferred: Boolean = false)
 
 /**
  * Gemeinsame Schnittstelle aller Backup-Module (SMS, Anrufliste, Signal; später WhatsApp).

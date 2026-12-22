@@ -1,10 +1,15 @@
 package de.dasuku.synocourier.backup
 
 import android.content.Context
+import de.dasuku.synocourier.backup.modules.ModuleState
+import de.dasuku.synocourier.backup.modules.ModuleStatus
+import de.dasuku.synocourier.backup.modules.isPartial
 import de.dasuku.synocourier.permissions.BackgroundState
 import de.dasuku.synocourier.permissions.PermissionStatusManager
 import de.dasuku.synocourier.permissions.Requirements
 import de.dasuku.synocourier.settings.AppSettings
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Grund, aus dem ein automatisches Backup derzeit nicht freigegeben ist. */
 enum class AutoBackupUnavailableReason {
@@ -31,6 +36,7 @@ object BackupRuntimeSettings {
     private const val KEY_LAST_RUN_OK = "last_run_ok"
     private const val KEY_LAST_RUN_CANCELLED = "last_run_cancelled"
     private const val KEY_LAST_RUN_MESSAGE = "last_run_message"
+    private const val KEY_LAST_RUN_MODULES = "last_run_modules"
     private const val KEY_NOTICE_AT = "notice_at"
     private const val KEY_NOTICE_TEXT = "notice_text"
     private const val KEY_BACKGROUND_LAST_KNOWN = "background_last_known"
@@ -232,13 +238,14 @@ object BackupRuntimeSettings {
         prefs(context).edit().putLong("stale_warned_at", epochMillis).apply()
     }
 
-    fun recordRun(context: Context, ok: Boolean, message: String, cancelled: Boolean = false) {
+    fun recordRun(context: Context, ok: Boolean, message: String, cancelled: Boolean = false, modules: List<ModuleStatus> = emptyList()) {
         if (ok) prefs(context).edit().putLong("last_success_at", System.currentTimeMillis()).apply()
         prefs(context).edit()
             .putLong(KEY_LAST_RUN_AT, System.currentTimeMillis())
             .putBoolean(KEY_LAST_RUN_OK, ok)
             .putBoolean(KEY_LAST_RUN_CANCELLED, cancelled)
             .putString(KEY_LAST_RUN_MESSAGE, message)
+            .putString(KEY_LAST_RUN_MODULES, modulesToJson(modules))
             .apply()
     }
 
@@ -260,4 +267,19 @@ object BackupRuntimeSettings {
 
     fun lastRunMessage(context: Context): String =
         prefs(context).getString(KEY_LAST_RUN_MESSAGE, "").orEmpty()
+
+    /** Modulergebnisse des letzten Laufs; leer, wenn er kein Modul erreicht hat. */
+    fun lastRunModules(context: Context): List<ModuleStatus> = runCatching {
+        val array = JSONArray(prefs(context).getString(KEY_LAST_RUN_MODULES, "[]"))
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            ModuleStatus(item.getString("label"), ModuleState.valueOf(item.getString("state")), item.getString("text"))
+        }
+    }.getOrDefault(emptyList())
+
+    fun lastRunPartial(context: Context): Boolean = lastRunModules(context).isPartial()
+
+    private fun modulesToJson(modules: List<ModuleStatus>): String = JSONArray(
+        modules.map { JSONObject().put("label", it.label).put("state", it.state.name).put("text", it.text) }
+    ).toString()
 }

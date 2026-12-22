@@ -30,10 +30,8 @@ object AppSettings {
     private const val KEY_REQUESTED_RUNTIME_PERMISSIONS = "requested_runtime_permissions"
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
     private const val KEY_SIGNAL_LAST_SUCCESS_PREFIX = "last_success_at:"
-    private const val KEY_SIGNAL_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
     private const val KEY_LAST_SYNCED_WHATSAPP_PREFIX = "last_synced_backup:"
     private const val KEY_WHATSAPP_LAST_SUCCESS_PREFIX = "last_success_at:"
-    private const val KEY_WHATSAPP_RETRY_SCHEDULED_AT = "busy_retry_scheduled_at"
     private const val KEY_NAS_TARGET_STATE = "nas_target_state"
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
@@ -176,12 +174,6 @@ object AppSettings {
     fun setSignalLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
         signalSync(context).edit().putLong(KEY_SIGNAL_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
 
-    /** Zeitpunkt, zu dem wegen „Signal schreibt gerade“ ein Nachlauf geplant wurde (0 = keiner offen). */
-    fun signalRetryScheduledAt(context: Context): Long =
-        signalSync(context).getLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, 0L)
-    fun setSignalRetryScheduledAt(context: Context, timeMillis: Long) =
-        signalSync(context).edit().putLong(KEY_SIGNAL_RETRY_SCHEDULED_AT, timeMillis).apply()
-
     // WhatsApp-Synchronisierungsstand je NAS-Basispfad
     fun lastSyncedWhatsAppBackup(context: Context, basePath: String): String? =
         whatsappSync(context).getString(KEY_LAST_SYNCED_WHATSAPP_PREFIX + basePath, null)
@@ -193,10 +185,4 @@ object AppSettings {
         whatsappSync(context).getLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, 0L).takeIf { it > 0L }
     fun setWhatsAppLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
         whatsappSync(context).edit().putLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
-
-    /** Zeitpunkt, zu dem wegen „WhatsApp schreibt gerade“ ein Nachlauf geplant wurde (0 = keiner offen). */
-    fun whatsappRetryScheduledAt(context: Context): Long =
-        whatsappSync(context).getLong(KEY_WHATSAPP_RETRY_SCHEDULED_AT, 0L)
-    fun setWhatsAppRetryScheduledAt(context: Context, timeMillis: Long) =
-        whatsappSync(context).edit().putLong(KEY_WHATSAPP_RETRY_SCHEDULED_AT, timeMillis).apply()
 }

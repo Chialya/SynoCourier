@@ -36,7 +36,7 @@ object Notifier {
     }
 
     /** Ergebnis eines Backup-Laufs. */
-    fun show(context: Context, ok: Boolean, message: String) {
+    fun show(context: Context, ok: Boolean, message: String, partial: Boolean = false) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (ok) {
             manager.cancel(NOTIFICATION_ID)
@@ -45,7 +45,7 @@ object Notifier {
                 post(context, NOTIFICATION_ID, CHANNEL_OK, "SynoCourier: Backup erfolgreich", message)
             }
         } else if (AppSettings.notifyFailure(context)) {
-            post(context, NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Backup fehlgeschlagen", message)
+            post(context, NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Backup " + if (partial) "unvollständig" else "fehlgeschlagen", message)
         }
     }
 

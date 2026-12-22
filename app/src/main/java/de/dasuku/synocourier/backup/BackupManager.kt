@@ -7,7 +7,14 @@ import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import de.dasuku.synocourier.backup.modules.BackupModules
 import de.dasuku.synocourier.backup.modules.BackupProgress
+import de.dasuku.synocourier.backup.modules.MissingPermissionException
+import de.dasuku.synocourier.backup.modules.ModuleState
+import de.dasuku.synocourier.backup.modules.ModuleStatus
 import de.dasuku.synocourier.backup.modules.RunContext
+import de.dasuku.synocourier.backup.modules.allOk
+import de.dasuku.synocourier.backup.modules.message
+import de.dasuku.synocourier.backup.modules.runEachModule
+import de.dasuku.synocourier.security.CredentialVault
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -22,27 +29,49 @@ object BackupManager {
         val retryable: Boolean,
         val skipped: Boolean,
         val message: String,
-        val cancelled: Boolean = false
-    )
+        val cancelled: Boolean = false,
+        /** Ergebnis je Modul; leer, wenn der Lauf schon vorher gescheitert ist (z. B. Anmeldung). */
+        val modules: List<ModuleStatus> = emptyList()
+    ) {
+        companion object {
+            fun of(modules: List<ModuleStatus>) = Outcome(
+                ok = modules.allOk(),
+                retryable = modules.any { it.retryable },
+                skipped = false,
+                message = modules.message(),
+                modules = modules
+            )
+        }
+    }
+
+    /** Der laufende Vorgang sichert nur einzelne Module (Nachlauf oder zweiter Versuch). */
+    @Volatile private var partialRun = false
 
     fun runBackup(
         context: Context,
         config: BackupConfig,
         // true = „Jetzt sichern“: vollständiger Jahresabgleich; false = geplanter Lauf: fortlaufend.
         fullSync: Boolean = false,
+        // Nur diese Module sichern (Kurznamen); null = alle eingeschalteten.
+        onlyModules: Set<String>? = null,
+        isFollowUp: Boolean = false,
         onProgress: (BackupProgress) -> Unit = {}
     ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
             val running = RunCoordinator.running() ?: "Ein anderer Vorgang"
             // Läuft bereits ein Backup, entfällt dieser Lauf. Bei einer Wiederherstellung
             // versucht es ein geplanter Lauf nach 5 s noch einmal (retryable).
-            return if (running == RunCoordinator.BACKUP) {
+            return if (running == RunCoordinator.BACKUP && partialRun && !fullSync) {
+                // Der laufende Vorgang ersetzt den geplanten Lauf nicht: 2. Versuch nach 5 s, dann Fehlermeldung.
+                Outcome(false, true, false, "Ein Nachlauf läuft gerade. Das Backup wurde nicht gestartet.")
+            } else if (running == RunCoordinator.BACKUP) {
                 Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
             } else {
                 Outcome(false, true, false, "$running läuft gerade. Das Backup wurde nicht gestartet.")
             }
         }
 
+        partialRun = onlyModules != null
         val appContext = context.applicationContext
         val backupStarted = System.nanoTime()
         BackupLog.begin(appContext)
@@ -53,7 +82,9 @@ object BackupManager {
         try {
             config.validate()
             BackupLog.event(appContext, "KONFIGURATION", "Zielpfad: ${config.targetPath}")
-            val modules = BackupModules.all.filter { it.isEnabled(appContext) }
+            val modules = BackupModules.all.filter {
+                it.isEnabled(appContext) && (onlyModules == null || it.label in onlyModules)
+            }
             BackupLog.event(
                 appContext,
                 "MODULE",
@@ -62,10 +93,6 @@ object BackupManager {
             if (modules.isEmpty()) {
                 return Outcome(false, false, true, "Kein Backup-Modul aktiviert. Es wurde nichts gesichert.")
             }
-            modules.forEach { module ->
-                module.requiredPermissions.forEach { checkPermission(appContext, it, module.label) }
-            }
-
             deleteContents(exportDirectory)
             if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
                 return Outcome(false, true, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
@@ -97,31 +124,37 @@ object BackupManager {
                 exportDirectory = exportDirectory,
                 zone = ZoneId.systemDefault(),
                 continuousBackup = continuousBackup,
+                isFollowUp = isFollowUp,
                 progressSink = onProgress
             )
-            // Module nacheinander über dieselbe NAS-Sitzung; ein Fehler bricht den Lauf ab (wie bisher).
-            val results = modules.mapIndexed { index, module ->
-                RunCoordinator.throwIfBackupCancelled()
+            // Module nacheinander über dieselbe NAS-Sitzung, jedes mit eigenem Ergebnis.
+            val results = runEachModule(
+                modules,
+                label = { it.label },
+                loginLost = { !CredentialVault.lastNasContactOk(appContext) },
+                onFailure = { module, e -> BackupLog.failure(appContext, "MODUL ${module.label}", e) }
+            ) { index, module ->
                 runContext.beginModule(index, modules.size, module.label)
+                module.requiredPermissions.forEach { checkPermission(appContext, it) }
                 val moduleStarted = System.nanoTime()
-                val result = module.backup(runContext)
-                BackupLog.step(appContext, "Modul ${module.label}", moduleStarted, result.summary)
-                module to result
+                module.backup(runContext).also {
+                    BackupLog.step(appContext, "Modul ${module.label}", moduleStarted, it.summary)
+                }
             }
 
+            val outcome = Outcome.of(results)
             Log.i("SynoCourierBackup", "Gesamt=" + elapsedMs(backupStarted) + "ms; " + nasClient.listMetrics())
-            BackupLog.event(appContext, "ERGEBNIS", "Backup erfolgreich; Gesamtzeit ${elapsedMs(backupStarted)} ms; ${nasClient.listMetrics()}")
-            // Ergebnis: eine Zeile je Modul (Reihenfolge wie ausgeführt).
-            val resultSummary = results.map { it.second.summary.trim().removeSuffix(".") }
-                .filter { it.isNotBlank() }
-                .joinToString("\n")
-            return Outcome(true, false, false, resultSummary)
+            BackupLog.event(
+                appContext,
+                "ERGEBNIS",
+                (if (outcome.ok) "Backup erfolgreich" else "Nicht gesichert: " +
+                    results.filter { it.state == ModuleState.FAILED }.joinToString { it.label }) +
+                    "; Gesamtzeit ${elapsedMs(backupStarted)} ms; ${nasClient.listMetrics()}"
+            )
+            return outcome
         } catch (e: RunCoordinator.CancelledException) {
             BackupLog.event(appContext, "BACKUP", "Vom Benutzer abgebrochen")
             return Outcome(false, false, false, "Backup abgebrochen.", cancelled = true)
-        } catch (e: SecurityException) {
-            BackupLog.failure(appContext, "ANDROID", e)
-            return Outcome(false, true, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
         } catch (e: NasException) {
             BackupLog.failure(appContext, "NAS", e)
             return Outcome(false, e.retryable, false, e.message ?: "NAS-Kommunikation fehlgeschlagen.")
@@ -195,10 +228,8 @@ object BackupManager {
     private fun elapsedMs(startNanos: Long): Long =
         (System.nanoTime() - startNanos) / 1_000_000L
 
-    private fun checkPermission(context: Context, permission: String, label: String) {
-        if (!Requirements.isGranted(context, permission)) {
-            throw SecurityException("Die Berechtigung für $label fehlt.")
-        }
+    private fun checkPermission(context: Context, permission: String) {
+        if (!Requirements.isGranted(context, permission)) throw MissingPermissionException(permission)
     }
 
     private fun deleteContents(directory: File) {

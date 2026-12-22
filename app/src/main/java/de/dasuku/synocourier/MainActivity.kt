@@ -587,6 +587,7 @@ private fun BackupScreen() {
     var noticeAt by remember { mutableStateOf(BackupRuntimeSettings.noticeAt(context)) }
     var lastRunOk by remember { mutableStateOf(BackupRuntimeSettings.lastRunOk(context)) }
     var lastRunCancelled by remember { mutableStateOf(BackupRuntimeSettings.lastRunCancelled(context)) }
+    val lastRunPartial = remember(lastRunAt) { BackupRuntimeSettings.lastRunPartial(context) }
     var backupCancelRequested by remember { mutableStateOf(false) }
 
 
@@ -1130,7 +1131,7 @@ private fun BackupScreen() {
                             DashboardResultLine(
                                 "Zuletzt: ",
                                 lastRunOk,
-                                formatTimestamp(lastRunAt) + if (lastRunCancelled) " (abgebrochen)" else ""
+                                formatTimestamp(lastRunAt) + if (lastRunCancelled) " (abgebrochen)" else if (lastRunPartial) " (unvollständig)" else ""
                             )
                         } else {
                             Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
@@ -2089,7 +2090,7 @@ private fun BackupScreen() {
                                 buildAnnotatedString {
                                     append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
                                     withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
-                                        append(if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else "fehlgeschlagen")
+                                        append(if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else if (lastRunPartial) "unvollständig" else "fehlgeschlagen")
                                     }
                                 },
                                 style = MaterialTheme.typography.bodyMedium

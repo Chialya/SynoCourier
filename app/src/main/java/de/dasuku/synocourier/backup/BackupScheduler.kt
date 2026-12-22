@@ -27,8 +27,7 @@ import java.util.concurrent.TimeUnit
 object BackupScheduler {
     private val planNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
-    private const val SIGNAL_RETRY_NAME = "synocourier-backup-signal-retry"
-    private const val WHATSAPP_RETRY_NAME = "synocourier-backup-whatsapp-retry"
+    private const val FOLLOW_UP_NAME = "synocourier-backup-follow-up"
     private const val RUN_NAME = "synocourier-backup-exact"
     private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private const val PLAN_RETRY_DELAY_MS = 5_000L
@@ -139,25 +138,27 @@ object BackupScheduler {
             .result.get()
     }
 
-    /** Einmaliger Nachlauf, wenn Signal beim Backup gerade schrieb (läuft wie „Jetzt sichern“). */
-    fun scheduleSignalRetry(context: Context, delayMillis: Long) {
+    /**
+     * Einmaliger Nachlauf nach 5 Minuten nur für [modules], die beim Backup gerade geschrieben haben.
+     * Ein gemeinsamer Auftrag: Zwei gleichzeitige Nachläufe würden sich gegenseitig sperren.
+     */
+    fun scheduleFollowUp(context: Context, modules: Collection<String>) {
         val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, false).build())
+            .setInitialDelay(SignalBackupSynchronizer.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
+            .setInputData(
+                Data.Builder()
+                    .putBoolean(BackupWorker.KEY_SCHEDULED, false)
+                    .putStringArray(BackupWorker.KEY_FOLLOW_UP_MODULES, modules.toTypedArray())
+                    .build()
+            )
             .build()
         WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(SIGNAL_RETRY_NAME, ExistingWorkPolicy.REPLACE, request)
+            .enqueueUniqueWork(FOLLOW_UP_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Einmaliger Nachlauf, wenn WhatsApp beim Backup gerade schrieb (läuft wie „Jetzt sichern“). */
-    fun scheduleWhatsAppRetry(context: Context, delayMillis: Long) {
-        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, false).build())
-            .build()
-        WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(WHATSAPP_RETRY_NAME, ExistingWorkPolicy.REPLACE, request)
-    }
+    /** Ein vollständiger Lauf hat den noch wartenden Nachlauf erledigt. */
+    fun cancelFollowUp(context: Context) =
+        cancelUnlessRunning(WorkManager.getInstance(context.applicationContext), FOLLOW_UP_NAME)
 
     private fun workInfos(manager: WorkManager, name: String): List<WorkInfo> =
         manager.getWorkInfosForUniqueWork(name).get()

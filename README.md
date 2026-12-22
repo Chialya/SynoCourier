@@ -57,6 +57,8 @@ SynoCourier ist ein privat entwickeltes Projekt und wird ohne Gewähr bereitgest
 
 ## Lizenz
 
+SynoCourier ist **FOSS**: freie, quelloffene Software.
+
 Copyright © 2026 Chialya
 
 Licensed under the EUPL: [European Union Public Licence 1.2](LICENSE) (`EUPL-1.2`).

@@ -104,7 +104,8 @@ class BackupWorker(
         BackupRuntimeSettings.recordRun(applicationContext, outcome.ok, outcome.message, outcome.cancelled)
         // Ein vom Benutzer abgebrochenes Backup braucht keine Benachrichtigung.
         if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message)
-        LogUploader.upload(applicationContext, config)
+        // Nach gescheiterter Anmeldung nicht noch einmal anmelden (Sperre durch zu viele Fehlversuche).
+        if (CredentialVault.lastNasContactOk(applicationContext)) LogUploader.upload(applicationContext, config)
 
         val data = output(outcome.ok, false, outcome.message)
         return if (outcome.ok) Result.success(data) else Result.failure(data)

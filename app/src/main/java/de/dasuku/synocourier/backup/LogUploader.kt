@@ -27,6 +27,8 @@ object LogUploader {
             val client = SynologyFileStationClient(app, config, timeoutMs = 30_000)
             try {
                 client.login()
+                // Der Upload legt fehlende Ordner an; ein fehlender Zielordner darf so nicht neu entstehen.
+                client.listSubfolders(remote.removeSuffix("/Logs"))
                 files.forEach { client.upload(it, remote) }
             } finally {
                 client.logoutQuietly()

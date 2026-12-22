@@ -552,6 +552,15 @@ private fun BackupScreen() {
         }.getOrNull() ?: "unbekannt"
     }
 
+    // Restsekunden bis zum nächsten erlaubten Verbindungstest (Schutz vor Sperre durch das NAS).
+    var testLockSeconds by remember { mutableStateOf(0) }
+    LaunchedEffect(testLockSeconds) {
+        if (testLockSeconds > 0) {
+            kotlinx.coroutines.delay(1000)
+            testLockSeconds--
+        }
+    }
+
     LaunchedEffect(saving) {
         if (saving) {
             kotlinx.coroutines.delay(1400)
@@ -817,6 +826,7 @@ private fun BackupScreen() {
     }
 
     fun testConnection() {
+        if (busy || testLockSeconds > 0) return
         FlowLog.event(context, "AKTION", "Verbindungstest gestartet")
         focusManager.clearFocus()
         if (hasUnsavedNasChanges()) {
@@ -866,6 +876,7 @@ private fun BackupScreen() {
                     "Fehler: " + (e.message ?: "Verbindungstest fehlgeschlagen.")
                 }
             } finally {
+                testLockSeconds = 5
                 busy = false
             }
         }
@@ -1307,7 +1318,7 @@ private fun BackupScreen() {
                     ) { Text(if (saving) "Gespeichert ✓" else "Speichern") }
                     Button(
                         onClick = { testConnection() },
-                        enabled = !busy && nasInputValid && !hasUnsavedNasChanges(),
+                        enabled = !busy && testLockSeconds == 0 && nasInputValid && !hasUnsavedNasChanges(),
                         modifier = Modifier.weight(1f)
                     ) {
                         if (busy) {
@@ -1315,6 +1326,8 @@ private fun BackupScreen() {
                                 CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
                                 Text("Prüfe ...")
                             }
+                        } else if (testLockSeconds > 0) {
+                            Text("Testen ($testLockSeconds)")
                         } else ShimmerText("Testen", active = connectionTestPending)
                     }
                 }

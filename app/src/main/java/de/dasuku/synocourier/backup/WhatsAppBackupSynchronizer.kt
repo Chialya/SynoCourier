@@ -55,6 +55,8 @@ object WhatsAppBackupSynchronizer {
             val line = "$label nach ${(System.nanoTime() - started) / 1_000_000L} ms fehlgeschlagen: $detail"
             Log.e(TAG, line, e)
             saveDiagnostic(line)
+            // Mit DSM-Fehlercode ist die Meldung bereits verständlich; der Schritt steht im Protokoll.
+            if (e is NasException && e.code != null) throw NasException("WhatsApp: ${e.message}", e.retryable, e, e.code)
             throw NasException(
                 "WhatsApp-Synchronisierung – $label fehlgeschlagen: $detail",
                 (e as? NasException)?.retryable ?: false,
@@ -586,6 +588,7 @@ object WhatsAppBackupSynchronizer {
             val entries = try {
                 client.listDirectory(path)
             } catch (e: Exception) {
+                if (e is NasException && e.code != null) throw e
                 val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 throw NasException("NAS-Ordner '$path' konnte nicht aufgelistet werden: $detail", (e as? NasException)?.retryable ?: false, e)
             }

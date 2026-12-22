@@ -4,22 +4,22 @@
 - Stabile Backup-/Wiederherstellungs-App für SMS, Anrufliste, Signal, WhatsApp.
 
 ## Stand
-- Baseline 1: `Version 3 (Build 291)`, Commit `431e4ea`, Branch `milestone/v3-build-291` (Rückkehrpunkt, nicht verschieben).
-- Aktueller offizieller Release: Build 323 (Tag `synocourier-build-323`), gebaut und auf GitHub veröffentlicht.
-- Branch `umbau/modular`: Schritte 1–15 umgesetzt, dazu UI-/Logik-Überarbeitung (Signal-Abgleich, Abbrechen, Ordnerauswahl NAS, Wischen, Menü-Icons). Wartet auf Geräteprüfung durch D vor Merge nach `main`.
-- Signal: Abgleich über Anzahl/Größe (kein Hash), Ablauf in `AGENTS_SPEZ.md` › Signal-Backup.
-- CI: Build nur manuell (debug/release), Release veröffentlicht automatisch ins F-Droid-Repo.
+- Offizieller Release: Build 323 (Tag `synocourier-build-323`), `main`.
+- Entwicklung: Branch `umbau/modular`, letzter Debug-Build 381. Umbau bis auf die Hauptseite fertig (`AGENTS_ARCHITEKTUR.md`), dazu überarbeitete Backup-, Zeitplan- und Wiederherstellungslogik. Merge nach `main` erst nach Geräteprüfung durch D.
+- Rückkehrpunkt: Build 291, Commit `431e4ea`, Branch `milestone/v3-build-291` (nicht verschieben).
 
 ## Offen
-- Modularisierung nach `AGENTS_ARCHITEKTUR.md` läuft (hat Vorrang, siehe `AGENTS.md`).
-- Nächste Features (D):
-  1. FOSS-Konformität: Lizenz wählen (LICENSE + F-Droid-Metadaten „License“), Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Werbung/Tracker/externe Inhalte: keine; Bibliotheken nur Apache 2.0.
-- Retention alter datierter SMS-Dateien (`SMS-Backup-YYYY-MM-DD…`) laut Spez ist nicht umgesetzt.
-- WhatsApp: Kopie der Signal-Logik; mit echtem WhatsApp-Backup noch zu prüfen.
-- Signal-Sync: Fehler „Software caused connection abort“ (zuletzt beim Auflisten `/home/phonebackup/signalbackups/files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
-- Geräteprüfungen:
-  - `SignalBackups/files`: Anlage bei fehlendem Ordner, Bestand bleibt, verständlicher Fehler.
-  - Signal neu: Schnellprüfung, gezielte Unterordner, „Signal schreibt“ → Nachlauf nach 5 min; Backup abbrechen.
-  - Backup je Modul: Signal schreibt → Nachlauf sichert nur Signal, SMS/Anrufe-Zeilen bleiben.
-  - Berechtigungen: Pflicht/optional je aktivem Modul; `WRITE_CALL_LOG` erteilen/entziehen, SMS-Rolle, SAF-Ordner Signal; Statusblock-Buttons nur bei rotem Status aktiv.
-  - Wiederherstellung: SMS (Standard-SMS-App, rote Hinweise + Benachrichtigung zum Zurückstellen, nach App-Info wieder Seite 7 mit aktivem „Abschließen“, währenddessen empfangene SMS ist danach in der alten App, mehrere Jahre, zweiter Lauf ergänzt 0; danach „Jetzt sichern“ ohne doppelte SMS), Anrufliste mit mehreren Jahren, WhatsApp; Erinnerung lässt sich nicht dauerhaft wegwischen, kommt nach Geräteneustart wieder, verschwindet nach dem Zurückstellen. Signal/Anrufliste vor dieser Änderung von D geprüft: ok.
+1. Hauptseite (`BackupScreen`) in Seiten + ViewModel zerlegen, danach Merge nach `main`.
+2. WhatsApp: Kopie der Signal-Logik; mit echtem WhatsApp-Backup prüfen und anpassen.
+3. FOSS-Konformität (Wunsch D): Lizenz wählen (LICENSE + F-Droid-Metadaten „License“), Quellcode öffentlich machen, dann Über-Seite um „FOSS“ ergänzen. Erfüllt: keine Werbung/Tracker/externen Inhalte, Bibliotheken nur Apache 2.0.
+4. Alte datierte SMS-Dateien (`SMS-Backup-YYYY-MM-DD…`) aufräumen: Retention laut Spez ist nicht umgesetzt.
+5. Signal-Abgleich: Fehler „Software caused connection abort“ (beim Auflisten von `files/98`) erneut prüfen; Verbindungen wiederverwenden; Performance messen.
+
+## Geräteprüfung
+- Bestätigt durch D: Zeitplan und NAS-Meldungen (Build 378), Assistent für Signal und Anrufliste (vor der Jahresauswahl), Sperre auf Seite 7 bei SMS (Build 380).
+- Offen:
+  - Erinnerung Standard-SMS-App: kommt nach Wegwischen und Geräteneustart wieder, verschwindet nach dem Zurückstellen.
+  - SMS-Wiederherstellung: mehrere Jahre, zweiter Lauf ergänzt 0, währenddessen empfangene SMS später in der alten App, danach „Jetzt sichern“ ohne doppelte SMS. Seite 4 wird nach App-Neustart nicht gemerkt.
+  - Anrufliste mit mehreren Jahren; WhatsApp-Wiederherstellung.
+  - Signal: Schnellprüfung, gezielte Unterordner, fehlender Ordner `files`, Backup abbrechen; Signal schreibt → Nachlauf sichert nur Signal, Zeilen für SMS/Anrufe bleiben.
+  - Berechtigungen: Pflicht/optional je Modul; `WRITE_CALL_LOG`, SMS-Rolle und Signal-Ordner erteilen/entziehen.

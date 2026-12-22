@@ -12,11 +12,11 @@ SynoCourier sichert Anrufliste und Nachrichten automatisch auf dein eigenes Syno
 ## Funktionen
 
 - **Automatisches Backup:** täglich zur gewählten Uhrzeit, energiesparend (WorkManager) oder zeitgenau (AlarmManager), optional nur während des Ladens.
-- **Messenger-Backup:** SMS, Signal und weitere Messenger wie WhatsApp als Module, einzeln ein- und ausschaltbar.
-- **Anrufliste:** sichern und wiederherstellen.
+- **Module:** SMS, Anrufliste, Signal und WhatsApp, einzeln ein- und ausschaltbar. Scheitert ein Modul, werden die übrigen trotzdem gesichert.
+- **SMS und Anrufliste:** nach Jahren sichern und wiederherstellen.
 - **Abgleich:** Automatische Backups ergänzen nur neue Einträge, „Jetzt sichern“ gleicht vollständig ab. Signal-Backups werden schnell über Anzahl und Größe verglichen.
 - **Sichere Übertragung:** Neue Daten werden zuerst temporär hochgeladen und geprüft, erst dann ersetzen sie die vorhandene Sicherung. Bei Fehlern bleibt das alte Backup erhalten.
-- **Wiederherstellung:** Ein Assistent führt durch die Schritte. Du wählst zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“, mit Fortschritt und Ergebnis.
+- **Wiederherstellung:** Ein Assistent führt durch die Schritte. Bei SMS und Anrufliste werden nur fehlende Einträge ergänzt. Bei Signal und WhatsApp wählst du zwischen „Nur fehlende Einträge“ und „Vollständiger Ersatz“.
 - **Übersicht und Protokoll:** Berechtigungen, NAS-Verbindung und letztes Backup auf einen Blick, alle Vorgänge als Protokoll (als Textdatei speicherbar).
 
 ## Screenshots

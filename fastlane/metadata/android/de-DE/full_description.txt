@@ -13,7 +13,7 @@
 <li>Automatisches Backup: täglich zur gewählten Uhrzeit, energiesparend oder zeitgenau, optional nur während des Ladens</li>
 <li>Messenger-Backup: SMS, Signal und weitere Messenger wie WhatsApp als Module, einzeln ein- und ausschaltbar</li>
 <li>Anrufliste sichern und wiederherstellen</li>
-<li>Fortlaufendes Backup: auf Wunsch nur neue Einträge ergänzen</li>
+<li>Automatische Backups ergänzen nur neue Einträge, „Jetzt sichern“ gleicht vollständig ab</li>
 <li>Wiederherstellung per Assistent: nur fehlende Einträge ergänzen oder vollständig ersetzen, mit Fortschritt und Ergebnis</li>
 <li>Übersicht über Berechtigungen, NAS-Verbindung und letztes Backup</li>
 <li>Protokoll aller Vorgänge, als Textdatei speicherbar</li>
@@ -24,5 +24,8 @@
 <li>Android 16 oder neuer</li>
 <li>Synology NAS mit DSM und File Station, erreichbar per HTTPS</li>
 </ul>
+
+<b>FOSS</b>
+SynoCourier ist freie, quelloffene Software unter der EUPL-1.2. Quellcode: https://github.com/Chialya/SynoCourier
 
 SynoCourier ist ein privat entwickeltes Projekt und wird ohne Gewähr bereitgestellt. Prüfe regelmäßig, ob Sicherungen erfolgreich erstellt wurden.

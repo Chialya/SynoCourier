@@ -36,7 +36,7 @@ internal fun AboutPage(appVersion: String) {
             Text("Zweck", style = MaterialTheme.typography.titleMedium)
             Text("SynoCourier dient dazu Anruflisten, SMS und Messenger-Backup auf ein eigenes Synology NAS zu sichern.")
             Text("Entwicklung", style = MaterialTheme.typography.titleMedium)
-            Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt.")
+            Text("SynoCourier ist ein eigenständiges und privat entwickeltes Projekt. Die App ist FOSS (freie, quelloffene Software) unter der EUPL-1.2.")
             Text("Datenschutz und Sicherheit", style = MaterialTheme.typography.titleMedium)
             Text("Die Zugangsdaten werden verschlüsselt auf dem Android-Gerät gespeichert. Die Sicherungsdaten werden an das konfigurierte NAS per HTTPS übertragen.")
             Text("Die App verzichtet auf Werbung, Tracker und externe Inhalte. Sie verbindet sich nur mit dem eigenen NAS und verwendet ausschließlich Open-Source-Bibliotheken.")

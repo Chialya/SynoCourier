@@ -60,6 +60,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".backup.SmsAppReminderDismissedReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".backup.ScheduleEventsReceiver"
             android:exported="true">
             <intent-filter>

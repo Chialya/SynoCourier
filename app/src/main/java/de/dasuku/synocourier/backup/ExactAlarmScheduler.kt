@@ -67,6 +67,8 @@ class ScheduleEventsReceiver : BroadcastReceiver() {
         SchedulerEventExecutor.execute {
             try {
                 FlowLog.event(app, "ZEITPLAN", "Systemereignis: ${action.substringAfterLast('.')}")
+                // Nach einem Geräteneustart sind alle Benachrichtigungen weg.
+                runCatching { SmsAppReminder.check(app) }
                 runCatching { BackupScheduler.reschedule(app) }
             } finally {
                 pending.finish()

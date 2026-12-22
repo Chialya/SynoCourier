@@ -137,7 +137,6 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.BackupScheduler
 import de.dasuku.synocourier.backup.BackupWorker
 import de.dasuku.synocourier.backup.RunCoordinator
-import de.dasuku.synocourier.backup.SmsAppReminder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -181,28 +180,14 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
     return true
 }
 
-/**
- * true beim ersten Aufbau einer Ansicht nach App-Start oder erneutem Öffnen; false, wenn Android
- * sie nur neu aufbaut (z. B. Drehen).
- */
-@Composable
-internal fun isFreshlyOpened(): Boolean {
-    var processId by rememberSaveable { mutableStateOf(0) }
-    return remember {
-        val current = android.os.Process.myPid()
-        (processId != current).also { processId = current }
-    }
-}
-
-/** Gemerkter Stand der SMS-Wiederherstellung (Seite 4 oder 7). */
+/** Gemerktes Ergebnis der SMS-Wiederherstellung (Seite 7). */
 internal class SavedRestoreState(
-    val step: Int,
     val backups: List<RestoreItem>,
     val success: Boolean,
     val resultText: String
 ) {
     fun toJson(): String = org.json.JSONObject()
-        .put("step", step)
+        .put("step", 6)
         .put("success", success)
         .put("text", resultText)
         .put("backups", org.json.JSONArray(backups.map { item ->
@@ -215,13 +200,11 @@ internal class SavedRestoreState(
         .toString()
 }
 
-/** Ergebnis (Seite 7) immer, Seite 4 nur, wenn SynoCourier noch Standard-SMS-App ist. */
 internal fun savedRestoreState(context: Context): SavedRestoreState? {
     val json = AppSettings.restoreState(context)
         ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return null
-    val step = json.optInt("step")
-    if (step != 3 && step != 6) return null
-    if (step != 6 && !SmsAppReminder.isDefaultSmsApp(context)) return null
+    // Build 380 hat auch frühere Seiten gespeichert; die gelten nicht mehr.
+    if (json.optInt("step") != 6) return null
     val items = json.optJSONArray("backups") ?: return null
     val backups = List(items.length()) { index ->
         val item = items.getJSONObject(index)
@@ -234,7 +217,7 @@ internal fun savedRestoreState(context: Context): SavedRestoreState? {
             year = item.optInt("year").takeIf { it > 0 }
         )
     }
-    return SavedRestoreState(step, backups, json.optBoolean("success"), json.optString("text"))
+    return SavedRestoreState(backups, json.optBoolean("success"), json.optString("text"))
 }
 
 @Composable
@@ -273,15 +256,14 @@ internal fun RestoreWizard(config: BackupConfig?) {
     var restoreStage by remember { mutableStateOf("Vorbereitung …") }
     var restoreCounter by remember { mutableStateOf("") }
     var restoreResultText by rememberSaveable { mutableStateOf("") }
-    val freshlyOpened = isFreshlyOpened()
     remember {
-        if (freshlyOpened) savedRestoreState(context)?.let { state ->
+        savedRestoreState(context)?.let { state ->
             selectedModule = "sms"
             restoreBackups = state.backups
             selectedBackupPaths = state.backups.map { it.path }
             restoreSuccess = state.success
             restoreResultText = state.resultText
-            step = state.step
+            step = 6
         }
         true
     }
@@ -346,14 +328,11 @@ internal fun RestoreWizard(config: BackupConfig?) {
         }
     }
 
-    // SMS: Ab Seite 4 mit SynoCourier als Standard-SMS-App wird der Stand gemerkt. App-Start und Öffnen der
-    // Wiederherstellung führen dann dorthin, auch nach „Zurück“ – bis die SMS-App zurückgestellt ist.
+    // SMS: Seite 7 merken, solange SynoCourier Standard-SMS-App ist (auch über einen Neustart der App).
     val smsAppResetPending = selectedModule == "sms" && restoreSmsRoleGranted
-    LaunchedEffect(step, smsAppResetPending, restoreSmsRoleGranted, selectedBackupPaths) {
-        if (restoreSmsRoleGranted && !(smsAppResetPending && step >= 3)) return@LaunchedEffect
-        val state = if (smsAppResetPending) {
+    LaunchedEffect(step, smsAppResetPending, selectedBackupPaths) {
+        val state = if (smsAppResetPending && step == 6) {
             SavedRestoreState(
-                step = if (step == 6) 6 else 3,
                 backups = restoreBackups.filter { it.path in selectedBackupPaths },
                 success = restoreSuccess,
                 resultText = restoreResultText

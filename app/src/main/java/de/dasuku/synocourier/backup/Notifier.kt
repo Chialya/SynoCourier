@@ -17,6 +17,7 @@ object Notifier {
     private const val CHANNEL_OK = "backup_ok"
     private const val CHANNEL_ERROR = "backup_error"
     private const val CHANNEL_SMS_APP = "sms_app"
+    private const val SMS_APP_SILENT_GROUP = "sms_app_silent"
     private const val NOTIFICATION_ID = 4101
     private const val STALE_NOTIFICATION_ID = 4102
     private const val RIGHTS_NOTIFICATION_ID = 4103
@@ -65,15 +66,30 @@ object Notifier {
         post(context, STALE_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Kein aktuelles Backup", message)
     }
 
-    /** Solange SynoCourier Standard-SMS-App ist ([SmsAppReminder]); Antippen öffnet die Android-Seite „Standard-Apps“. */
-    fun showResetSmsApp(context: Context) = post(
+    /** Solange SynoCourier Standard-SMS-App ist ([SmsAppReminder]); Antippen öffnet die Android-Seite „Standard-Apps“. Kommt nach dem Wegwischen sofort lautlos wieder. */
+    fun showResetSmsApp(context: Context, silent: Boolean = false) = post(
         context,
         SMS_APP_NOTIFICATION_ID,
         CHANNEL_SMS_APP,
         "SynoCourier: Standard-SMS-App zurückstellen",
         "SynoCourier ist noch die Standard-SMS-App. Hier tippen und wieder deine vorherige SMS-App auswählen. Bis dahin gehen eingehende MMS verloren.",
         Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-    )
+    ) {
+        setOngoing(true)
+        setAutoCancel(false)
+        // Noch sichtbare Benachrichtigung nur aktualisieren, nicht erneut melden.
+        setOnlyAlertOnce(true)
+        setDeleteIntent(
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                Intent(context, SmsAppReminderDismissedReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        // Einzelne Benachrichtigung einer Gruppe, die nur über ihre (nicht vorhandene) Zusammenfassung meldet = lautlos.
+        if (silent) setGroup(SMS_APP_SILENT_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+    }
 
     fun cancelResetSmsApp(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(SMS_APP_NOTIFICATION_ID)
@@ -85,7 +101,8 @@ object Notifier {
         channel: String,
         title: String,
         message: String,
-        target: Intent = Intent(context, MainActivity::class.java)
+        target: Intent = Intent(context, MainActivity::class.java),
+        customize: Notification.Builder.() -> Unit = {}
     ) {
         if (!Requirements.isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) return
 
@@ -103,8 +120,7 @@ object Notifier {
             .setStyle(Notification.BigTextStyle().bigText(message))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            // Noch sichtbare Benachrichtigung nur aktualisieren, nicht erneut melden.
-            .setOnlyAlertOnce(id == SMS_APP_NOTIFICATION_ID)
+            .apply(customize)
             .build()
 
         context.getSystemService(NotificationManager::class.java).notify(id, notification)

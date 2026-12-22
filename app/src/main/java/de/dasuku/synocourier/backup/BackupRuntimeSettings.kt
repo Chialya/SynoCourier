@@ -25,7 +25,7 @@ object BackupRuntimeSettings {
     private const val PREFS = "backup_runtime"
     private const val KEY_AUTO_ENABLED = "auto_enabled"
     private const val KEY_AUTO_SUSPENDED = "auto_suspended"
-    private const val KEY_SCHEDULE_TOGGLE = "schedule_toggle"
+    private const val KEY_HANDLED_RUN = "handled_run_id"
     private const val KEY_LAST_RUN_AT = "last_run_at"
     private const val KEY_PLANNED_AT = "planned_at"
     private const val KEY_LAST_RUN_OK = "last_run_ok"
@@ -184,11 +184,11 @@ object BackupRuntimeSettings {
                 context, de.dasuku.synocourier.settings.AppSettings.NasTargetState.CONFIRMED
             ) == de.dasuku.synocourier.settings.AppSettings.NasTargetState.CONFIRMED
 
-    fun scheduleToggle(context: Context): Int =
-        prefs(context).getInt(KEY_SCHEDULE_TOGGLE, 0)
+    /** Zuletzt vollständig abgearbeiteter geplanter Lauf (WorkManager-ID); verhindert eine zweite Ausführung. */
+    fun handledRunId(context: Context): String = prefs(context).getString(KEY_HANDLED_RUN, "").orEmpty()
 
-    fun setScheduleToggle(context: Context, value: Int) {
-        prefs(context).edit().putInt(KEY_SCHEDULE_TOGGLE, value).apply()
+    fun setHandledRunId(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_HANDLED_RUN, id).commit()
     }
 
     /**

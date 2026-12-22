@@ -34,8 +34,8 @@ object BackupManager {
     ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
             val running = RunCoordinator.running() ?: "Ein anderer Vorgang"
-            // Läuft bereits ein Backup, entfällt dieser Lauf. Läuft eine Wiederherstellung,
-            // wird ein geplanter Lauf später wiederholt (retryable), statt den Tag auszulassen.
+            // Läuft bereits ein Backup, entfällt dieser Lauf. Bei einer Wiederherstellung
+            // versucht es ein geplanter Lauf nach 5 s noch einmal (retryable).
             return if (running == RunCoordinator.BACKUP) {
                 Outcome(false, false, true, "Ein anderes Backup läuft bereits.")
             } else {
@@ -68,7 +68,7 @@ object BackupManager {
 
             deleteContents(exportDirectory)
             if (!exportDirectory.isDirectory && !exportDirectory.mkdirs()) {
-                return Outcome(false, false, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
+                return Outcome(false, true, false, "Temporäres Exportverzeichnis konnte nicht angelegt werden.")
             }
 
             val continuousBackup = !fullSync
@@ -121,16 +121,16 @@ object BackupManager {
             return Outcome(false, false, false, "Backup abgebrochen.", cancelled = true)
         } catch (e: SecurityException) {
             BackupLog.failure(appContext, "ANDROID", e)
-            return Outcome(false, false, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
+            return Outcome(false, true, false, "Android hat den Zugriff auf SMS oder Anrufliste verweigert.")
         } catch (e: NasException) {
             BackupLog.failure(appContext, "NAS", e)
             return Outcome(false, e.retryable, false, e.message ?: "NAS-Kommunikation fehlgeschlagen.")
         } catch (e: IOException) {
             BackupLog.failure(appContext, "DATEISYSTEM", e)
-            return Outcome(false, false, false, "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}.")
+            return Outcome(false, true, false, "Export fehlgeschlagen: ${e.message ?: "Dateifehler"}.")
         } catch (e: Exception) {
             BackupLog.failure(appContext, "BACKUP", e)
-            return Outcome(false, false, false, "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}.")
+            return Outcome(false, true, false, "Backup fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}.")
         } finally {
             BackupLog.event(appContext, "BACKUP", "Vorgang beendet; Gesamtdauer ${elapsedMs(backupStarted)} ms")
             client?.logoutQuietly()

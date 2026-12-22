@@ -14,6 +14,8 @@ object WhatsAppModule : BackupModule {
 
     /** Ein geplanter Nachlauf gilt so lange als offen (danach zählt „WhatsApp schreibt“ wieder als erster Versuch). */
     private const val RETRY_VALID_MS = 30 * 60_000L
+    /** Vorher ist es noch derselbe Lauf (zweiter Versuch nach 5 s), nicht der Nachlauf. */
+    private const val RETRY_MIN_AGE_MS = 4 * 60_000L
 
     override fun isEnabled(context: Context): Boolean = AppSettings.isWhatsAppEnabled(context)
 
@@ -27,7 +29,7 @@ object WhatsAppModule : BackupModule {
             // WhatsApp schreibt gerade: WhatsApp auslassen (übrige Module sind bereits gesichert),
             // genau ein Nachlauf nach 5 Minuten; schreibt WhatsApp dann noch immer, Fehlermeldung.
             val scheduledAt = AppSettings.whatsappRetryScheduledAt(app)
-            val isRetry = scheduledAt > 0L && System.currentTimeMillis() - scheduledAt < RETRY_VALID_MS
+            val isRetry = scheduledAt > 0L && System.currentTimeMillis() - scheduledAt in RETRY_MIN_AGE_MS until RETRY_VALID_MS
             if (isRetry) {
                 AppSettings.setWhatsAppRetryScheduledAt(app, 0L)
                 throw NasException("WhatsApp schreibt auch nach 5 Minuten noch eine Sicherung. WhatsApp wurde nicht gesichert – bitte später „Jetzt sichern“.", false)

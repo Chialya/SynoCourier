@@ -38,7 +38,7 @@ object ExactAlarmScheduler {
     }
 }
 
-/** Empfängt den Exaktzeit-Wecker und startet den geplanten Lauf über den BackupWorker. */
+/** Empfängt den Exaktzeit-Wecker und meldet den erreichten Termin an den [BackupScheduler]. */
 class ExactAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ExactAlarmScheduler.ACTION_EXACT_BACKUP) return
@@ -48,7 +48,7 @@ class ExactAlarmReceiver : BroadcastReceiver() {
         ExactAlarmScheduler.cancel(app)
         SchedulerEventExecutor.execute {
             try {
-                runCatching { BackupScheduler.runExactAlarmNow(app) }
+                runCatching { BackupScheduler.onPlannedTime(app) }
                     .onFailure { FlowLog.event(app, "ZEITPLAN", "Exaktzeit-Start fehlgeschlagen: ${it.message}") }
             } finally {
                 pending.finish()

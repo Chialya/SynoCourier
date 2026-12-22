@@ -768,6 +768,28 @@ private fun BackupScreen() {
         }
     }
 
+    fun showPlanningFailed() {
+        android.widget.Toast.makeText(
+            context,
+            "Termin konnte nicht geplant werden. Automatisches Backup wurde ausgeschaltet.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+
+    /** Geänderte Zeitplan-Einstellung übernehmen; betrifft nur geplante, nie laufende Backups. */
+    fun replanBackup() {
+        scope.launch {
+            scheduleBusy = true
+            try {
+                val planned = withContext(Dispatchers.IO) { BackupScheduler.reschedule(context) }
+                dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
+                if (!planned) showPlanningFailed()
+            } finally {
+                scheduleBusy = false
+            }
+        }
+    }
+
     fun saveScheduleConfig(): BackupConfig {
         val config = savedConfig ?: validatedConfig().also {
             securityText = CredentialVault.save(context, it)
@@ -1433,8 +1455,8 @@ private fun BackupScreen() {
                                 try {
                                     if (enabled) {
                                         saveScheduleConfig()
-                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                        dailyEnabled = true
+                                        dailyEnabled = withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
+                                        if (!dailyEnabled) showPlanningFailed()
                                     } else {
                                         withContext(Dispatchers.IO) { BackupScheduler.cancel(context) }
                                         dailyEnabled = false
@@ -1470,20 +1492,8 @@ private fun BackupScreen() {
                                     { _, selectedHour, selectedMinute ->
                                         hourText = selectedHour.toString()
                                         minuteText = selectedMinute.toString().padStart(2, '0')
-                                        if (dailyEnabled) {
-                                            scope.launch {
-                                                scheduleBusy = true
-                                                try {
-                                                    saveScheduleConfig()
-                                                    withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                                } catch (_: Exception) {
-                                                } finally {
-                                                    scheduleBusy = false
-                                                }
-                                            }
-                                        } else {
-                                            saveScheduleOnly()
-                                        }
+                                        saveScheduleOnly()
+                                        if (dailyEnabled) replanBackup()
                                     },
                                     hour,
                                     minute,
@@ -1509,20 +1519,8 @@ private fun BackupScreen() {
                         onCheckedChange = {
                             requireCharging = it
                             FlowLog.event(context, "EINSTELLUNG", "Nur beim Laden ausführen: ${if (it) "an" else "aus"}")
-                            if (dailyEnabled) {
-                                scope.launch {
-                                    scheduleBusy = true
-                                    try {
-                                        saveScheduleConfig()
-                                        withContext(Dispatchers.IO) { BackupScheduler.scheduleDaily(context) }
-                                    } catch (e: Exception) {
-                                    } finally {
-                                        scheduleBusy = false
-                                    }
-                                }
-                            } else {
-                                saveScheduleOnly()
-                            }
+                            saveScheduleOnly()
+                            if (dailyEnabled) replanBackup()
                         }
                     )
                 }
@@ -1537,7 +1535,7 @@ private fun BackupScreen() {
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Energiesparend (WorkManager)")
                             AppSettings.setExecutionMode(context, AppSettings.MODE_WORK)
                             // Zeitplan sofort auf den gewählten Mechanismus umstellen (WorkManager ↔ AlarmManager).
-                            scope.launch(Dispatchers.IO) { runCatching { BackupScheduler.reschedule(context) } }
+                            replanBackup()
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == AppSettings.MODE_WORK) Color(0xFFE4EAD9) else Color(0xFFECE1CE)
@@ -1562,7 +1560,7 @@ private fun BackupScreen() {
                             FlowLog.event(context, "EINSTELLUNG", "Ausführungsmodus: Exaktzeit")
                             AppSettings.setExecutionMode(context, AppSettings.MODE_EXACT)
                             // Zeitplan sofort auf den gewählten Mechanismus umstellen (WorkManager ↔ AlarmManager).
-                            scope.launch(Dispatchers.IO) { runCatching { BackupScheduler.reschedule(context) } }
+                            replanBackup()
                         },
                         colors = CardDefaults.cardColors(
                             containerColor = if (backupExecutionMode == AppSettings.MODE_EXACT && !exactAlarmPermissionGranted) Color(0xFFFCE4E4) else if (backupExecutionMode == AppSettings.MODE_EXACT) Color(0xFFE4EAD9) else Color(0xFFECE1CE)

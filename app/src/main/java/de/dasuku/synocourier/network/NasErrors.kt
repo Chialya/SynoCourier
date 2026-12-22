@@ -20,14 +20,16 @@ object NasErrors {
     fun isRetryable(code: Int, login: Boolean): Boolean =
         code in SESSION_LOST || (!login && code in setOf(402, 421, 599, 1800, 1801, 1803))
 
-    fun loginMessage(code: Int): String = when (code) {
+    fun loginMessage(code: Int): String = "Anmeldung am NAS nicht möglich: " + loginReason(code)
+
+    private fun loginReason(code: Int): String = when (code) {
         400 -> "Benutzername oder Passwort falsch. Nach mehreren Fehlversuchen kann auch das Konto vorübergehend gesperrt sein. (400)"
         401 -> "Das NAS-Konto ist deaktiviert. (401)"
         402 -> "Das NAS-Konto darf sich hier nicht anmelden. Bitte im NAS die Berechtigung für File Station prüfen. (402)"
         403, 404, 406 -> "Das NAS verlangt eine 2-Faktor-Anmeldung. Bitte ein NAS-Konto ohne 2-Faktor-Anmeldung verwenden. ($code)"
         407 -> "Das NAS hat diese IP-Adresse nach zu vielen Fehlversuchen gesperrt. Bitte später erneut versuchen oder die Sperre im NAS unter Systemsteuerung › Sicherheit aufheben. (407)"
         408, 409, 410 -> "Das Passwort ist abgelaufen oder muss geändert werden. Bitte im Browser am NAS anmelden und ein neues festlegen. ($code)"
-        else -> "Anmeldung am NAS fehlgeschlagen. (NAS-Fehler $code)"
+        else -> "Unbekannter Grund. (NAS-Fehler $code)"
     }
 
     /**
@@ -42,7 +44,7 @@ object NasErrors {
             105, 407 -> "Das NAS-Konto hat keine Berechtigung${place?.let { " für $it" }.orEmpty()} ($operation). ($code)"
             402 -> "Das NAS ist gerade überlastet. Bitte später erneut versuchen. (402)"
             408 -> when {
-                isTarget -> "Der Zielordner $place wurde auf dem NAS nicht gefunden. Bitte den Zielordner neu auswählen. (408)"
+                isTarget -> "Der Zielordner $place wurde auf dem NAS nicht gefunden. Bitte den Zielordner überprüfen. (408)"
                 place == null -> "Datei oder Ordner wurde auf dem NAS nicht gefunden ($operation). (408)"
                 isFolder -> "Der Ordner $place wurde auf dem NAS nicht gefunden. (408)"
                 else -> "$place wurde auf dem NAS nicht gefunden. (408)"

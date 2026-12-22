@@ -18,7 +18,7 @@ class NasErrorsTest {
     @Test
     fun fehlenderOrdnerWirdBenannt() {
         assertTrue(file(408).contains("Der Ordner „/home/phonebackup“ wurde auf dem NAS nicht gefunden"))
-        assertTrue(file(408, isTarget = true).contains("Zielordner neu auswählen"))
+        assertTrue(file(408, isTarget = true).contains("Zielordner überprüfen"))
         assertTrue(NasErrors.loginMessage(408).contains("Passwort"))
     }
 

@@ -36,7 +36,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 ## Seite „Verbindungen“
 - Gespeichert, aber noch nie getestet (`connectionTestAt == 0`): „Bitte Verbindung testen“ rot, Button „Testen“ mit Schimmer (`ShimmerText`, Lichtstreifen links → rechts, 2,6 s, wie Shade „Aktivieren“); nach dem ersten Test (egal ob ok) kein Schimmer.
 - Nach jedem Test ist „Testen“ 5 s gesperrt (Countdown im Button), damit das NAS nicht wegen zu vieler Versuche sperrt.
-- NAS-Fehlermeldungen in Klartext mit Pfad (`network/NasErrors.kt`), Fehlernummer nur in Klammern am Ende. Das Passwort wird nur bei Anmeldefehlern erwähnt (gleiche Nummern bedeuten dort anderes). Fehlender Zielordner: Meldung „neu auswählen“, nie automatisch anlegen (auch nicht durch den Log-Upload).
+- NAS-Fehlermeldungen in Klartext mit Pfad (`network/NasErrors.kt`), Fehlernummer nur in Klammern am Ende. Das Passwort wird nur bei Anmeldefehlern erwähnt (gleiche Nummern bedeuten dort anderes). Fehlender Zielordner: Meldung „Bitte den Zielordner überprüfen“, nie automatisch anlegen (auch nicht durch den Log-Upload).
 - Abgelaufene Sitzung (106/107/119): eine automatische Neuanmeldung je Verbindung. Nach gescheiterter Anmeldung kein weiterer Anmeldeversuch durch den Log-Upload.
 
 ## Backup-Seite

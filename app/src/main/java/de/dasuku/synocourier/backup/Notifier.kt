@@ -46,7 +46,7 @@ object Notifier {
     /** Im Hintergrund festgestellt, dass erforderliche Rechte fehlen. */
     fun showRights(context: Context, message: String) {
         if (!AppSettings.notifyRights(context)) return
-        post(context, RIGHTS_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Rechte prüfen", message)
+        post(context, RIGHTS_NOTIFICATION_ID, CHANNEL_ERROR, "SynoCourier: Erforderliche Rechte fehlen", message)
     }
 
     fun cancelRights(context: Context) {

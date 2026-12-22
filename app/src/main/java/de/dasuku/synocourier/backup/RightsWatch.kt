@@ -42,7 +42,7 @@ object RightsWatch {
         val message = if (missing) {
             "Erforderliche Rechte fehlen. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen."
         } else {
-            "Mobile-Hintergrunddaten sind blockiert. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen."
+            "Erforderliches Recht fehlt: Mobile-Hintergrunddaten. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen."
         }
         FlowLog.event(app, "WARNUNG", "$message (im Hintergrund festgestellt)")
         Notifier.showRights(app, message)

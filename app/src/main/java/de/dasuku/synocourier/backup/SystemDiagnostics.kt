@@ -25,10 +25,10 @@ object SystemDiagnostics {
             val pm = app.getSystemService(PowerManager::class.java)
             if (pm != null) {
                 parts += "Doze=${pm.isDeviceIdleMode}"
-                parts += "LeichterDoze=${pm.isDeviceLightIdleMode}"
+                if (Build.VERSION.SDK_INT >= 33) parts += "LeichterDoze=${pm.isDeviceLightIdleMode}"
                 parts += "Display=${if (pm.isInteractive) "an" else "aus"}"
                 parts += "Energiesparmodus=${pm.isPowerSaveMode}"
-                parts += "LowPowerStandby=${runCatching { pm.isLowPowerStandbyEnabled }.getOrNull()}"
+                if (Build.VERSION.SDK_INT >= 33) parts += "LowPowerStandby=${runCatching { pm.isLowPowerStandbyEnabled }.getOrNull()}"
                 parts += "AkkuOptimierungIgnoriert=${pm.isIgnoringBatteryOptimizations(app.packageName)}"
             }
         }
@@ -55,7 +55,12 @@ object SystemDiagnostics {
             parts += "Datensparmodus=${cm?.restrictBackgroundStatus}"
         }
         runCatching {
-            val installer = app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
+            val installer = if (Build.VERSION.SDK_INT >= 30) {
+                app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                app.packageManager.getInstallerPackageName(app.packageName)
+            }
             parts += "Installer=${installer ?: "unbekannt"}"
         }
         parts += "Build=${if ((app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) "Debug" else "Release"}"

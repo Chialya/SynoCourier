@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "de.dasuku.synocourier"
-        minSdk = 33
+        minSdk = 29
         targetSdk = 37
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("APP_VERSION_NAME") ?: "Build 1 (dev)"

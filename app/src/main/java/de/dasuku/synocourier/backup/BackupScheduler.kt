@@ -1,6 +1,7 @@
 package de.dasuku.synocourier.backup
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -25,6 +26,9 @@ import java.util.concurrent.TimeUnit
  * Zum Termin wird zuerst der nächste geplant, dann geprüft und gestartet – oder übersprungen.
  */
 object BackupScheduler {
+    /** Vor Android 12 (API 31) verlangt WorkManager dafür einen Vordergrunddienst; ohne ihn bricht der Auftrag ab. */
+    private val EXPEDITED_SUPPORTED = Build.VERSION.SDK_INT >= 31
+
     private val planNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
     private const val FOLLOW_UP_NAME = "synocourier-backup-follow-up"
@@ -130,7 +134,7 @@ object BackupScheduler {
      */
     fun runNow(context: Context) {
         val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .apply { if (EXPEDITED_SUPPORTED) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .setInputData(Data.Builder().putBoolean(BackupWorker.KEY_SCHEDULED, false).build())
             .build()
         WorkManager.getInstance(context.applicationContext)
@@ -272,7 +276,7 @@ object BackupScheduler {
                     .putLong(BackupWorker.KEY_PLANNED_AT, plannedAt)
                     .build()
             )
-        if (AppSettings.isExactMode(app)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        if (EXPEDITED_SUPPORTED && AppSettings.isExactMode(app)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         val policy = if (isRunning(manager, RUN_NAME)) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
         manager.enqueueUniqueWork(RUN_NAME, policy, builder.build()).result.get()
     }

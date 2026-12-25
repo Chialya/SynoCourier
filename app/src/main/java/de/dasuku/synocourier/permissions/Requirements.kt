@@ -2,7 +2,6 @@ package de.dasuku.synocourier.permissions
 
 import android.Manifest
 import android.app.ActivityManager
-import android.app.AlarmManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -11,6 +10,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
+import de.dasuku.synocourier.backup.ExactAlarmScheduler
 import de.dasuku.synocourier.settings.AppSettings
 import java.util.concurrent.TimeUnit
 
@@ -88,7 +88,7 @@ object Requirements {
             writeCallLog = isGranted(app, Manifest.permission.WRITE_CALL_LOG),
             notifications = isGranted(app, Manifest.permission.POST_NOTIFICATIONS),
             localNetwork = Build.VERSION.SDK_INT < 37 || isGranted(app, LOCAL_NETWORK),
-            exactAlarm = app.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true,
+            exactAlarm = ExactAlarmScheduler.canSchedule(app),
             defaultSmsApp = app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_SMS) == true
         )
     }

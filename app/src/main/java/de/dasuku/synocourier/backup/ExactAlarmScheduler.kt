@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import java.util.concurrent.Executors
 
 /** Exaktzeit-Modus: täglicher Wecker über AlarmManager, ausgelöst im Doze-Modus erlaubt. */
@@ -12,8 +13,10 @@ object ExactAlarmScheduler {
     private const val REQUEST_CODE = 4711
     const val ACTION_EXACT_BACKUP = "de.dasuku.synocourier.action.EXACT_BACKUP"
 
+    /** Vor Android 12 (API 31) sind exakte Wecker ohne Freigabe erlaubt. */
     fun canSchedule(context: Context): Boolean =
-        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+        Build.VERSION.SDK_INT < 31 ||
+            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
     fun set(context: Context, triggerAtMillis: Long) {
         val manager = context.getSystemService(AlarmManager::class.java)

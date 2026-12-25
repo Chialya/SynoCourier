@@ -44,7 +44,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     val runtimePermissions = buildList {
         add(Manifest.permission.READ_SMS)
         add(Manifest.permission.READ_CALL_LOG)
-        add(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
             if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
     }.toTypedArray()
     var requestedRuntimePermissions by mutableStateOf(

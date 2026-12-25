@@ -248,9 +248,9 @@ object SnapshotExporter {
             .put("date", requiredLong(cursor, "date"))
             .put("type", requiredLong(cursor, "type"))
             .put("duration", requiredLong(cursor, "duration"))
-            .put("subject", nullableCursorValue(cursor, "subject"))
+            .put("subject", nullableTextCursorValue(cursor, "subject"))
             .put("subscription_id", nullableNumericCursorValue(cursor, "subscription_id"))
-            .put("phone_account_address", nullableCursorValue(cursor, "phone_account_address"))
+            .put("phone_account_address", nullableTextCursorValue(cursor, "phone_account_address"))
             .put("block_reason", nullableNumericCursorValue(cursor, "block_reason"))
     }
 
@@ -272,10 +272,11 @@ object SnapshotExporter {
         return cursor.getLong(index)
     }
 
-    private fun nullableCursorValue(cursor: Cursor, column: String): Any {
+    /** Immer Text: Backup-Abgleich und Wiederherstellung lehnen andere Typen in diesen Feldern ab. */
+    private fun nullableTextCursorValue(cursor: Cursor, column: String): Any {
         val index = cursor.getColumnIndex(column)
         if (index < 0 || cursor.isNull(index)) return JSONObject.NULL
-        return cursorJsonValue(cursor, index)
+        return cursorJsonValue(cursor, index).toString()
     }
 
     private fun nullableNumericCursorValue(cursor: Cursor, column: String): Any {
@@ -284,9 +285,10 @@ object SnapshotExporter {
         return when (cursor.getType(index)) {
             Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
             Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
-            Cursor.FIELD_TYPE_STRING -> cursor.getString(index)?.trim()?.toLongOrNull()
-                ?: throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
-            else -> throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
+            // Samsung (Android 10) liefert z. B. als subscription_id einen Text, der keine Zahl ist. Beide Felder sind
+            // optional (die SIM-Kennung gilt nur auf dem Ursprungsgerät), daher leer statt Abbruch.
+            Cursor.FIELD_TYPE_STRING -> cursor.getString(index)?.trim()?.toLongOrNull() ?: JSONObject.NULL
+            else -> JSONObject.NULL
         }
     }
 

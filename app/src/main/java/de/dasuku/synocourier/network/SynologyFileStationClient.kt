@@ -1,6 +1,7 @@
 package de.dasuku.synocourier.network
 
 import de.dasuku.synocourier.backup.BackupLog
+import de.dasuku.synocourier.backup.RunConditions
 
 import android.content.Context
 import android.util.Log
@@ -45,7 +46,7 @@ import de.dasuku.synocourier.tr
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
  * dateibasierter Streaming-Upload und anschließende serverseitige Größenkontrolle.
  */
-class SynologyFileStationClient(private val context: Context, private val config: BackupConfig, timeoutMs: Int? = null) {
+class SynologyFileStationClient(private val context: Context, private val config: BackupConfig, timeoutMs: Int? = null, wifiOnly: Boolean = false) {
     private val deadlineNanos = timeoutMs?.let { System.nanoTime() + it.toLong() * 1_000_000L }
     private val endpoint = URI(config.nasUrl.trim())
     private val host = endpoint.host
@@ -61,6 +62,12 @@ class SynologyFileStationClient(private val context: Context, private val config
         .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
         .writeTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
         .apply {
+            if (wifiOnly) {
+                addInterceptor { chain ->
+                    if (!RunConditions.usesWifi(context)) throw IOException(tr(R.string.keine_wlan_verbindung))
+                    chain.proceed(chain.request())
+                }
+            }
             pinnedTls?.let { sslSocketFactory(it.socketFactory, it.trustManager) }
             if (acceptSelfSignedCertificates) {
                 hostnameVerifier(javax.net.ssl.HostnameVerifier { _, _ -> true })

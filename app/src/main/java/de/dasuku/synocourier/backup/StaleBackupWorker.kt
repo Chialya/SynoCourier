@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import de.dasuku.synocourier.security.CredentialVault
+import de.dasuku.synocourier.settings.AppSettings
 import java.util.concurrent.TimeUnit
 import de.dasuku.synocourier.R
 import de.dasuku.synocourier.tr
@@ -38,7 +39,7 @@ class StaleBackupWorker(context: Context, params: WorkerParameters) : Worker(con
         BackupRuntimeSettings.setStaleWarnedAt(app, now)
         FlowLog.event(app, "WARNUNG", "Seit $days Tagen kein erfolgreiches Backup. Benachrichtigung gesendet.")
         Notifier.showStale(app, tr(R.string.seit_tagen_kein_erfolgreiches_backup_bitte, days))
-        runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it) }
+        runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it, AppSettings.schedule(app).wifiOnly) }
         return Result.success()
     }
 

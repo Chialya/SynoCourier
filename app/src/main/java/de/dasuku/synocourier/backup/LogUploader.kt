@@ -12,7 +12,7 @@ import java.util.UUID
  * Nur aus Hintergrund-Threads aufrufen. Ein Fehler hier ändert nichts am Backup-Ergebnis.
  */
 object LogUploader {
-    fun upload(context: Context, config: BackupConfig) {
+    fun upload(context: Context, config: BackupConfig, wifiOnly: Boolean) {
         val app = context.applicationContext
         val dir = File(app.cacheDir, "log-upload")
         runCatching {
@@ -24,7 +24,7 @@ object LogUploader {
                 File(dir, "${name}_Backup.txt").apply { writeText(BackupLog.read(app), Charsets.UTF_8) }
             )
             val remote = BackupManager.normalizeBasePath(config.targetPath) + "/Logs"
-            val client = SynologyFileStationClient(app, config, timeoutMs = 30_000)
+            val client = SynologyFileStationClient(app, config, timeoutMs = 30_000, wifiOnly = wifiOnly)
             try {
                 client.login()
                 // Der Upload legt fehlende Ordner an; ein fehlender Zielordner darf so nicht neu entstehen.

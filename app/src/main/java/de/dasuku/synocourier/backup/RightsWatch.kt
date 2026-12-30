@@ -1,15 +1,13 @@
 package de.dasuku.synocourier.backup
 
-import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
 import java.util.concurrent.TimeUnit
 import de.dasuku.synocourier.R
 import de.dasuku.synocourier.tr
 
 /**
- * Stellt im Hintergrund fest, ob inzwischen erforderliche Rechte fehlen (inkl. blockierter
- * mobiler Hintergrunddaten) und meldet das einmal je Änderung. Ist die App sichtbar, wird nur
+ * Stellt im Hintergrund fest, ob inzwischen erforderliche Rechte fehlen, und meldet das einmal je
+ * Änderung (gesperrte mobile Daten meldet der wartende Lauf im [BackupScheduler]). Ist die App sichtbar, wird nur
  * der Stand gemerkt, weil der Benutzer ihn dort selbst sieht. Blockiert bis zu 5 s.
  */
 object RightsWatch {
@@ -21,9 +19,7 @@ object RightsWatch {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app) || !BackupRuntimeSettings.hasEnabledBackupModules(app)) return
         val missing = !BackupRuntimeSettings.areRequiredPermissionsGranted(app)
-        val dataBlocked = app.getSystemService(ConnectivityManager::class.java)?.restrictBackgroundStatus ==
-            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-        val problem = listOfNotNull("rights".takeIf { missing }, "data".takeIf { dataBlocked }).joinToString("+")
+        val problem = if (missing) "rights" else ""
 
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val before = p.getString(KEY_PROBLEM, "").orEmpty()
@@ -33,19 +29,13 @@ object RightsWatch {
             Notifier.cancelRights(app)
             return
         }
-        val process = ActivityManager.RunningAppProcessInfo()
-        ActivityManager.getMyMemoryState(process)
-        if (process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
+        if (RunConditions.isInForeground()) return
         // Schwankende Werte sollen nicht mehrmals am Tag melden.
         val now = System.currentTimeMillis()
         if (now - p.getLong(KEY_NOTIFIED_AT, 0L) < TimeUnit.HOURS.toMillis(23)) return
         p.edit().putLong(KEY_NOTIFIED_AT, now).apply()
 
-        val message = if (missing) {
-            tr(R.string.erforderliche_rechte_fehlen_bitte_die_app)
-        } else {
-            tr(R.string.erforderliches_recht_fehlt_mobile)
-        }
+        val message = tr(R.string.erforderliche_rechte_fehlen_bitte_die_app)
         FlowLog.event(app, "WARNUNG", "$message (im Hintergrund festgestellt)")
         Notifier.showRights(app, message)
     }

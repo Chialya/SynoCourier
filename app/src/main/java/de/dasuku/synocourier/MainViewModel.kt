@@ -93,6 +93,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     var hourText by mutableStateOf(initialSchedule.hour.toString())
     var minuteText by mutableStateOf(initialSchedule.minute.toString().padStart(2, '0'))
     var requireCharging by mutableStateOf(initialSchedule.requireCharging)
+    var wifiOnly by mutableStateOf(initialSchedule.wifiOnly)
     var securityText by mutableStateOf(
             runCatching { CredentialVault.securityLevel() }
                 .getOrDefault(tr(R.string.noch_kein_android_keystore_schluessel))
@@ -361,6 +362,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         hourText = "3"
         minuteText = "00"
         requireCharging = false
+        wifiOnly = false
         dailyEnabled = false
         savedConfig = null
         securityText = tr(R.string.noch_nicht_initialisiert)
@@ -410,11 +412,12 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         val schedule = AppSettings.Schedule(
             hour = hourText.toIntOrNull() ?: -1,
             minute = minuteText.toIntOrNull() ?: -1,
-            requireCharging = requireCharging
+            requireCharging = requireCharging,
+            wifiOnly = wifiOnly
         )
         if (AppSettings.schedule(context) != schedule) {
             AppSettings.setSchedule(context, schedule)
-            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}")
+            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}, nur über WLAN=${schedule.wifiOnly}")
         }
     }
 
@@ -427,11 +430,11 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /** Geänderte Zeitplan-Einstellung übernehmen; betrifft nur geplante, nie laufende Backups. */
-    fun replanBackup() {
+    fun replanBackup(networkChanged: Boolean = false) {
         viewModelScope.launch {
             scheduleBusy = true
             try {
-                val planned = withContext(Dispatchers.IO) { BackupScheduler.reschedule(context) }
+                val planned = withContext(Dispatchers.IO) { BackupScheduler.reschedule(context, networkChanged) }
                 dailyEnabled = BackupRuntimeSettings.isAutoEnabled(context)
                 if (!planned) showPlanningFailed()
             } finally {
@@ -448,12 +451,13 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         val schedule = AppSettings.Schedule(
             hour = hourText.toIntOrNull() ?: -1,
             minute = minuteText.toIntOrNull() ?: -1,
-            requireCharging = requireCharging
+            requireCharging = requireCharging,
+            wifiOnly = wifiOnly
         )
         val previous = AppSettings.schedule(context)
         AppSettings.setSchedule(context, schedule)
         if (previous != schedule) {
-            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}")
+            FlowLog.event(context, "EINSTELLUNG", "Zeitplan gespeichert: ${schedule.hour}:${schedule.minute.toString().padStart(2, '0')} Uhr, nur beim Laden=${schedule.requireCharging}, nur über WLAN=${schedule.wifiOnly}")
         }
         return config
     }

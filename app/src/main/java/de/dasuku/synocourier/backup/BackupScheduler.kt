@@ -1,6 +1,8 @@
 package de.dasuku.synocourier.backup
 
 import android.content.Context
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -24,7 +26,7 @@ import de.dasuku.synocourier.tr
  * - Termin: Wecker (Exaktzeit) oder verzögerter [BackupTriggerWorker] (Energiesparend). Nur er wird bei
  *   Einstellungsänderungen ersetzt.
  * - Lauf ([RUN_NAME]): das Backup selbst. Ein laufendes Backup wird von hier nie beendet.
- * Zum Termin wird zuerst der nächste geplant, dann geprüft und gestartet – oder übersprungen.
+ * Zum Termin wird zuerst der nächste geplant, dann der Lauf übergeben. Fehlt das Netz, wartet er bis zum nächsten Termin.
  */
 object BackupScheduler {
     private val planNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
@@ -67,6 +69,7 @@ object BackupScheduler {
         synchronized(planLock) {
             // Inzwischen wieder eingeschaltet: neuen Termin nicht löschen.
             if (BackupRuntimeSettings.isAutoEnabled(app)) return
+            Notifier.cancelWaiting(app)
             ExactAlarmScheduler.cancel(app)
             val manager = WorkManager.getInstance(app)
             (planNames.toList() + RUN_NAME).forEach { cancelUnlessRunning(manager, it) }
@@ -144,14 +147,15 @@ object BackupScheduler {
      * Einmaliger Nachlauf nach 5 Minuten nur für [modules], die beim Backup gerade geschrieben haben.
      * Ein gemeinsamer Auftrag: Zwei gleichzeitige Nachläufe würden sich gegenseitig sperren.
      */
-    fun scheduleFollowUp(context: Context, modules: Collection<String>) {
+    fun scheduleFollowUp(context: Context, modules: Collection<String>, wifiOnly: Boolean) {
         val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
             .setInitialDelay(FolderActivity.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
             // Wie beim geplanten Lauf: Nur mit Netz-Bedingung gewährt Android im Ruhezustand Netzzugriff.
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(networkConstraint(wifiOnly))
             .setInputData(
                 Data.Builder()
                     .putBoolean(BackupWorker.KEY_SCHEDULED, false)
+                    .putBoolean(BackupWorker.KEY_WIFI_ONLY, wifiOnly)
                     .putStringArray(BackupWorker.KEY_FOLLOW_UP_MODULES, modules.toTypedArray())
                     .build()
             )
@@ -248,7 +252,7 @@ object BackupScheduler {
 
     /**
      * Termin erreicht (Wecker oder [BackupTriggerWorker]): nächsten Termin planen, dann das Backup
-     * starten oder bei fehlendem Internet/Ladekabel überspringen. Blockiert; nicht im Main-Thread aufrufen.
+     * starten (ohne Netz wartet es) oder bei fehlendem Ladekabel überspringen. Blockiert; nicht im Main-Thread aufrufen.
      */
     fun onPlannedTime(context: Context) {
         val app = context.applicationContext
@@ -257,21 +261,54 @@ object BackupScheduler {
         FlowLog.event(app, "ZEITPLAN", "Termin erreicht")
         if (!planOrDisable(app)) return
 
-        RunConditions.missing(app, AppSettings.schedule(app).requireCharging)?.let { reason ->
-            val message = tr(R.string.backup_nicht_ausgefuehrt_naechster_versuch, reason)
-            FlowLog.event(app, "ZEITPLAN", message)
-            BackupRuntimeSettings.recordRun(app, false, message)
-            Notifier.show(app, false, message)
+        val schedule = AppSettings.schedule(app)
+        if (schedule.requireCharging && !RunConditions.isPluggedIn(app)) {
+            skipWithoutPower(app)
             return
         }
 
+        val network = RunConditions.settledNetwork(app, schedule.wifiOnly)
+        FlowLog.event(app, "NETZ", "Termin: ${RunConditions.describe(network, schedule.wifiOnly)}")
+        Notifier.cancelWaiting(app)
+        reportWaiting(app, RunConditions.waitingFor(network, schedule.wifiOnly, RunConditions.isInForeground()))
+        enqueueRun(app, plannedAt)
+    }
+
+    /** „Nur während des Ladens“ ohne Ladekabel: Lauf entfällt, nächster Versuch zum nächsten Termin. */
+    fun skipWithoutPower(app: Context) {
+        val message = tr(R.string.backup_nicht_ausgefuehrt_naechster_versuch, tr(R.string.das_ladekabel_ist_nicht_angeschlossen))
+        FlowLog.event(app, "ZEITPLAN", message)
+        BackupRuntimeSettings.recordRun(app, false, message)
+        Notifier.show(app, false, message)
+    }
+
+    /** Protokolliert, worauf der Lauf wartet. Fehlendes WLAN ist bei „Nur über WLAN“ gewollt und wird nicht gemeldet. */
+    fun reportWaiting(app: Context, waiting: RunConditions.Waiting?) {
+        when (waiting) {
+            null -> Unit
+            RunConditions.Waiting.WIFI ->
+                FlowLog.event(app, "ZEITPLAN", "Backup wartet auf WLAN (längstens bis zum nächsten Termin)")
+            RunConditions.Waiting.INTERNET -> {
+                FlowLog.event(app, "ZEITPLAN", "Backup wartet auf eine Internetverbindung (längstens bis zum nächsten Termin)")
+                Notifier.showWaiting(app, tr(R.string.keine_internetverbindung_backup_wartet))
+            }
+            RunConditions.Waiting.MOBILE_BLOCKED -> {
+                FlowLog.event(app, "ZEITPLAN", "Backup wartet: Android sperrt mobile Daten, kein WLAN (längstens bis zum nächsten Termin)")
+                Notifier.showWaiting(app, tr(R.string.android_sperrt_mobile_daten_backup_wartet))
+            }
+        }
+    }
+
+    /** Übergibt den Lauf an Android; er startet, sobald das passende Netz da ist. Ein noch wartender Lauf wird ersetzt. */
+    private fun enqueueRun(app: Context, plannedAt: Long) {
         val manager = WorkManager.getInstance(app)
-        // Die Netz-Bedingung ist hier schon erfüllt. Sie bleibt, weil Android nur damit im Doze-Modus Netzzugriff gewährt.
+        val wifiOnly = AppSettings.schedule(app).wifiOnly
         val builder = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(networkConstraint(wifiOnly))
             .setInputData(
                 Data.Builder()
                     .putBoolean(BackupWorker.KEY_SCHEDULED, true)
+                    .putBoolean(BackupWorker.KEY_WIFI_ONLY, wifiOnly)
                     .putLong(BackupWorker.KEY_PLANNED_AT, plannedAt)
                     .build()
             )
@@ -280,10 +317,35 @@ object BackupScheduler {
         manager.enqueueUniqueWork(RUN_NAME, policy, builder.build()).result.get()
     }
 
+    /**
+     * Netz-Bedingung: Nur damit gewährt Android im Doze-Modus Netzzugriff. Bei „Nur über WLAN“ zählt die Art des
+     * Netzes statt „nicht getaktet“, damit auch ein als getaktet markiertes WLAN genügt.
+     */
+    private fun networkConstraint(wifiOnly: Boolean): Constraints {
+        if (!wifiOnly) return Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val wifi = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            // Ein VPN über WLAN ist erlaubt.
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        return Constraints.Builder().setRequiredNetworkRequest(wifi, NetworkType.UNMETERED).build()
+    }
+
+    /** „Nur über WLAN“ umgeschaltet: gilt auch für einen bereits wartenden Lauf. */
+    private fun refreshWaitingRun(app: Context) {
+        Notifier.cancelWaiting(app)
+        val waiting = workInfos(WorkManager.getInstance(app), RUN_NAME).any { it.state == WorkInfo.State.ENQUEUED }
+        if (waiting) enqueueRun(app, 0L)
+    }
+
     /** Plant nach Moduswechsel, Neustart, App-Update oder Zeit-/Zeitzonenänderung neu. */
-    fun reschedule(context: Context): Boolean {
+    fun reschedule(context: Context, networkChanged: Boolean = false): Boolean {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return true
+        if (networkChanged) runCatching { refreshWaitingRun(app) }
         runCatching { updateSuspension(app) }
         return planOrDisable(app)
     }

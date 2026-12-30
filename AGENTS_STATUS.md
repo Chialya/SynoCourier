@@ -23,4 +23,5 @@
   - SMS-Wiederherstellung: mehrere Jahre; SMS, die bei Courier als Standard-SMS-App eingeht, später in der alten App.
   - Anrufliste mit mehreren Jahren; WhatsApp-Wiederherstellung.
   - Signal: Schnellprüfung, gezielte Unterordner, fehlender Ordner `files`, Backup abbrechen; Signal schreibt → Nachlauf sichert nur Signal, Zeilen für SMS/Anrufe bleiben.
+  - „Nur über WLAN“ an/aus: Warten auf Netz, Benachrichtigung „Backup wartet“ und deren Verschwinden; Log-Upload nachts ohne Ladekabel.
   - Berechtigungen: Pflicht/optional je Modul; `WRITE_CALL_LOG`, SMS-Rolle und Signal-Ordner erteilen/entziehen.

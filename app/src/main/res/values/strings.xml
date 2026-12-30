@@ -34,6 +34,7 @@
     <string name="taeglich_um_uhr">Täglich um %1$s:%2$s Uhr</string>
     <string name="uhrzeit_aendern">Uhrzeit ändern</string>
     <string name="nur_waehrend_des_ladens">Nur während des Ladens</string>
+    <string name="nur_ueber_wlan">Nur über WLAN</string>
     <string name="ausfuehrungsmodus">Ausführungsmodus</string>
     <string name="energiesparend">Energiesparend</string>
     <string name="exaktzeit">Exaktzeit</string>
@@ -276,9 +277,11 @@
     <string name="synocourier_standard_sms_app_zurueckstellen">SynoCourier: Standard-SMS-App zurückstellen</string>
     <string name="synocourier_ist_noch_die_standard_sms_app">SynoCourier ist noch die Standard-SMS-App. Hier tippen und wieder deine vorherige SMS-App auswählen. Bis dahin gehen eingehende MMS verloren.</string>
     <string name="erforderliche_rechte_fehlen_bitte_die_app">Erforderliche Rechte fehlen. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen.</string>
-    <string name="erforderliches_recht_fehlt_mobile">Erforderliches Recht fehlt: Mobile-Hintergrunddaten. Bitte die App öffnen und die Seite „App-Berechtigungen“ prüfen.</string>
     <string name="das_ladekabel_ist_nicht_angeschlossen">Das Ladekabel ist nicht angeschlossen.</string>
-    <string name="keine_internetverbindung">Keine Internetverbindung.</string>
+    <string name="keine_wlan_verbindung">Keine WLAN-Verbindung.</string>
+    <string name="synocourier_backup_wartet">SynoCourier: Backup wartet</string>
+    <string name="keine_internetverbindung_backup_wartet">Keine Internetverbindung. Das Backup startet, sobald wieder Internet da ist.</string>
+    <string name="android_sperrt_mobile_daten_backup_wartet">Android sperrt mobile Daten. Öffne die App, um jetzt zu sichern. Sonst startet das Backup, sobald WLAN da ist oder die Sperre endet.</string>
     <string name="laeuft_bereits_bitte_warten_bis_der_vorgang">%1$s läuft bereits. Bitte warten, bis der Vorgang beendet ist</string>
     <string name="backup_abgebrochen_2">Backup abgebrochen</string>
     <string name="wiederherstellung_2">%1$s-Wiederherstellung</string>

@@ -193,6 +193,24 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         }
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(tr(R.string.nur_ueber_wlan))
+                    Switch(
+                        modifier = StandardSwitchModifier,
+                        checked = wifiOnly,
+                        colors = switchColors,
+                        onCheckedChange = {
+                            wifiOnly = it
+                            FlowLog.event(context, "EINSTELLUNG", "Nur über WLAN: ${if (it) "an" else "aus"}")
+                            saveScheduleOnly()
+                            if (dailyEnabled) replanBackup(networkChanged = true)
+                        }
+                    )
+                }
                 Text(tr(R.string.ausfuehrungsmodus), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

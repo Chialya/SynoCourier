@@ -24,6 +24,7 @@ object Notifier {
     private const val STALE_NOTIFICATION_ID = 4102
     private const val RIGHTS_NOTIFICATION_ID = 4103
     private const val SMS_APP_NOTIFICATION_ID = 4104
+    private const val WAITING_NOTIFICATION_ID = 4105
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -41,6 +42,7 @@ object Notifier {
     /** Ergebnis eines Backup-Laufs. */
     fun show(context: Context, ok: Boolean, message: String, partial: Boolean = false) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        cancelWaiting(context)
         if (ok) {
             manager.cancel(NOTIFICATION_ID)
             manager.cancel(STALE_NOTIFICATION_ID)
@@ -50,6 +52,16 @@ object Notifier {
         } else if (AppSettings.notifyFailure(context)) {
             post(context, NOTIFICATION_ID, CHANNEL_ERROR, if (partial) tr(R.string.synocourier_backup_unvollstaendig) else tr(R.string.synocourier_backup_fehlgeschlagen), message)
         }
+    }
+
+    /** Das geplante Backup wartet auf Netz; verschwindet mit dem nächsten Ergebnis ([show]). */
+    fun showWaiting(context: Context, message: String) {
+        if (!AppSettings.notifyFailure(context)) return
+        post(context, WAITING_NOTIFICATION_ID, CHANNEL_ERROR, tr(R.string.synocourier_backup_wartet), message)
+    }
+
+    fun cancelWaiting(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(WAITING_NOTIFICATION_ID)
     }
 
     /** Im Hintergrund festgestellt, dass erforderliche Rechte fehlen. */

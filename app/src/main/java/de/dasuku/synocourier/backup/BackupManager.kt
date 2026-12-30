@@ -57,6 +57,8 @@ object BackupManager {
         // Nur diese Module sichern (Kurznamen); null = alle eingeschalteten.
         onlyModules: Set<String>? = null,
         isFollowUp: Boolean = false,
+        // „Nur über WLAN“: Verlässt das Handy während des Laufs das WLAN, scheitert die nächste Anfrage.
+        wifiOnly: Boolean = false,
         onProgress: (BackupProgress) -> Unit = {}
     ): Outcome {
         if (!RunCoordinator.tryAcquire(RunCoordinator.BACKUP)) {
@@ -108,7 +110,7 @@ object BackupManager {
             )
             val basePath = normalizeBasePath(config.targetPath)
 
-            val nasClient = SynologyFileStationClient(appContext, config)
+            val nasClient = SynologyFileStationClient(appContext, config, wifiOnly = wifiOnly)
             client = nasClient
             val loginStarted = System.nanoTime()
             nasClient.login()

@@ -36,6 +36,7 @@ object AppSettings {
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
     private const val KEY_SCHEDULE_CHARGING = "schedule_require_charging"
+    private const val KEY_SCHEDULE_WIFI_ONLY = "schedule_wifi_only"
 
     private fun modules(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(MODULE_PREFS, Context.MODE_PRIVATE)
@@ -98,14 +99,14 @@ object AppSettings {
     fun isExactMode(context: Context): Boolean = executionMode(context) == MODE_EXACT
 
     /** Täglicher Zeitplan (früher Teil der verschlüsselten BackupConfig). */
-    data class Schedule(val hour: Int = 3, val minute: Int = 0, val requireCharging: Boolean = false) {
+    data class Schedule(val hour: Int = 3, val minute: Int = 0, val requireCharging: Boolean = false, val wifiOnly: Boolean = false) {
         fun validate() {
             require(hour in 0..23) { "Die Stunde muss zwischen 0 und 23 liegen." }
             require(minute in 0..59) { "Die Minute muss zwischen 0 und 59 liegen." }
         }
     }
     fun schedule(context: Context): Schedule = modules(context).let {
-        Schedule(it.getInt(KEY_SCHEDULE_HOUR, 3), it.getInt(KEY_SCHEDULE_MINUTE, 0), it.getBoolean(KEY_SCHEDULE_CHARGING, false))
+        Schedule(it.getInt(KEY_SCHEDULE_HOUR, 3), it.getInt(KEY_SCHEDULE_MINUTE, 0), it.getBoolean(KEY_SCHEDULE_CHARGING, false), it.getBoolean(KEY_SCHEDULE_WIFI_ONLY, false))
     }
     fun setSchedule(context: Context, schedule: Schedule) {
         schedule.validate()
@@ -113,6 +114,7 @@ object AppSettings {
             .putInt(KEY_SCHEDULE_HOUR, schedule.hour)
             .putInt(KEY_SCHEDULE_MINUTE, schedule.minute)
             .putBoolean(KEY_SCHEDULE_CHARGING, schedule.requireCharging)
+            .putBoolean(KEY_SCHEDULE_WIFI_ONLY, schedule.wifiOnly)
             .commit()
     }
     /** Zustand des NAS-Zielordners: nie gewählt / bestätigt / nach neuen Zugangsdaten erneut zu bestätigen. */
@@ -126,7 +128,7 @@ object AppSettings {
     }
 
     fun clearSchedule(context: Context) {
-        modules(context).edit().remove(KEY_SCHEDULE_HOUR).remove(KEY_SCHEDULE_MINUTE).remove(KEY_SCHEDULE_CHARGING).commit()
+        modules(context).edit().remove(KEY_SCHEDULE_HOUR).remove(KEY_SCHEDULE_MINUTE).remove(KEY_SCHEDULE_CHARGING).remove(KEY_SCHEDULE_WIFI_ONLY).commit()
     }
     /** Einmalige Übernahme aus dem alten Vault-JSON (backupHour/backupMinute/requireCharging), nur wenn noch kein Zeitplan gespeichert ist. */
     fun migrateLegacySchedule(context: Context, vaultJson: JSONObject) {

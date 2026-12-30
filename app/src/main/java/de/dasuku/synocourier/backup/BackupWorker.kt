@@ -10,6 +10,7 @@ import de.dasuku.synocourier.backup.modules.ModuleStatus
 import de.dasuku.synocourier.backup.modules.isPartial
 import de.dasuku.synocourier.backup.modules.updatedWith
 import de.dasuku.synocourier.security.CredentialVault
+import de.dasuku.synocourier.settings.AppSettings
 import de.dasuku.synocourier.R
 import de.dasuku.synocourier.tr
 
@@ -33,7 +34,8 @@ class BackupWorker(
         runCatching { SmsAppReminder.check(app) }
         if (!scheduled) return runBackupNow(scheduled = false)
         val result = runScheduled()
-        BackupRuntimeSettings.setHandledRunId(app, id.toString())
+        // Wartet der Lauf erneut auf Netz, führt Android ihn unter derselben ID noch einmal aus.
+        if (result != Result.retry()) BackupRuntimeSettings.setHandledRunId(app, id.toString())
         runCatching { BackupScheduler.ensurePlanned(app) }
         return result
     }
@@ -41,6 +43,11 @@ class BackupWorker(
     private fun runScheduled(): Result {
         val app = applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return Result.success()
+        // Der Lauf kann lange auf Netz gewartet haben; das Ladekabel ist dann vielleicht schon ab.
+        if (AppSettings.schedule(app).requireCharging && !RunConditions.isPluggedIn(app)) {
+            BackupScheduler.skipWithoutPower(app)
+            return Result.success()
+        }
         if (!BackupScheduler.updateSuspension(app)) {
             // Möglicher Auslesefehler: nach 5 s genau einmal nachprüfen.
             val recovered = runCatching { Thread.sleep(RECHECK_DELAY_MS) }.isSuccess &&
@@ -91,27 +98,33 @@ class BackupWorker(
             }
         }
         val followUpModules = inputData.getStringArray(KEY_FOLLOW_UP_MODULES)?.toSet()
+        // Manuelle Backups laufen unabhängig vom Schalter „Nur über WLAN“ (Merker fehlt = aus).
+        val wifiOnly = inputData.getBoolean(KEY_WIFI_ONLY, false)
+        val automatic = scheduled || followUpModules != null
         var outcome = BackupManager.runBackup(
             applicationContext,
             config,
             fullSync = !scheduled,
             onlyModules = followUpModules,
             isFollowUp = followUpModules != null,
+            wifiOnly = wifiOnly,
             onProgress = onProgress
         )
+        if (automatic && waitAgain(outcome, wifiOnly)) return Result.retry()
         if (scheduled && !outcome.ok && outcome.retryable) {
             FlowLog.event(applicationContext, "WORKER", "Backup fehlgeschlagen (${outcome.message.take(120)}), zweiter Versuch nach ${RECHECK_DELAY_MS / 1000} s")
             Thread.sleep(RECHECK_DELAY_MS)
             // Schon gesicherte Module nicht wiederholen; ohne Modulergebnis (z. B. Anmeldung) alle.
             val first = outcome.modules
             val failed = first.filter { it.retryable }.map { it.label }.toSet().ifEmpty { null }
-            val second = BackupManager.runBackup(applicationContext, config, fullSync = false, onlyModules = failed, onProgress = onProgress)
+            val second = BackupManager.runBackup(applicationContext, config, fullSync = false, onlyModules = failed, wifiOnly = wifiOnly, onProgress = onProgress)
             outcome = if (failed == null) second else second.completing(first, failed)
+            if (waitAgain(outcome, wifiOnly)) return Result.retry()
         }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (!outcome.skipped) {
             val reached = if (outcome.ok) "ja" else "nein oder Fehler danach (${outcome.message.take(120)})"
-            FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, NAS erreicht=$reached")
+            FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, nur über WLAN=${if (wifiOnly) "an" else "aus"}, NAS erreicht=$reached")
         }
         if (scheduled) runCatching { RightsWatch.check(applicationContext) }
         if (outcome.skipped) {
@@ -127,16 +140,30 @@ class BackupWorker(
         } else {
             record(outcome)
             val deferred = outcome.modules.filter { it.state == ModuleState.DEFERRED }.map { it.label }
-            if (deferred.isNotEmpty()) BackupScheduler.scheduleFollowUp(applicationContext, deferred)
+            if (deferred.isNotEmpty()) BackupScheduler.scheduleFollowUp(applicationContext, deferred, wifiOnly)
             else if (outcome.modules.isNotEmpty()) runCatching { BackupScheduler.cancelFollowUp(applicationContext) }
         }
         // Ein vom Benutzer abgebrochenes Backup braucht keine Benachrichtigung.
         if (!outcome.cancelled) Notifier.show(applicationContext, outcome.ok, outcome.message, outcome.modules.isPartial())
         // Nach gescheiterter Anmeldung nicht noch einmal anmelden (Sperre durch zu viele Fehlversuche).
-        if (CredentialVault.lastNasContactOk(applicationContext)) LogUploader.upload(applicationContext, config)
+        if (CredentialVault.lastNasContactOk(applicationContext)) LogUploader.upload(applicationContext, config, wifiOnly)
 
         val data = output(outcome.ok, false, outcome.message)
         return if (outcome.ok) Result.success(data) else Result.failure(data)
+    }
+
+    /** Netz während des Laufs verloren: kein Fehler, der Lauf wartet unter seiner Netz-Bedingung weiter. */
+    private fun waitAgain(outcome: BackupManager.Outcome, wifiOnly: Boolean): Boolean {
+        if (outcome.ok || outcome.cancelled || outcome.skipped || !outcome.retryable) return false
+        val network = RunConditions.network(applicationContext)
+        val lost = if (wifiOnly) !RunConditions.usesWifi(applicationContext) else !network.internet
+        if (!lost) return false
+        FlowLog.event(applicationContext, "NETZ", "Netz während des Backups verloren: ${RunConditions.describe(network, wifiOnly)}")
+        BackupScheduler.reportWaiting(
+            applicationContext,
+            if (wifiOnly) RunConditions.Waiting.WIFI else RunConditions.Waiting.INTERNET
+        )
+        return true
     }
 
     private fun record(outcome: BackupManager.Outcome) =
@@ -162,6 +189,7 @@ class BackupWorker(
     companion object {
         const val KEY_SCHEDULED = "scheduled"
         const val KEY_PLANNED_AT = "planned_at"
+        const val KEY_WIFI_ONLY = "wifi_only"
         const val KEY_FOLLOW_UP_MODULES = "follow_up_modules"
         const val KEY_OK = "ok"
         const val KEY_SKIPPED = "skipped"

@@ -58,7 +58,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Block „Benachrichtigungen“ ganz unten auf App-Berechtigungen: Backup erfolgreich (aus), fehlgeschlagen, Rechte fehlen, 3 Tage ohne Backup (alle an).
 - „Rechte fehlen“ nur bei Feststellung im Hintergrund (`RightsWatch`: geplanter Lauf und 12-h-Prüfung), inkl. blockierter Mobile-Hintergrunddaten; je Änderung, höchstens 1×/Tag.
 - Automatik an + Modul aktiv und seit 3 Tagen kein erfolgreiches Backup: Benachrichtigung, höchstens 1×/Tag (`StaleBackupWorker`, unabhängig vom Zeitplan).
-- Nach jedem Backup-Lauf (auch fehlgeschlagen) und bei der Warnung: Ablauf- und Backup-Log nach `<NAS-Ziel>/Logs/<Modell>_<Kennung>_{Ablauf,Backup}.txt`, wird überschrieben (`LogUploader`).
+- Nach jedem Backup-Lauf (auch fehlgeschlagen) und bei der Warnung: Ablauf- und Backup-Log nach `<NAS-Ziel>/Logs/<Modell>_<Kennung>_{Ablauf,Backup}.txt`, wird überschrieben (`LogUploader`). Ohne Wartezeit direkt nach dem Lauf: Im Ruhezustand kann das Netz wenige Sekunden später weg sein.
 
 ## Log
 - Separate Seite „Log“ mit zwei untereinander liegenden Feldern (je ca. 50 % der Bildschirmhöhe, intern scrollbar, Seite scrollt nach unten): „Ablaufprotokoll“ (`FlowLog`: Worker, Zeitplan, Voraussetzungsprüfung, alle Aktionen und Einstellungsänderungen (Module, Schalter, Zeitplan, NAS, Berechtigungsstatus, Verbindungstest, manuelles Backup); wird nie geleert, max. 30.000 Zeichen) und „Backup-Protokoll“ (`BackupLog`, nur der Backup-Vorgang). Bezeichnung „Vorgang“ zeigt Startdatum/-zeit des Backup-Protokolls. TXT-Export enthält beide.

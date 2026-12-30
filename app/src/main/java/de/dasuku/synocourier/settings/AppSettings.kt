@@ -30,8 +30,7 @@ object AppSettings {
     private const val KEY_REQUESTED_RUNTIME_PERMISSIONS = "requested_runtime_permissions"
     private const val KEY_LAST_SYNCED_SIGNAL_PREFIX = "last_synced_backup:"
     private const val KEY_SIGNAL_LAST_SUCCESS_PREFIX = "last_success_at:"
-    private const val KEY_LAST_SYNCED_WHATSAPP_PREFIX = "last_synced_backup:"
-    private const val KEY_WHATSAPP_LAST_SUCCESS_PREFIX = "last_success_at:"
+    private const val KEY_WHATSAPP_SYNC_STATE_PREFIX = "sync_state:"
     private const val KEY_NAS_TARGET_STATE = "nas_target_state"
     private const val KEY_SCHEDULE_HOUR = "schedule_hour"
     private const val KEY_SCHEDULE_MINUTE = "schedule_minute"
@@ -176,15 +175,9 @@ object AppSettings {
     fun setSignalLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
         signalSync(context).edit().putLong(KEY_SIGNAL_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
 
-    // WhatsApp-Synchronisierungsstand je NAS-Basispfad
-    fun lastSyncedWhatsAppBackup(context: Context, basePath: String): String? =
-        whatsappSync(context).getString(KEY_LAST_SYNCED_WHATSAPP_PREFIX + basePath, null)
-    fun setLastSyncedWhatsAppBackup(context: Context, basePath: String, backupName: String) =
-        whatsappSync(context).edit().putString(KEY_LAST_SYNCED_WHATSAPP_PREFIX + basePath, backupName).apply()
-
-    /** Startzeit des letzten vollständig erfolgreichen WhatsApp-Abgleichs (Referenz für „geänderte Unterordner“), null = unbekannt. */
-    fun whatsappLastSuccessAt(context: Context, basePath: String): Long? =
-        whatsappSync(context).getLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, 0L).takeIf { it > 0L }
-    fun setWhatsAppLastSuccessAt(context: Context, basePath: String, timeMillis: Long) =
-        whatsappSync(context).edit().putLong(KEY_WHATSAPP_LAST_SUCCESS_PREFIX + basePath, timeMillis).apply()
+    /** Stand der WhatsApp-Sicherung je NAS-Basispfad (JSON, Format in WhatsAppBackupSynchronizer), null = unbekannt. */
+    fun whatsappSyncState(context: Context, basePath: String): String? =
+        whatsappSync(context).getString(KEY_WHATSAPP_SYNC_STATE_PREFIX + basePath, null)
+    fun setWhatsAppSyncState(context: Context, basePath: String, state: String) =
+        whatsappSync(context).edit().putString(KEY_WHATSAPP_SYNC_STATE_PREFIX + basePath, state).apply()
 }

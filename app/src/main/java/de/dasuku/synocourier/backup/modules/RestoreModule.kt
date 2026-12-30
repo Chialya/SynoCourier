@@ -118,7 +118,7 @@ object SignalRestoreModule : RestoreModule {
 
     override fun runningHint(replaceExisting: Boolean) =
         if (replaceExisting) tr(R.string.dateien_des_ausgewaehlten_backups_werden)
-        else tr(R.string.es_werden_ausschliesslich_fehlende_dateien_in, "Signal")
+        else tr(R.string.es_werden_ausschliesslich_fehlende_dateien_in, "SignalBackups")
 
     override fun failureText(error: String, replaceExisting: Boolean) =
         if (replaceExisting) tr(R.string.die_dateien_konnten_nicht_vollstaendig, "Signal", error)

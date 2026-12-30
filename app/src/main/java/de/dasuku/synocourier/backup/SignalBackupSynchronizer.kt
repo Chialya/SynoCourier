@@ -93,7 +93,7 @@ object SignalBackupSynchronizer {
             throw IOException(tr(R.string.zugriffsrecht_auf_den_ordner_fehlt, "Signal"))
         }
         val root = DocumentFile.fromTreeUri(app, uri) ?: throw IOException(tr(R.string.ordner_kann_nicht_geoeffnet_werden, "Signal"))
-        if (root.name != ROOT) throw IOException(tr(R.string.der_ausgewaehlte_ordner_heisst_nicht_backups, "Signal"))
+        if (root.name != ROOT) throw IOException(tr(R.string.der_ausgewaehlte_ordner_heisst_nicht_backups, "SignalBackups"))
 
         val remoteRoot = "$base/$ROOT"
         val baseEntries = diagnosticStep("NAS-Zielpfad '$base' auflisten") {

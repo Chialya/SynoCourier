@@ -69,16 +69,16 @@ object SignalBackupRestorer {
         }
 
         val rawTreeUri = AppSettings.signalFolderUri(app)
-            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_ist_nicht, "Signal"))
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_ist_nicht, "SignalBackups"))
         val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
-            ?: throw IOException(tr(R.string.der_lokale_backups_ordnerzugriff_ist, "Signal"))
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordnerzugriff_ist, "SignalBackups"))
         if (!SafTree.hasPersistedPermission(app, treeUri, write = true)) {
-            throw IOException(tr(R.string.die_schreibfreigabe_fuer_den_lokalen_backups, "Signal"))
+            throw IOException(tr(R.string.die_schreibfreigabe_fuer_den_lokalen_backups, "SignalBackups"))
         }
         val localRoot = DocumentFile.fromTreeUri(app, treeUri)
-            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_kann_nicht, "Signal"))
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_kann_nicht, "SignalBackups"))
         if (!localRoot.exists() || !localRoot.isDirectory || !localRoot.canWrite() || localRoot.name != "SignalBackups") {
-            throw IOException(tr(R.string.der_lokale_zielordner_backups_ist_nicht, "Signal"))
+            throw IOException(tr(R.string.der_lokale_zielordner_backups_ist_nicht, "SignalBackups"))
         }
 
         val client = SynologyFileStationClient(app, config)

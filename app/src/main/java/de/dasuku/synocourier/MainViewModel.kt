@@ -27,6 +27,7 @@ import de.dasuku.synocourier.permissions.RequirementInput
 import de.dasuku.synocourier.permissions.Requirements
 import de.dasuku.synocourier.security.CredentialVault
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.backup.WhatsAppSyncPlan
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -77,7 +78,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     var signalFolderDisplay by mutableStateOf(AppSettings.signalFolderDisplay(context).orEmpty())
     val signalFolderValid get() = signalFolderDisplay.trimEnd('/').substringAfterLast('/') == "SignalBackups"
     var whatsappFolderDisplay by mutableStateOf(AppSettings.whatsappFolderDisplay(context).orEmpty())
-    val whatsappFolderValid get() = whatsappFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
+    val whatsappFolderValid get() = WhatsAppSyncPlan.isValidSource(whatsappFolderDisplay)
     var targetPath by mutableStateOf(initialConfig?.targetPath?.takeIf { it.isNotBlank() } ?: "/home")
     var showNasFolderPicker by mutableStateOf(false)
     var nasTargetState by mutableStateOf(
@@ -274,7 +275,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             val relativePath = documentId.substringAfter(':', documentId).trim('/')
             val selectedFolderDisplay = if (relativePath.isBlank()) "/" else "/$relativePath"
             whatsappFolderDisplay = selectedFolderDisplay
-            val selectedFolderValid = selectedFolderDisplay.trimEnd('/').substringAfterLast('/') == "WhatsAppBackups"
+            val selectedFolderValid = WhatsAppSyncPlan.isValidSource(selectedFolderDisplay)
             if (!selectedFolderValid && whatsappModuleEnabled) {
                 whatsappModuleEnabled = false
                 AppSettings.setWhatsAppEnabled(context, false)

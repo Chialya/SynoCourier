@@ -44,10 +44,10 @@
     <string name="berechtigungen_fehlen">Berechtigungen fehlen</string>
     <string name="module">Module</string>
     <string name="anrufliste">Anrufliste</string>
-    <string name="quellordner_fuer_backups">Quellordner für %1$sBackups:</string>
+    <string name="quellordner_fuer_backups">Quellordner für %1$s:</string>
     <string name="nicht_ausgewaehlt">Nicht ausgewählt</string>
     <string name="ordner_aendern">Ordner ändern</string>
-    <string name="gib_den_pfad_fuer_den_ordner_backups_an">Gib den Pfad für den Ordner %1$sBackups an.</string>
+    <string name="gib_den_pfad_fuer_den_ordner_backups_an">Gib den Pfad für den Ordner %1$s an.</string>
     <string name="status">Status</string>
     <string name="backup_laeuft">Backup läuft</string>
     <string name="zuletzt">Zuletzt: %1$s –</string>
@@ -219,7 +219,7 @@
     <string name="synocourier_muss_voruebergehend_als_standard">SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen.</string>
     <string name="android_hat_read_call_log_oder_write_call_log">Android hat READ_CALL_LOG oder WRITE_CALL_LOG nicht freigegeben. Prüfe unter App-Info → Berechtigungen, ob der Anruflistenzugriff zugelassen werden kann.</string>
     <string name="zum_wiederherstellen_der_anrufliste_benoetigt">Zum Wiederherstellen der Anrufliste benötigt SynoCourier Lese- und Schreibzugriff auf die Anrufliste (READ_CALL_LOG und WRITE_CALL_LOG).</string>
-    <string name="der_unter_backup_ausgewaehlte_backups_ordner">Der unter Backup ausgewählte %1$sBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen.</string>
+    <string name="der_unter_backup_ausgewaehlte_backups_ordner">Der unter Backup ausgewählte %1$s-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen.</string>
     <string name="als_standard_sms_app_festlegen">Als Standard-SMS-App festlegen</string>
     <string name="berechtigung_testen">Berechtigung testen</string>
     <string name="synocourier_ist_jetzt_die_standard_sms_app">SynoCourier ist jetzt die Standard-SMS-App. Nach der Wiederherstellung musst du wieder deine vorherige SMS-App einstellen. Bis dahin gehen eingehende MMS verloren.</string>
@@ -292,11 +292,11 @@
     <string name="mehrere_ordner_im_signal_ordner_gefunden">Mehrere \'%1$s\'-Ordner im Signal-Ordner gefunden.</string>
     <string name="der_ausgewaehlte_backup_ordner_ist_ungueltig">Der ausgewählte %1$s-Backup-Ordner ist ungültig.</string>
     <string name="der_ausgewaehlte_backup_pfad_passt_nicht_zum">Der ausgewählte %1$s-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.</string>
-    <string name="der_lokale_backups_ordner_ist_nicht">Der lokale %1$sBackups-Ordner ist nicht ausgewählt.</string>
-    <string name="der_lokale_backups_ordnerzugriff_ist">Der lokale %1$sBackups-Ordnerzugriff ist ungültig.</string>
-    <string name="die_schreibfreigabe_fuer_den_lokalen_backups">Die Schreibfreigabe für den lokalen %1$sBackups-Ordner fehlt.</string>
-    <string name="der_lokale_backups_ordner_kann_nicht">Der lokale %1$sBackups-Ordner kann nicht geöffnet werden.</string>
-    <string name="der_lokale_zielordner_backups_ist_nicht">Der lokale Zielordner %1$sBackups ist nicht vorhanden oder nicht beschreibbar.</string>
+    <string name="der_lokale_backups_ordner_ist_nicht">Der lokale %1$s-Ordner ist nicht ausgewählt.</string>
+    <string name="der_lokale_backups_ordnerzugriff_ist">Der lokale %1$s-Ordnerzugriff ist ungültig.</string>
+    <string name="die_schreibfreigabe_fuer_den_lokalen_backups">Die Schreibfreigabe für den lokalen %1$s-Ordner fehlt.</string>
+    <string name="der_lokale_backups_ordner_kann_nicht">Der lokale %1$s-Ordner kann nicht geöffnet werden.</string>
+    <string name="der_lokale_zielordner_backups_ist_nicht">Der lokale Zielordner %1$s ist nicht vorhanden oder nicht beschreibbar.</string>
     <string name="nas_verbindung_wird_aufgebaut">NAS-Verbindung wird aufgebaut …</string>
     <string name="backup_wird_geprueft">%1$s-Backup wird geprüft …</string>
     <string name="backup_ordner_werden_gesucht">%1$s-Backup-Ordner werden gesucht …</string>
@@ -348,7 +348,7 @@
     <string name="ordner_ist_nicht_ausgewaehlt">%1$s-Ordner ist nicht ausgewählt.</string>
     <string name="zugriffsrecht_auf_den_ordner_fehlt">Zugriffsrecht auf den %1$s-Ordner fehlt.</string>
     <string name="ordner_kann_nicht_geoeffnet_werden">%1$s-Ordner kann nicht geöffnet werden.</string>
-    <string name="der_ausgewaehlte_ordner_heisst_nicht_backups">Der ausgewählte Ordner heißt nicht %1$sBackups.</string>
+    <string name="der_ausgewaehlte_ordner_heisst_nicht_backups">Der ausgewählte Ordner ist nicht %1$s.</string>
     <string name="ziel_existiert_auf_dem_nas_als_datei_statt">%1$s-Ziel \'%2$s\' existiert auf dem NAS als Datei statt als Ordner.</string>
     <string name="dateibestand_files_existiert_auf_dem_nas_als">%1$s-Dateibestand \'%2$s/files\' existiert auf dem NAS als Datei statt als Ordner.</string>
     <string name="dateibestand_files_konnte_nicht_erstellt_und">%1$s-Dateibestand \'%2$s/files\' konnte nicht erstellt und verifiziert werden.</string>
@@ -480,7 +480,7 @@
     <string name="dateien_wurden_ergaenzt_und_vorhandene">%1$s Dateien wurden ergänzt und %2$s vorhandene Dateien ersetzt. Zusätzliche lokale Dateien blieben erhalten. Öffne anschließend %3$s und starte dort den Import.</string>
     <string name="dateien_wurden_ergaenzt_bereits_vorhandene">%1$s Dateien wurden ergänzt. %2$s bereits vorhandene Dateien blieben unverändert. Öffne anschließend %3$s und starte dort den Import.</string>
     <string name="dateien_des_ausgewaehlten_backups_werden">Dateien des ausgewählten Backups werden lokal ersetzt oder ergänzt; zusätzliche lokale Dateien bleiben erhalten.</string>
-    <string name="es_werden_ausschliesslich_fehlende_dateien_in">Es werden ausschließlich fehlende Dateien in %1$sBackups ergänzt.</string>
+    <string name="es_werden_ausschliesslich_fehlende_dateien_in">Es werden ausschließlich fehlende Dateien in %1$s ergänzt.</string>
     <string name="die_dateien_konnten_nicht_vollstaendig">Die %1$s-Dateien konnten nicht vollständig ersetzt werden: %2$s. Bereits erfolgreich verarbeitete Dateien bleiben erhalten; zusätzliche lokale Dateien werden nicht gelöscht. Bitte sende die Log-Datei an den Ersteller.</string>
     <string name="die_dateien_konnten_nicht_vollstaendig_2">Die %1$s-Dateien konnten nicht vollständig bereitgestellt werden: %2$s. Bereits vorhandene Dateien wurden nicht überschrieben oder gelöscht. Bereits ergänzte Dateien bleiben erhalten; ein erneuter Lauf ergänzt nur noch fehlende Dateien. Bitte sende die Log-Datei an den Ersteller.</string>
     <string name="schreibt_auch_nach_5_minuten_noch_eine">%1$s schreibt auch nach 5 Minuten noch eine Sicherung. Bitte später „Jetzt sichern“.</string>
@@ -619,4 +619,10 @@
     <string name="hardwaregestuetzter_android_keystore">Hardwaregestützter Android-Keystore</string>
     <string name="android_keystore_aktiv_hardwarestatus_nicht">Android Keystore aktiv (Hardwarestatus nicht ermittelbar: %1$s)</string>
     <string name="sms_versand_ist_in_synocourier_noch_nicht">SMS-Versand ist in SynoCourier noch nicht implementiert.</string>
+    <string name="whatsapp_keine_chat_sicherung">WhatsApp: Auf dem Handy liegt keine Chat-Sicherung. Auf dem NAS wurde nichts verändert.</string>
+    <string name="whatsapp_datei_und_ordner_vertauscht">WhatsApp: \'%1$s\' ist auf dem Handy und auf dem NAS nicht beides Datei oder beides Ordner.</string>
+    <string name="whatsapp_ungueltiger_name">Ungültiger Dateiname im WhatsApp-Ordner \'%1$s\'.</string>
+    <string name="whatsapp_datei_von">%1$s (%2$s von %3$s)</string>
+    <string name="whatsapp_gesichert">WhatsApp: %1$s Dateien gesichert, %2$s auf dem NAS gelöscht.</string>
+    <string name="whatsapp_neuer_verlauf_gesichert">WhatsApp: anderer Chatverlauf erkannt. %1$s Dateien neu gesichert, der bisherige Stand bleibt auf dem NAS erhalten.</string>
 </resources>

@@ -8,7 +8,7 @@ import de.dasuku.synocourier.network.NasException
 import de.dasuku.synocourier.R
 import de.dasuku.synocourier.tr
 
-/** WhatsApp: Abgleich des SAF-Ordners WhatsAppBackups (Logik in [WhatsAppBackupSynchronizer]). */
+/** WhatsApp: Sicherung des kompletten WhatsApp-Ordners (Logik in [WhatsAppBackupSynchronizer]). */
 object WhatsAppModule : BackupModule {
     override val label = "WhatsApp"
     override val requiredPermissions: List<String> = emptyList()

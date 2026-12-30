@@ -2,6 +2,7 @@ package de.dasuku.synocourier.backup.modules
 
 import android.content.Context
 import de.dasuku.synocourier.backup.BackupManager
+import de.dasuku.synocourier.backup.WhatsAppSyncPlan
 import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import java.util.Date
@@ -33,7 +34,7 @@ object RestoreCatalog {
             "sms" -> "SMS"
             "calls" -> "Calls"
             "signal" -> "SignalBackups"
-            "whatsapp" -> "WhatsAppBackups"
+            "whatsapp" -> WhatsAppSyncPlan.REMOTE_ROOT
             else -> throw IllegalArgumentException(tr(R.string.unbekanntes_wiederherstellungsmodul))
         }
 
@@ -93,8 +94,27 @@ object RestoreCatalog {
                             year = yearText.toInt()
                         )
                     }
+                    "whatsapp" -> {
+                        if (!entry.isDirectory || (entry.name != WhatsAppSyncPlan.FOLDER && !entry.name.startsWith(WhatsAppSyncPlan.PREVIOUS_PREFIX))) {
+                            return@mapNotNull null
+                        }
+                        // Zeitpunkt der neuesten Chat-Sicherung; ohne sie ist der Stand unvollständig.
+                        val databases = client.listDirectory(entry.path).firstOrNull { it.isDirectory && it.name == "Databases" }
+                            ?: return@mapNotNull null
+                        val chats = client.listDirectory(databases.path).filter { !it.isDirectory && !WhatsAppSyncPlan.isTemporary(it.name) }
+                        if (chats.none { WhatsAppSyncPlan.isMainDatabase("Databases/${it.name}") }) return@mapNotNull null
+                        val savedAt = chats.mapNotNull { it.creationTimeMillis }.maxOrNull()
+                        RestoreItem(
+                            name = entry.name,
+                            path = entry.path,
+                            displayTimestamp = savedAt?.let { java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(it)) }
+                                ?: tr(R.string.datum_nicht_verfuegbar),
+                            detail = tr(R.string.backup_ordner, "WhatsApp"),
+                            sortTimestamp = savedAt ?: 0L
+                        )
+                    }
                     else -> {
-                        val folderPrefix = if (module == "whatsapp") "whatsapp-backup-" else "signal-backup-"
+                        val folderPrefix = "signal-backup-"
                         if (!entry.isDirectory || !entry.name.startsWith(folderPrefix)) {
                             return@mapNotNull null
                         }
@@ -104,7 +124,7 @@ object RestoreCatalog {
                             name = entry.name,
                             path = entry.path,
                             displayTimestamp = parsed?.second ?: tr(R.string.datum_nicht_lesbar),
-                            detail = if (module == "whatsapp") tr(R.string.backup_ordner, "WhatsApp") else tr(R.string.backup_ordner, "Signal"),
+                            detail = tr(R.string.backup_ordner, "Signal"),
                             sortTimestamp = parsed?.first ?: 0L
                         )
                     }

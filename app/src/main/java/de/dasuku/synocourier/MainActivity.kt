@@ -198,6 +198,10 @@ private fun BackupScreen(model: MainViewModel) {
     val signalFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) model.onSignalFolderPicked(uri)
     }
+    // Ordnerauswahl direkt im WhatsApp-Ordner öffnen; gibt es ihn nicht, zeigt Android den üblichen Start.
+    val whatsAppPickerStart = remember {
+        android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:${de.dasuku.synocourier.backup.WhatsAppSyncPlan.SOURCE_PATH}")
+    }
     val whatsappFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) model.onWhatsAppFolderPicked(uri)
     }
@@ -345,7 +349,7 @@ private fun BackupScreen(model: MainViewModel) {
                 4 -> BackupPage(
                     model,
                     onPickSignalFolder = { signalFolderPicker.launch(null) },
-                    onPickWhatsAppFolder = { whatsappFolderPicker.launch(null) }
+                    onPickWhatsAppFolder = { whatsappFolderPicker.launch(whatsAppPickerStart) }
                 )
                 5 -> {
                     PageTitle(tr(R.string.wiederherstellung), 5)

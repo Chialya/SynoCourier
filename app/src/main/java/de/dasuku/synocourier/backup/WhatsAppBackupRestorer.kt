@@ -60,9 +60,9 @@ object WhatsAppBackupRestorer {
         BackupLog.event(app, "RESTORE_WHATSAPP", "Ausgewählter NAS-Pfad: $selectedBackupPath")
         config.validate()
         val basePath = BackupManager.normalizeBasePath(config.targetPath)
-        val remoteRoot = "$basePath/WhatsAppBackups"
+        val remoteRoot = "$basePath/${WhatsAppSyncPlan.REMOTE_ROOT}"
         val backupName = selectedBackupPath.substringAfterLast('/').takeIf {
-            it.startsWith("whatsapp-backup-") && !it.contains('/') && !it.contains('\\')
+            it == WhatsAppSyncPlan.FOLDER || it.startsWith(WhatsAppSyncPlan.PREVIOUS_PREFIX)
         } ?: throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_ist_ungueltig, "WhatsApp"))
         if (selectedBackupPath.trimEnd('/') != "$remoteRoot/$backupName") {
             throw IOException(tr(R.string.der_ausgewaehlte_backup_pfad_passt_nicht_zum, "WhatsApp"))
@@ -77,7 +77,7 @@ object WhatsAppBackupRestorer {
         }
         val localRoot = DocumentFile.fromTreeUri(app, treeUri)
             ?: throw IOException(tr(R.string.der_lokale_backups_ordner_kann_nicht, "WhatsApp"))
-        if (!localRoot.exists() || !localRoot.isDirectory || !localRoot.canWrite() || localRoot.name != "WhatsAppBackups") {
+        if (!localRoot.exists() || !localRoot.isDirectory || !localRoot.canWrite() || !WhatsAppSyncPlan.isValidSource(AppSettings.whatsappFolderDisplay(app).orEmpty())) {
             throw IOException(tr(R.string.der_lokale_zielordner_backups_ist_nicht, "WhatsApp"))
         }
 
@@ -94,14 +94,10 @@ object WhatsAppBackupRestorer {
             val backupEntry = rootEntries.firstOrNull {
                 it.name == backupName && it.isDirectory && it.path.trimEnd('/') == selectedBackupPath.trimEnd('/')
             } ?: throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_ist_auf_dem, "WhatsApp"))
-            val filesEntry = rootEntries.firstOrNull { it.name == "files" && it.isDirectory }
-                ?: throw IOException(tr(R.string.der_gemeinsame_ordner_files_fehlt_auf_dem_nas, "WhatsApp"))
 
-            BackupLog.event(app, "RESTORE_SCAN", "Backup-Ordner gefunden; starte vollständige Bestandsaufnahme der beiden Verzeichnisbäume.")
+            BackupLog.event(app, "RESTORE_SCAN", "Backup-Ordner gefunden; starte vollständige Bestandsaufnahme des Verzeichnisbaums.")
             val directories = linkedSetOf<String>()
             val files = linkedMapOf<String, RemoteFile>()
-            directories += backupName
-            directories += "files"
             val visited = hashSetOf<String>()
             var scannedDirectories = 0
             var scanBatchMillis = 0L
@@ -143,7 +139,9 @@ object WhatsAppBackupRestorer {
                         }
                         val expectedPath = "${remoteParent.trimEnd('/')}/$name"
                         if (entry.path.trimEnd('/') != expectedPath) throw IOException(tr(R.string.der_nas_pfad_fuer_ist_nicht_eindeutig, name))
-                        val relativePath = "$relativeParent/$name"
+                        val relativePath = if (relativeParent.isEmpty()) name else "$relativeParent/$name"
+                        // Zwischenstände einer unterbrochenen Sicherung gehören nicht zum Backup.
+                        if (!entry.isDirectory && WhatsAppSyncPlan.isTemporary(name)) continue
                         if (entry.isDirectory) {
                             if (!directories.add(relativePath)) throw IOException(tr(R.string.doppelter_nas_ordner, relativePath))
                             pending.addLast(entry.path to relativePath)
@@ -154,18 +152,16 @@ object WhatsAppBackupRestorer {
                 }
             }
 
-            scanRemote(backupEntry.path, backupName)
-            scanRemote(filesEntry.path, "files")
+            scanRemote(backupEntry.path, "")
             BackupLog.event(
                 app,
                 "RESTORE_SCAN",
                 "NAS-Bestandsaufnahme abgeschlossen: $scannedDirectories Ordner, ${files.size} Dateien, ${directories.size} Verzeichnisse."
             )
             onProgress(WhatsAppRestoreProgress(0, files.size, 0L, files.values.sumOf { it.size }, tr(R.string.nas_bestandsaufnahme_abgeschlossen_lokale), scannedDirectories))
-            if (files.keys.none { it.startsWith("$backupName/") }) {
+            if (files.keys.none(WhatsAppSyncPlan::isMainDatabase)) {
                 throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_enthaelt_keine, "WhatsApp"))
             }
-            if (files.isEmpty()) throw IOException(tr(R.string.das_backup_enthaelt_keine_dateien, "WhatsApp"))
             val conflicts = directories.intersect(files.keys)
             if (conflicts.isNotEmpty()) throw IOException(tr(R.string.widerspruechliche_datei_ordnerstruktur, conflicts.first()))
 
@@ -321,6 +317,12 @@ object WhatsAppBackupRestorer {
                 return copied
             }
 
+            // Chat-Dateien bauen aufeinander auf: Hat das Handy schon eine Chat-Sicherung, nicht mit der vom NAS mischen.
+            // Innerhalb von Databases kommt die Hauptdatei zuletzt, ein unterbrochener Lauf lässt sich also fortsetzen.
+            val keepLocalChats = !replaceExisting && files.keys.any { WhatsAppSyncPlan.isMainDatabase(it) } &&
+                localDirectories.containsKey("Databases") && childrenOf("Databases").keys.any { WhatsAppSyncPlan.isMainDatabase("Databases/$it") }
+            if (keepLocalChats) BackupLog.event(app, "RESTORE_FILES", "Chat-Sicherung auf dem Handy vorhanden; Databases bleibt unverändert.")
+
             files.toSortedMap().forEach { (relativePath, remoteFile) ->
                 if (completed == 0 || completed % 25 == 0) {
                     BackupLog.event(app, "RESTORE_FILES", "Dateiabgleich: $completed von $totalFiles bearbeitet; nächster Eintrag: $relativePath")
@@ -332,7 +334,7 @@ object WhatsAppBackupRestorer {
                 if (existing != null && !existing.isFile) {
                     throw IOException(tr(R.string.der_lokale_eintrag_ist_keine_datei, relativePath))
                 }
-                if (existing != null && !replaceExisting) {
+                if ((existing != null && !replaceExisting) || (keepLocalChats && WhatsAppSyncPlan.isDatabase(relativePath))) {
                     skipped++
                     completed++
                     completedBytes += remoteFile.size

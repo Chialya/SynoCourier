@@ -49,6 +49,7 @@ import de.dasuku.synocourier.backup.BackupRuntimeSettings
 import de.dasuku.synocourier.backup.FlowLog
 import de.dasuku.synocourier.backup.RunCoordinator
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.backup.WhatsAppSyncPlan
 
 /** Seite 4: Einstellungen, Module und Status des Backups. */
 @Composable
@@ -380,7 +381,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(tr(R.string.quellordner_fuer_backups, "Signal"), style = MaterialTheme.typography.bodyMedium)
+                            Text(tr(R.string.quellordner_fuer_backups, "SignalBackups"), style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 signalFolderDisplay.ifEmpty { tr(R.string.nicht_ausgewaehlt) },
                                 maxLines = 1,
@@ -405,7 +406,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     // Rot nur, wenn noch kein oder ein falscher Ordner gewählt ist.
                     if (!signalFolderValid) {
                         Text(
-                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, "Signal"),
+                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, "SignalBackups"),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )
@@ -457,7 +458,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     }
                     if (!whatsappFolderValid) {
                         Text(
-                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, "WhatsApp"),
+                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, WhatsAppSyncPlan.SOURCE_PATH),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )

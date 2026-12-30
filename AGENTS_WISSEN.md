@@ -22,7 +22,7 @@
 - SMS/Anrufliste: Jahresdateien `sms_YYYY.json` / `calls_YYYY.json`; manuell vollständiger, geplant fortlaufender Jahresabgleich (kein Schalter). Upload erst temporär, prüfen, dann ersetzen. Alte datierte SMS-Dateien weiter lesbar.
 - Anruflisten-JSON exakt: `number`, `date`, `type`, `duration`, `subject`, `subscription_id`, `phone_account_address`, `block_reason`.
 - Zeitplan (`BackupScheduler`): Termin über WorkManager (`BackupTriggerWorker`, verzögert, ohne Bedingungen) oder Exaktzeit (`ExactAlarmScheduler`: `setExactAndAllowWhileIdle` → `ExactAlarmReceiver`); beide rufen `BackupScheduler.onPlannedTime` → nächsten Termin planen, `RunConditions` prüfen, `BackupWorker` als eigenen Auftrag starten (Netz-Bedingung nur wegen Netzzugriff im Doze). Ohne Exaktalarm-Freigabe Termin über WorkManager. Planungsschritte laufen nacheinander (`planLock`). Neustart/Zeit-/Zeitzonenwechsel/Update/Freigabeänderung → `ScheduleEventsReceiver` → `reschedule`. Manuelles Backup ebenfalls über `BackupWorker` (`runNow`). Pflichtrechte modulabhängig, Benachrichtigung optional.
-- Signal/WhatsApp: Abgleich über Anzahl/Größe, kein Hash; Ablauf in `AGENTS_SPEZ.md` › Signal-Backup.
+- Signal: Abgleich über Anzahl/Größe, WhatsApp über Größe/Änderungsdatum, kein Hash; Ablauf in `AGENTS_SPEZ.md` › Signal-Backup, WhatsApp-Backup.
 - Zugangsdaten: AES-256-GCM im Android Keystore (StrongBox, Fallback TEE). Speichern neuer Zugangsdaten löscht alle gespeicherten DSM-Sitzungen (`clearAllSessions`); Benutzername geändert → Passwort muss neu eingegeben werden.
 
 ## Leitlinien Technik

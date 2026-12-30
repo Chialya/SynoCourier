@@ -154,6 +154,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.backup.WhatsAppSyncPlan
 import de.dasuku.synocourier.permissions.PermissionState
 import de.dasuku.synocourier.permissions.RequirementInput
 import de.dasuku.synocourier.permissions.Requirements
@@ -174,7 +175,7 @@ internal fun hasWritableRestoreFolder(context: Context, module: String): Boolean
     val folder = runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull() ?: return false
     if (!folder.exists() || !folder.isDirectory || !folder.canWrite()) return false
     if (module == "signal" && folder.name != "SignalBackups") return false
-    if (module == "whatsapp" && folder.name != "WhatsAppBackups") return false
+    if (module == "whatsapp" && !WhatsAppSyncPlan.isValidSource(AppSettings.whatsappFolderDisplay(context).orEmpty())) return false
     return true
 }
 
@@ -685,7 +686,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         } else {
                             tr(R.string.zum_wiederherstellen_der_anrufliste_benoetigt)
                         }
-                        "signal" -> tr(R.string.der_unter_backup_ausgewaehlte_backups_ordner, "Signal")
+                        "signal" -> tr(R.string.der_unter_backup_ausgewaehlte_backups_ordner, "SignalBackups")
                         else -> tr(R.string.der_unter_backup_ausgewaehlte_backups_ordner, "WhatsApp")
                     }
                     Text(

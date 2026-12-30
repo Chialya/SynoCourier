@@ -52,7 +52,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Einstellungsänderungen (Uhrzeit, Laden, Modus, Automatik aus) betreffen nur geplante Termine; ein laufendes Backup endet nur durch „Abbrechen“. Scheitert das Neuplanen zweimal (5 s Abstand): Automatik ausschalten + Fehlermeldung.
 - Hinweis „Zeitplan: aktiviert – es wird nicht geladen“, wenn „Nur während des Ladens“ aktiv und nicht geladen wird.
 - Signal-Schalter nur aktivierbar, wenn Pfad auf `SignalBackups` endet. Zeile „Quellordner für SignalBackups:“ + Pfad (Schriftgröße 3) + Button 56×34 wie NAS-Zielordner; „Gib den Pfad für den Ordner SignalBackups an.“ nur rot, wenn kein/falscher Ordner. NAS-Zielordner (Standard `/home`) nur per Ordner-Dialog wählbar (Stil Android-Ordnerauswahl: Titel „Ordner auswählen“, Pfadleiste mit festem „NAS“-Feld, Ordnerliste ohne Elementanzahl, Plus-Button für neuen Ordner, unten „Abbrechen“/„OK“), erst nach erfolgreichem Verbindungstest; Auswahl wird sofort gespeichert, Verbindungstest bleibt gültig. Zustand `AppSettings.NasTargetState`: nie gewählt → statt Pfad rot „Wähle den Zielordner auf dem NAS aus.“; nach Speichern neuer Zugangsdaten → Pfad + rot „Zielordner bitte bestätigen.“ (Bestätigen = Dialog „OK“). Ohne bestätigten Zielordner: „Jetzt sichern“ gesperrt; „Automatisches Backup“ über die zentrale Freigabe gesperrt (ausgegraut, Schalterstellung bleibt, wie bei fehlender Exaktzeit-Berechtigung).
-- WhatsApp: 1:1-Kopie von Signal (Schalter, Quellordner `WhatsAppBackups`, Sync/Restore-Klassen `WhatsApp*`, Präfix `whatsapp-backup-`, eigene Einstellungen). Platzhalter, bis D das echte WhatsApp-Backup analysiert hat; Abweichungen dann gezielt anpassen.
+- WhatsApp: Bedienung wie Signal, aber Quellordner genau `Android/media/com.whatsapp/WhatsApp` (Ordnerauswahl öffnet dort). Ablauf siehe „WhatsApp-Backup“.
 - Statusblock: Button „Jetzt sichern“ wird während des Backups zu „Abbrechen“ (ausgegraut dargestellt, bedienbar); abgebrochenes Backup als „abgebrochen“ rot (auch Startseite), keine Benachrichtigung. Keine technische Schrittliste; kurze Ergebniszeile (SMS/Anrufliste Gesamtzahlen, Signal knapp: Nachrichten-Backup + Abgleich „Files“).
 
 ## Warnung und Log-Upload
@@ -80,6 +80,13 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Sicherheit: Löschen erst nach Upload + Prüfung bzw. erneuter lokaler Prüfung; ohne genau 2 lokale Nachrichtenordner oder bei leerem `files` Abbruch ohne Änderungen. Stand (Startzeit) nur nach komplett erfolgreichem Lauf speichern.
 - Signal schreibt gerade (vorläufiger Ordner `signal-backup-…-tmp` jünger als 1 h oder letzte Änderung < 5 min, im Nachlauf < 1 min; Regeln in `FolderActivity`): Signal auslassen, Rest sichern, einmaliger Nachlauf nach 5 min (mit Netz-Bedingung, sonst im Ruhezustand kein Netz) nur für Signal (bzw. WhatsApp; beide zusammen in einem Auftrag); schreibt Signal dann noch → Fehlermeldung nur für Signal, kein weiterer Versuch. Ergebnisse der übrigen Module bleiben stehen.
 
+## WhatsApp-Backup
+- Kompletter Ordner `WhatsApp` mit allen Unterordnern nach `WhatsAppBackups/WhatsApp` auf dem NAS (Entscheidung D). Regeln in `WhatsAppSyncPlan`, Ablauf in `WhatsAppBackupSynchronizer`.
+- Übertragen wird nur Neues und Geändertes: Größe + Änderungsdatum gegen den gespeicherten Stand des letzten Laufs; ohne Stand genügt bei `Media` die Größe, der Rest wird neu übertragen. Vorhandene NAS-Datei erst nach geprüftem Upload ersetzen (`.syno-neu`/`.syno-alt`).
+- Auf dem Handy Gelöschtes bleibt 2 Tage auf dem NAS, gelöscht wird beim nächsten Backup danach (Entscheidung D). Ausnahme `Databases`: sofort, weil die Teilsicherungen aufeinander aufbauen und Reste nicht zum neuen Stand passen.
+- Fehlt der Ordner oder die Chat-Sicherung `Databases/msgstore.db.crypt*` auf dem Handy: Fehlermeldung, auf dem NAS nichts ändern. Ganz anderer Chatverlauf (z. B. frisch eingerichtetes WhatsApp): bisherigen NAS-Stand als `WhatsApp-alt-<Zeit>` behalten, neu sichern.
+- WhatsApp schreibt gerade = letzte Änderung in `Databases` < 5 min (Nachlauf < 1 min) oder Änderung während der Übertragung → Nachlauf wie bei Signal. `Media` zählt nicht, dort kommt laufend Neues dazu.
+
 ## Wiederherstellungsassistent (7 Seiten, 7 Fortschrittssegmente)
 1. Modul: vier Karten, alle wählbar. Nicht gewählt `#ECE1CE` + Rahmen 1 dp `#D2C5B1`; gewählt `#E4EAD9` + Rahmen 2 dp `#35A853`. Elevation 2 dp, keine Innenschatten, kein Hinweistext.
 2. Backup-Liste: je Eintrag eine Zeile Datum + Uhrzeit fett; Mini-Icon, grüner Punkt, Karten, Abstände unverändert. Überschrift „Signal Backups auf dem NAS“ normal. Zeit: Signal aus Ordnername `signal-backup-YYYY-MM-DD-HH-MM-SS`; SMS und Anrufliste „YYYY - dd.MM.yyyy HH:mm“ (Jahr aus Dateiname, Zeit aus Dateiname bzw. NAS-Erstellzeit), jüngstes Jahr oben. Jahresauswahl bei SMS/Anrufliste: Antippen wählt an/ab, mehrere Jahre möglich, jüngstes vorausgewählt; Signal/WhatsApp genau ein Backup.
@@ -96,7 +103,12 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 - Anrufliste: Vergleich über alle acht Felder, mengenbasiert.
 - SMS: Vergleich nur über Zeit, Art, Nummer, Text (`_id`, `thread_id`, `read` … sind gerätespezifisch); mehrfach gesicherte Fassungen einmal ergänzen, zuletzt gesicherte gilt. Entwürfe auslassen (Android löscht sonst vorhandene). Postausgang/Warteschlange als „fehlgeschlagen“, damit nichts gesendet wird. SIM-Zuordnung entfällt. Danach Abschlussprüfung. Auch alte `sms_YYYY_yyyyMMdd[_HHmmss].json`.
 
-## Signal-Wiederherstellung (WhatsApp identisch, Ordner `WhatsAppBackups`, Präfix `whatsapp-backup-`)
+## WhatsApp-Wiederherstellung
+- Wie Signal, aber ein Ordner: `WhatsAppBackups/WhatsApp` (oder `WhatsApp-alt-…`) → `Android/media/com.whatsapp/WhatsApp`. Angezeigte Zeit = neueste Chat-Datei auf dem NAS.
+- „Nur fehlende Einträge“: Liegt auf dem Handy schon eine Chat-Sicherung, bleibt `Databases` ganz unverändert (Stände nie mischen).
+- Ob WhatsApp danach die lokale oder die Google-Sicherung nimmt, kann SynoCourier nicht beeinflussen.
+
+## Signal-Wiederherstellung
 - Quellen: gewählter Ordner `SignalBackups/signal-backup-…` + gemeinsamer `SignalBackups/files` inkl. Unterordner.
 - Download temporär, Größenprüfung, dann lokal anlegen und erneut prüfen; bei Fehler nur die unvollständige neue Datei entfernen.
 - „Nur fehlende Einträge“: vorhandene lokale Dateien nie überschreiben.

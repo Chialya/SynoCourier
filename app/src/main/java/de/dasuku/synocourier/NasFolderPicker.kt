@@ -98,7 +98,7 @@ fun NasFolderPickerDialog(
                 currentPath = null
                 return@LaunchedEffect
             }
-            error = e.message ?: "Ordner konnten nicht geladen werden."
+            error = e.message ?: tr(R.string.ordner_konnten_nicht_geladen_werden)
         } finally {
             loading = false
         }
@@ -115,7 +115,7 @@ fun NasFolderPickerDialog(
         Surface(shape = RoundedCornerShape(28.dp), color = PickerBackground, tonalElevation = 6.dp) {
             Column(modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)) {
                 Text(
-                    "Ordner auswählen",
+                    tr(R.string.ordner_auswaehlen),
                     modifier = Modifier.padding(horizontal = 24.dp),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary
@@ -132,13 +132,13 @@ fun NasFolderPickerDialog(
                             strokeWidth = 2.dp
                         )
                         error.isNotEmpty() -> Text(
-                            "Fehler: $error",
+                            tr(R.string.fehler, error),
                             modifier = Modifier.padding(horizontal = 24.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )
                         folders.isEmpty() -> Text(
-                            "Keine Unterordner.",
+                            tr(R.string.keine_unterordner),
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -157,7 +157,7 @@ fun NasFolderPickerDialog(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = "Neuer Ordner")
+                            Icon(Icons.Filled.Add, contentDescription = tr(R.string.neuer_ordner))
                         }
                     }
                 }
@@ -166,12 +166,12 @@ fun NasFolderPickerDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Abbrechen") }
+                    TextButton(onClick = onDismiss) { Text(tr(R.string.abbrechen)) }
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         enabled = currentPath != null && !loading,
                         onClick = { currentPath?.let(onSelect) }
-                    ) { Text("OK") }
+                    ) { Text(tr(R.string.ok)) }
                 }
             }
         }
@@ -181,12 +181,12 @@ fun NasFolderPickerDialog(
         AlertDialog(
             onDismissRequest = { showNewFolder = false; newFolderName = "" },
             containerColor = PickerBackground,
-            title = { Text("Neuer Ordner") },
+            title = { Text(tr(R.string.neuer_ordner)) },
             text = {
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
-                    label = { Text("Ordnername") },
+                    label = { Text(tr(R.string.ordnername)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth()
@@ -207,15 +207,15 @@ fun NasFolderPickerDialog(
                                     BackupManager.createNasFolder(context, config, parent, name)
                                 }
                             } catch (e: Exception) {
-                                error = e.message ?: "Ordner konnte nicht angelegt werden."
+                                error = e.message ?: tr(R.string.ordner_konnte_nicht_angelegt_werden)
                                 loading = false
                             }
                         }
                     }
-                ) { Text("Anlegen") }
+                ) { Text(tr(R.string.anlegen)) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewFolder = false; newFolderName = "" }) { Text("Abbrechen") }
+                TextButton(onClick = { showNewFolder = false; newFolderName = "" }) { Text(tr(R.string.abbrechen)) }
             }
         )
     }

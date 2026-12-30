@@ -15,6 +15,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Erstellt je Kalenderjahr eine fortschreibbare JSON-Datei.
@@ -36,7 +38,7 @@ object SnapshotExporter {
             null,
             null,
             "$dateColumn ASC"
-        ) ?: throw IOException("Der Android-Datenanbieter für $dataset lieferte keinen Cursor.")
+        ) ?: throw IOException(tr(R.string.der_android_datenanbieter_fuer_lieferte, dataset))
 
         val years = sortedSetOf<Int>()
         cursor.use { c ->
@@ -80,25 +82,25 @@ object SnapshotExporter {
         val existingRoot = if (existingFile?.isFile == true) {
             val parsed = runCatching { JSONObject(existingFile.readText(Charsets.UTF_8)) }
                 .getOrElse {
-                    throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year ist keine gültige JSON-Datei.", it)
+                    throw IOException(tr(R.string.die_vorhandene_nas_jahresdatei_ist_keine, dataset, year), it)
                 }
             if (parsed.optInt("formatVersion", -1) != expectedVersion ||
                 parsed.optString("dataset") != dataset ||
                 parsed.optInt("year", -1) != year
             ) {
-                throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year hat ein unbekanntes oder ungültiges Format.")
+                throw IOException(tr(R.string.die_vorhandene_nas_jahresdatei_hat_ein, dataset, year))
             }
             parsed
         } else null
 
         val existingRecords = existingRoot?.optJSONArray("records")
             ?: if (existingRoot == null) JSONArray()
-            else throw IOException("Die vorhandene NAS-Jahresdatei $dataset/$year enthält keine Datensatzliste.")
+            else throw IOException(tr(R.string.die_vorhandene_nas_jahresdatei_enthaelt_keine, dataset, year))
         if (existingRoot != null &&
             existingRoot.has("recordCount") &&
             existingRoot.optInt("recordCount", -1) != existingRecords.length()
         ) {
-            throw IOException("Die Datensatzanzahl der NAS-Jahresdatei $dataset/$year ist unvollständig.")
+            throw IOException(tr(R.string.die_datensatzanzahl_der_nas_jahresdatei_ist, dataset, year))
         }
 
         val existingCounts = HashMap<String, Int>()
@@ -107,7 +109,7 @@ object SnapshotExporter {
         var highestTimestamp: Long? = null
         for (index in 0 until existingRecords.length()) {
             val record = existingRecords.optJSONObject(index)
-                ?: throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen ungültigen Datensatz.")
+                ?: throw IOException(tr(R.string.die_nas_jahresdatei_enthaelt_einen, dataset, year))
             if (dataset == "calls") {
                 normalizeNullableNumericField(record, "subscription_id", index)
                 normalizeNullableNumericField(record, "block_reason", index)
@@ -115,7 +117,7 @@ object SnapshotExporter {
             }
             val timestamp = timestampOf(record, dataset, index)
             if (Instant.ofEpochMilli(timestamp).atZone(zone).year != year) {
-                throw IOException("Die NAS-Jahresdatei $dataset/$year enthält einen Eintrag aus einem anderen Kalenderjahr.")
+                throw IOException(tr(R.string.die_nas_jahresdatei_enthaelt_einen_eintrag, dataset, year))
             }
             highestTimestamp = maxOf(highestTimestamp ?: Long.MIN_VALUE, timestamp)
             if (dataset == "sms") {
@@ -147,7 +149,7 @@ object SnapshotExporter {
             selection,
             selectionArgs,
             "$dateColumn ASC"
-        ) ?: throw IOException("Der Android-Datenanbieter für $dataset lieferte keinen Cursor.")
+        ) ?: throw IOException(tr(R.string.der_android_datenanbieter_fuer_lieferte, dataset))
 
         val localOccurrences = HashMap<String, Int>()
         var changed = 0
@@ -190,7 +192,7 @@ object SnapshotExporter {
                 .put("recordCount", mergedRecords.length())
             target.parentFile?.let { parent ->
                 if (!parent.isDirectory && !parent.mkdirs()) {
-                    throw IOException("Das temporäre Exportverzeichnis konnte nicht angelegt werden.")
+                    throw IOException(tr(R.string.das_temporaere_exportverzeichnis_konnte_nicht))
                 }
             }
             target.writeText(output.toString(2), Charsets.UTF_8)
@@ -202,7 +204,7 @@ object SnapshotExporter {
     private fun source(dataset: String): Pair<Uri, String> = when (dataset) {
         "sms" -> Telephony.Sms.CONTENT_URI to Telephony.Sms.DATE
         "calls" -> CallLog.Calls.CONTENT_URI to CallLog.Calls.DATE
-        else -> throw IllegalArgumentException("Unbekannter Backup-Datensatz.")
+        else -> throw IllegalArgumentException(tr(R.string.unbekannter_backup_datensatz))
     }
 
     /**
@@ -267,7 +269,7 @@ object SnapshotExporter {
     private fun requiredLong(cursor: Cursor, column: String): Long {
         val index = cursor.getColumnIndex(column)
         if (index < 0 || cursor.isNull(index)) {
-            throw IOException("Das Android-Anrufprotokoll enthält kein gültiges Feld '$column'.")
+            throw IOException(tr(R.string.das_android_anrufprotokoll_enthaelt_kein, column))
         }
         return cursor.getLong(index)
     }
@@ -285,8 +287,8 @@ object SnapshotExporter {
             Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
             Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
             Cursor.FIELD_TYPE_STRING -> cursor.getString(index)?.trim()?.toLongOrNull()
-                ?: throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
-            else -> throw IOException("Das Android-Anrufprotokoll enthält kein gültiges numerisches Feld '$column'.")
+                ?: throw IOException(tr(R.string.das_android_anrufprotokoll_enthaelt_kein_2, column))
+            else -> throw IOException(tr(R.string.das_android_anrufprotokoll_enthaelt_kein_2, column))
         }
     }
 
@@ -294,7 +296,7 @@ object SnapshotExporter {
         val value = record.opt(field)
         if (value is String) {
             val normalized = value.trim().toLongOrNull()
-                ?: throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
+                ?: throw IOException(tr(R.string.datensatz_im_anruflisten_backup_enthaelt_ein, index + 1, field))
             record.put(field, normalized)
         }
     }
@@ -311,31 +313,31 @@ object SnapshotExporter {
     private fun timestampOf(record: JSONObject, dataset: String, index: Int): Long {
         val value = record.opt("date")
         return (value as? Number)?.toLong()
-            ?: throw IOException("Datensatz " + (index + 1) + " in " + dataset + " enthält keinen gültigen Zeitstempel.")
+            ?: throw IOException(tr(R.string.datensatz_in_enthaelt_keinen_gueltigen, index + 1, dataset))
     }
 
     private fun validateCallRecord(record: JSONObject, index: Int) {
         val keys = record.keys().asSequence().toSet()
         if (keys != CALL_FIELDS) {
-            throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält nicht exakt die festgelegten acht JSON-Felder.")
+            throw IOException(tr(R.string.datensatz_im_anruflisten_backup_enthaelt, index + 1))
         }
         if (record.opt("number") !is String ||
             record.opt("date") !is Number ||
             record.opt("type") !is Number ||
             record.opt("duration") !is Number
         ) {
-            throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ungültige Pflichtfelder.")
+            throw IOException(tr(R.string.datensatz_im_anruflisten_backup_enthaelt_2, index + 1))
         }
         listOf("subject", "phone_account_address").forEach { field ->
             val value = record.opt(field)
             if (value != null && value != JSONObject.NULL && value !is String) {
-                throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
+                throw IOException(tr(R.string.datensatz_im_anruflisten_backup_enthaelt_ein, index + 1, field))
             }
         }
         listOf("subscription_id", "block_reason").forEach { field ->
             val value = record.opt(field)
             if (value != null && value != JSONObject.NULL && value !is Number) {
-                throw IOException("Datensatz " + (index + 1) + " im Anruflisten-Backup enthält ein ungültiges Feld '$field'.")
+                throw IOException(tr(R.string.datensatz_im_anruflisten_backup_enthaelt_ein, index + 1, field))
             }
         }
     }

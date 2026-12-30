@@ -31,15 +31,15 @@ internal fun HomePage(model: MainViewModel) {
     val lastRunPartial = remember(model.lastRunAt) { BackupRuntimeSettings.lastRunPartial(context) }
     with(model) {
         Text(
-            "Android Backup-App",
+            tr(R.string.android_backup_app),
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
         )
         Text(
-            "Anrufliste und Messenger-Backup automatisch auf ein Synology NAS sichern.",
+            tr(R.string.anrufliste_und_messenger_backup_automatisch),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        PageTitle("Übersicht", 1)
+        PageTitle(tr(R.string.uebersicht), 1)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -52,7 +52,7 @@ internal fun HomePage(model: MainViewModel) {
             ) {
                 val dashboardError = Color(0xFFB3261E)
                 Text(
-                    "App-Berechtigungen",
+                    tr(R.string.app_berechtigungen),
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
                 )
                 val permissionStatusColor = when (dashboardPermissionStatus) {
@@ -62,9 +62,9 @@ internal fun HomePage(model: MainViewModel) {
                 }
                 Text(
                     when (dashboardPermissionStatus) {
-                        PermissionStatusManager.Status.REQUIRED_MISSING -> "Berechtigungen fehlen"
-                        PermissionStatusManager.Status.ALL_GRANTED -> "Alle Berechtigungen vorhanden"
-                        PermissionStatusManager.Status.OPTIONAL_MISSING -> "Notwendige Berechtigungen vorhanden"
+                        PermissionStatusManager.Status.REQUIRED_MISSING -> tr(R.string.berechtigungen_fehlen)
+                        PermissionStatusManager.Status.ALL_GRANTED -> tr(R.string.alle_berechtigungen_vorhanden)
+                        PermissionStatusManager.Status.OPTIONAL_MISSING -> tr(R.string.notwendige_berechtigungen_vorhanden)
                     },
                     color = permissionStatusColor,
                     style = MaterialTheme.typography.bodyMedium
@@ -76,15 +76,15 @@ internal fun HomePage(model: MainViewModel) {
                 val nasOk = connectionTestSuccessful && (nasContactAt == 0L || nasContactOk)
                 val nasAt = if (connectionTestSuccessful) maxOf(nasContactAt, connectionTestAt) else 0L
                 DashboardResultLine(
-                    "Verbindungstest: ",
+                    tr(R.string.verbindungstest),
                     nasOk,
-                    if (nasAt > 0L) formatTimestamp(nasAt) else "nicht getestet"
+                    if (nasAt > 0L) formatTimestamp(nasAt) else tr(R.string.nicht_getestet)
                 )
 
                 Spacer(Modifier.height(8.dp))
-                Text("Backup-Module", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.backup_module), style = MaterialTheme.typography.titleMedium)
                 listOf(
-                    "Anrufliste" to callLogModuleEnabled,
+                    tr(R.string.anrufliste) to callLogModuleEnabled,
                     "SMS" to smsModuleEnabled,
                     "Signal" to signalModuleEnabled,
                     "WhatsApp" to whatsappModuleEnabled
@@ -104,32 +104,32 @@ internal fun HomePage(model: MainViewModel) {
                 }
 
                 Spacer(Modifier.height(8.dp))
-                Text("Backup-Zeitplan", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.backup_zeitplan), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (scheduleActive) "Aktiviert (täglich ${hourText.padStart(2, '0')}:${minuteText.padStart(2, '0')} Uhr)"
-                    else "Deaktiviert",
+                    if (scheduleActive) tr(R.string.aktiviert_taeglich_uhr, hourText.padStart(2, '0'), minuteText.padStart(2, '0'))
+                    else tr(R.string.deaktiviert),
                     color = if (scheduleActive) Color(0xFF2E7D32) else dashboardError,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (scheduleActive && requireCharging) {
                     Text(
-                        "Wird nur während des Ladens ausgeführt!",
+                        tr(R.string.wird_nur_waehrend_des_ladens_ausgefuehrt),
                         color = dashboardError,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 if (lastRunAt > 0L) {
                     DashboardResultLine(
-                        "Zuletzt: ",
+                        tr(R.string.zuletzt_2),
                         lastRunOk,
-                        formatTimestamp(lastRunAt) + if (lastRunCancelled) " (abgebrochen)" else if (lastRunPartial) " (unvollständig)" else ""
+                        formatTimestamp(lastRunAt).let { if (lastRunCancelled) tr(R.string.abgebrochen_2, it) else if (lastRunPartial) tr(R.string.unvollstaendig_2, it) else it }
                     )
                 } else {
-                    Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr(R.string.zuletzt_noch_kein_backup_durchgefuehrt), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (noticeText.isNotBlank()) {
                     Text(
-                        "Hinweis (${formatTimestamp(noticeAt)}): $noticeText",
+                        tr(R.string.hinweis_2, formatTimestamp(noticeAt), noticeText),
                         color = dashboardError,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -137,7 +137,7 @@ internal fun HomePage(model: MainViewModel) {
                         BackupRuntimeSettings.clearNotice(context)
                         noticeText = ""
                         noticeAt = 0L
-                    }) { Text("Hinweis ausblenden") }
+                    }) { Text(tr(R.string.hinweis_ausblenden)) }
                 }
             }
         }

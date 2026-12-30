@@ -10,6 +10,8 @@ import de.dasuku.synocourier.backup.modules.ModuleStatus
 import de.dasuku.synocourier.backup.modules.isPartial
 import de.dasuku.synocourier.backup.modules.updatedWith
 import de.dasuku.synocourier.security.CredentialVault
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 class BackupWorker(
     appContext: Context,
@@ -47,7 +49,7 @@ class BackupWorker(
             if (!recovered) return handleMissingRequirements()
             BackupRuntimeSettings.recordNotice(
                 app,
-                "Voraussetzung wurde beim geplanten Lauf kurzzeitig als fehlend erkannt, nach der Nachprüfung war sie wieder in Ordnung. Das Backup wurde ausgeführt."
+                tr(R.string.voraussetzung_wurde_beim_geplanten_lauf)
             )
         }
         return runBackupNow(scheduled = true)
@@ -57,8 +59,7 @@ class BackupWorker(
         val app = applicationContext
         FlowLog.event(app, "WORKER", "Backup nicht ausgeführt: Voraussetzung fehlt. Der nächste Termin bleibt geplant")
         if (BackupRuntimeSettings.hasEnabledBackupModules(app)) {
-            val message = "Backup nicht ausgeführt: Eine erforderliche Berechtigung oder " +
-                "Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen."
+            val message = tr(R.string.backup_nicht_ausgefuehrt_eine_erforderliche)
             BackupRuntimeSettings.recordRun(app, false, message)
             BackupRuntimeSettings.recordNotice(app, message)
             Notifier.showRights(app, message)
@@ -68,7 +69,7 @@ class BackupWorker(
 
     private fun runBackupNow(scheduled: Boolean): Result {
         val config = runCatching { CredentialVault.load(applicationContext) }.getOrNull() ?: run {
-            val message = "Zugangsdaten fehlen oder können nicht entschlüsselt werden. Bitte Einstellungen prüfen."
+            val message = tr(R.string.zugangsdaten_fehlen_oder_koennen_nicht)
             BackupRuntimeSettings.recordRun(applicationContext, false, message)
             Notifier.show(applicationContext, false, message)
             return Result.failure(output(false, false, message))

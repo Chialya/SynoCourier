@@ -99,9 +99,9 @@ internal fun BackgroundSettingsSection(
     val amber = PermOrange
 
     val backgroundText = when (backgroundRestricted) {
-        false -> "Aktiviert"
-        true -> "Deaktiviert"
-        null -> "Wird geprüft"
+        false -> tr(R.string.aktiviert)
+        true -> tr(R.string.deaktiviert)
+        null -> tr(R.string.wird_geprueft)
     }
     val backgroundColor = when (backgroundRestricted) {
         false -> green
@@ -110,13 +110,13 @@ internal fun BackgroundSettingsSection(
     }
 
     val unusedText = when (unusedRestrictionsStatus) {
-        UnusedAppRestrictionsConstants.DISABLED -> "Deaktiviert"
-        UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE -> "Nicht verfügbar – keine Einschränkung"
-        UnusedAppRestrictionsConstants.API_31 -> "Aktiv – bitte deaktivieren"
+        UnusedAppRestrictionsConstants.DISABLED -> tr(R.string.deaktiviert)
+        UnusedAppRestrictionsConstants.FEATURE_NOT_AVAILABLE -> tr(R.string.nicht_verfuegbar_keine_einschraenkung)
+        UnusedAppRestrictionsConstants.API_31 -> tr(R.string.aktiv_bitte_deaktivieren)
         UnusedAppRestrictionsConstants.API_30,
-        UnusedAppRestrictionsConstants.API_30_BACKPORT -> "Berechtigungs-Reset aktiv"
-        UnusedAppRestrictionsConstants.ERROR -> "Status nicht ermittelbar"
-        else -> "Wird geprüft"
+        UnusedAppRestrictionsConstants.API_30_BACKPORT -> tr(R.string.berechtigungs_reset_aktiv)
+        UnusedAppRestrictionsConstants.ERROR -> tr(R.string.status_nicht_ermittelbar)
+        else -> tr(R.string.wird_geprueft)
     }
     val unusedColor = when (unusedRestrictionsStatus) {
         UnusedAppRestrictionsConstants.DISABLED,
@@ -130,12 +130,12 @@ internal fun BackgroundSettingsSection(
 
     val backgroundDataText = when (backgroundDataStatus) {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED ->
-            "Aktiviert"
+            tr(R.string.aktiviert)
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED ->
-            "Aktiviert"
+            tr(R.string.aktiviert)
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED ->
-            "Deaktiviert"
-        else -> "Status nicht ermittelbar"
+            tr(R.string.deaktiviert)
+        else -> tr(R.string.status_nicht_ermittelbar)
     }
     val backgroundDataColor = when (backgroundDataStatus) {
         ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED,
@@ -148,9 +148,9 @@ internal fun BackgroundSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-            PermissionLineRow("Akku-Hintergrundnutzung", backgroundText, backgroundColor, AppInfoKeys.BATTERY)
-            PermissionLineRow("Mobile-Hintergrunddaten", backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
-            PermissionLineRow("App bei Nichtnutzung pausieren", unusedText, unusedColor, AppInfoKeys.HIBERNATION)
+            PermissionLineRow(tr(R.string.akku_hintergrundnutzung), backgroundText, backgroundColor, AppInfoKeys.BATTERY)
+            PermissionLineRow(tr(R.string.mobile_hintergrunddaten), backgroundDataText, backgroundDataColor, AppInfoKeys.DATA)
+            PermissionLineRow(tr(R.string.app_bei_nichtnutzung_pausieren), unusedText, unusedColor, AppInfoKeys.HIBERNATION)
 
             additionalContent()
 

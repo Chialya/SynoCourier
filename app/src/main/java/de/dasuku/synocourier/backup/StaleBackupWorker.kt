@@ -8,6 +8,8 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import de.dasuku.synocourier.security.CredentialVault
 import java.util.concurrent.TimeUnit
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Unabhängig vom Backup-Zeitplan: warnt, wenn bei eingeschaltetem automatischen Backup seit
@@ -35,7 +37,7 @@ class StaleBackupWorker(context: Context, params: WorkerParameters) : Worker(con
         if (now - BackupRuntimeSettings.staleWarnedAt(app) < TimeUnit.HOURS.toMillis(23)) return Result.success()
         BackupRuntimeSettings.setStaleWarnedAt(app, now)
         FlowLog.event(app, "WARNUNG", "Seit $days Tagen kein erfolgreiches Backup. Benachrichtigung gesendet.")
-        Notifier.showStale(app, "Seit $days Tagen kein erfolgreiches Backup. Bitte die App öffnen und „Jetzt sichern“ antippen.")
+        Notifier.showStale(app, tr(R.string.seit_tagen_kein_erfolgreiches_backup_bitte, days))
         runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it) }
         return Result.success()
     }

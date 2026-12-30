@@ -2,13 +2,17 @@ package de.dasuku.synocourier.backup.modules
 
 import de.dasuku.synocourier.backup.RunCoordinator
 import de.dasuku.synocourier.network.NasException
+import de.dasuku.synocourier.StringResources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class ModuleStatusTest {
+    @Before fun useGermanTexts() = StringResources.install()
+
     private val all = listOf("SMS", "Anrufliste", "Signal", "WhatsApp")
     private val started = ArrayList<String>()
 

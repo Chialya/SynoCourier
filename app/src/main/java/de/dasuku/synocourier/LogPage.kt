@@ -32,22 +32,22 @@ internal fun LogPage(model: MainViewModel, onExportLog: () -> Unit) {
         logStartedAt = BackupLog.startedAt(context)
         flowLogText = FlowLog.read(context)
         val logBoxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
-        PageTitle("Log", 7)
+        PageTitle(tr(R.string.log), 7)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 logText = BackupLog.read(context)
                 logStartedAt = BackupLog.startedAt(context)
                 flowLogText = FlowLog.read(context)
             }, modifier = Modifier.weight(1f)) {
-                Text("Aktualisieren")
+                Text(tr(R.string.aktualisieren))
             }
             Button(
                 onClick = { onExportLog() },
                 modifier = Modifier.weight(1f),
                 enabled = logText.isNotBlank() || flowLogText.isNotBlank()
-            ) { Text("Als TXT speichern") }
+            ) { Text(tr(R.string.als_txt_speichern)) }
         }
-        Text("Ablaufprotokoll (Worker, Zeitplan, Einstellungen)", style = MaterialTheme.typography.bodyMedium)
+        Text(tr(R.string.ablaufprotokoll_worker_zeitplan_einstellungen), style = MaterialTheme.typography.bodyMedium)
         Card(
             modifier = Modifier.fillMaxWidth().height(logBoxHeight),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -56,7 +56,7 @@ internal fun LogPage(model: MainViewModel, onExportLog: () -> Unit) {
         ) {
             SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = flowLogText.ifBlank { "Noch kein Ablaufprotokoll vorhanden." },
+                    text = flowLogText.ifBlank { tr(R.string.noch_kein_ablaufprotokoll_vorhanden) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF2B2418)
@@ -64,7 +64,7 @@ internal fun LogPage(model: MainViewModel, onExportLog: () -> Unit) {
             }
         }
         Text(
-            "Backup-Protokoll" + if (logStartedAt > 0L) " (Vorgang: ${formatTimestamp(logStartedAt)})" else "",
+            if (logStartedAt > 0L) tr(R.string.backup_protokoll_vorgang, formatTimestamp(logStartedAt)) else tr(R.string.backup_protokoll),
             style = MaterialTheme.typography.bodyMedium
         )
         Card(
@@ -75,7 +75,7 @@ internal fun LogPage(model: MainViewModel, onExportLog: () -> Unit) {
         ) {
             SelectionContainer(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = logText.ifBlank { "Noch kein Vorgangsprotokoll vorhanden." },
+                    text = logText.ifBlank { tr(R.string.noch_kein_vorgangsprotokoll_vorhanden) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF2B2418)

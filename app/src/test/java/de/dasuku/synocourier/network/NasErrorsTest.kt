@@ -1,10 +1,14 @@
 package de.dasuku.synocourier.network
 
+import de.dasuku.synocourier.StringResources
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class NasErrorsTest {
+    @Before fun useGermanTexts() = StringResources.install()
+
     private fun file(code: Int, isTarget: Boolean = false) =
         NasErrors.fileMessage(code, "Ordner auflisten", "/home/phonebackup", isFolder = true, isTarget = isTarget)
 

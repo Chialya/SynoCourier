@@ -6,6 +6,8 @@ import de.dasuku.synocourier.model.BackupConfig
 import de.dasuku.synocourier.network.SynologyFileStationClient
 import java.util.Date
 import java.util.Locale
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Ein auf dem NAS gefundenes Backup, das im Wizard zur Auswahl steht. */
 data class RestoreItem(
@@ -32,7 +34,7 @@ object RestoreCatalog {
             "calls" -> "Calls"
             "signal" -> "SignalBackups"
             "whatsapp" -> "WhatsAppBackups"
-            else -> throw IllegalArgumentException("Unbekanntes Wiederherstellungsmodul.")
+            else -> throw IllegalArgumentException(tr(R.string.unbekanntes_wiederherstellungsmodul))
         }
 
         val client = SynologyFileStationClient(context.applicationContext, config)
@@ -42,7 +44,7 @@ object RestoreCatalog {
                 .firstOrNull { it.name == moduleFolder }
                 ?: return emptyList()
             if (!baseEntry.isDirectory) {
-                throw java.io.IOException("Der NAS-Ordner '$basePath/$moduleFolder' ist keine Verzeichnisstruktur.")
+                throw java.io.IOException(tr(R.string.der_nas_ordner_ist_keine_verzeichnisstruktur, basePath, moduleFolder))
             }
 
             return client.listDirectory(baseEntry.path).mapNotNull { entry ->
@@ -81,12 +83,12 @@ object RestoreCatalog {
                             java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(it)
                         } ?: backupDate?.takeIf { dateMatch.groupValues[2].isNotBlank() }?.let {
                             java.text.SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(it)
-                        } ?: "Datum nicht verfügbar"
+                        } ?: tr(R.string.datum_nicht_verfuegbar)
                         RestoreItem(
                             name = entry.name,
                             path = entry.path,
                             displayTimestamp = "$yearText - $displayTime",
-                            detail = "Datei · ${formatRestoreBackupSize(entry.size)}",
+                            detail = tr(R.string.datei, formatRestoreBackupSize(entry.size)),
                             sortTimestamp = sortTime,
                             year = yearText.toInt()
                         )
@@ -101,8 +103,8 @@ object RestoreCatalog {
                         RestoreItem(
                             name = entry.name,
                             path = entry.path,
-                            displayTimestamp = parsed?.second ?: "Datum nicht lesbar",
-                            detail = if (module == "whatsapp") "WhatsApp-Backup-Ordner" else "Signal-Backup-Ordner",
+                            displayTimestamp = parsed?.second ?: tr(R.string.datum_nicht_lesbar),
+                            detail = if (module == "whatsapp") tr(R.string.backup_ordner, "WhatsApp") else tr(R.string.backup_ordner, "Signal"),
                             sortTimestamp = parsed?.first ?: 0L
                         )
                     }
@@ -132,7 +134,7 @@ object RestoreCatalog {
 
     private fun formatRestoreBackupSize(size: Long): String = when {
         size >= 1024L * 1024L -> String.format(Locale.GERMANY, "%.1f MB", size / (1024.0 * 1024.0))
-        size >= 1024L -> "${size / 1024L} KB"
-        else -> "${size} Byte"
+        size >= 1024L -> tr(R.string.groesse_kb, size / 1024L)
+        else -> tr(R.string.groesse_byte, size)
     }
 }

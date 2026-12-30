@@ -108,9 +108,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
@@ -234,7 +232,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
         val running = RunCoordinator.running()
         return if (running != null) {
             selectedModule = ""
-            restoreBlockedMessage = "$running läuft gerade. Die Wiederherstellung ist erst danach möglich."
+            restoreBlockedMessage = tr(R.string.laeuft_gerade_die_wiederherstellung_ist_erst, RunCoordinator.displayName(running))
             false
         } else {
             selectedModule = module
@@ -253,7 +251,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
     var swipeProgress by remember { mutableStateOf(0f) }
     var restoreSuccess by rememberSaveable { mutableStateOf(true) }
     var restoreProgress by remember { mutableStateOf(0f) }
-    var restoreStage by remember { mutableStateOf("Vorbereitung …") }
+    var restoreStage by remember { mutableStateOf(tr(R.string.vorbereitung)) }
     var restoreCounter by remember { mutableStateOf("") }
     var restoreResultText by rememberSaveable { mutableStateOf("") }
     remember {
@@ -343,33 +341,33 @@ internal fun RestoreWizard(config: BackupConfig?) {
 
     val moduleLabel = when (selectedModule) {
         "sms" -> "SMS"
-        "calls" -> "Anrufliste"
+        "calls" -> tr(R.string.anrufliste)
         "signal" -> "Signal"
         "whatsapp" -> "WhatsApp"
-        else -> "Modul"
+        else -> tr(R.string.modul)
     }
     val restoreModule = RestoreModules.byId(selectedModule)
     val yearBased = restoreModule?.yearBased == true
     val selectedBackups = restoreBackups.filter { it.path in selectedBackupPaths }
-    val selectedBackupLabel = if (selectedBackups.size > 1) "Backup-Jahre" else "Backup-Datum"
+    val selectedBackupLabel = if (selectedBackups.size > 1) tr(R.string.backup_jahre) else tr(R.string.backup_datum)
     val selectedBackupText = if (selectedBackups.size > 1) {
         selectedBackups.mapNotNull { it.year }.distinct().joinToString()
     } else {
         selectedBackups.firstOrNull()?.displayTimestamp.orEmpty()
     }
     val restoreMethodLabel = if (restoreMode == "replace") {
-        "Vollständiger Ersatz"
+        tr(R.string.vollstaendiger_ersatz)
     } else {
-        "Nur fehlende Einträge"
+        tr(R.string.nur_fehlende_eintraege)
     }
     val stepTitle = when (step) {
-        0 -> "Modul auswählen"
-        1 -> "Backup auswählen"
-        2 -> "Wiederherstellungsmethode"
-        3 -> "Berechtigungen"
-        4 -> "Wiederherstellung starten"
-        5 -> "Wiederherstellung läuft"
-        else -> "Wiederherstellung"
+        0 -> tr(R.string.modul_auswaehlen)
+        1 -> tr(R.string.backup_auswaehlen)
+        2 -> tr(R.string.wiederherstellungsmethode)
+        3 -> tr(R.string.berechtigungen)
+        4 -> tr(R.string.wiederherstellung_starten)
+        5 -> tr(R.string.wiederherstellung_laeuft)
+        else -> tr(R.string.wiederherstellung)
     }
 
     LaunchedEffect(selectedModule) {
@@ -382,7 +380,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
             selectedBackupPaths = emptyList()
             restoreError = ""
             if (config == null) {
-                restoreError = "Bitte zuerst eine gespeicherte NAS-Verbindung erfolgreich testen."
+                restoreError = tr(R.string.bitte_zuerst_eine_gespeicherte_nas_verbindung)
                 return@LaunchedEffect
             }
             restoreLoading = true
@@ -393,7 +391,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                 restoreBackups = found
                 selectedBackupPaths = found.take(1).map { it.path }
             } catch (e: Exception) {
-                restoreError = e.message ?: "Die NAS-Backups konnten nicht gelesen werden."
+                restoreError = e.message ?: tr(R.string.die_nas_backups_konnten_nicht_gelesen_werden)
             } finally {
                 restoreLoading = false
             }
@@ -421,7 +419,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
         restoreStage = module.initialStage
         try {
             val restoreConfig = config
-                ?: throw IllegalStateException("Die gespeicherte NAS-Verbindung fehlt.")
+                ?: throw IllegalStateException(tr(R.string.die_gespeicherte_nas_verbindung_fehlt))
             val outcome = withContext(Dispatchers.IO) {
                 module.restore(context.applicationContext, restoreConfig, selectedBackupPaths, replace) { progress ->
                     withContext(Dispatchers.Main) {
@@ -490,13 +488,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         }
                         RestoreModuleCard(
                             modifier = Modifier.weight(1f),
-                            title = "Anrufliste",
+                            title = tr(R.string.anrufliste),
                             selected = selectedModule == "calls",
                             onClick = { selectRestoreModule("calls") }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_restore_calls),
-                                contentDescription = "Anrufliste",
+                                contentDescription = tr(R.string.anrufliste),
                                 tint = Color.Black,
                                 modifier = Modifier.size(46.dp)
                             )
@@ -539,7 +537,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         onClick = { if (selectRestoreModule(selectedModule)) step = 1 },
                         enabled = selectedModule.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Weiter") }
+                    ) { Text(tr(R.string.weiter)) }
                 }
                 1 -> {
                     Row(
@@ -547,10 +545,10 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${moduleLabel}-Backups auf dem NAS", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal))
+                        Text(tr(R.string.backups_auf_dem_nas, moduleLabel), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal))
                         if (!restoreLoading && restoreError.isBlank()) {
                             RestoreStatusChip(
-                                "${restoreBackups.size} verfügbar",
+                                tr(R.string.verfuegbar, restoreBackups.size),
                                 Color(0xFFE4F3E6),
                                 Color(0xFF236B35)
                             )
@@ -564,7 +562,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Text("NAS-Backups werden ausgelesen …", style = MaterialTheme.typography.bodySmall)
+                                Text(tr(R.string.nas_backups_werden_ausgelesen), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         restoreError.isNotBlank() -> {
@@ -572,7 +570,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         }
                         restoreBackups.isEmpty() -> {
                             Text(
-                                "Für dieses Modul wurden auf dem NAS keine Backups gefunden.",
+                                tr(R.string.fuer_dieses_modul_wurden_auf_dem_nas_keine),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -608,7 +606,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                                 Text(backup.displayTimestamp, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                             }
                                             if (backup.path in selectedBackupPaths) {
-                                                Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(19.dp))
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = tr(R.string.ausgewaehlt), tint = Color(0xFF2E7D32), modifier = Modifier.size(19.dp))
                                             }
                                         }
                                         if (index < restoreBackups.lastIndex) {
@@ -624,16 +622,16 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         onClick = { if (yearBased) proceedToStart() else step = 2 },
                         enabled = !restoreLoading && restoreError.isBlank() && selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Weiter") }
+                    ) { Text(tr(R.string.weiter)) }
                 }
                 2 -> {
                     RestoreModeCard(
                         selected = restoreMode == "merge",
-                        title = "Nur fehlende Einträge",
+                        title = tr(R.string.nur_fehlende_eintraege),
                         description = if (selectedModule == "signal" || selectedModule == "whatsapp") {
-                            "Fehlende Dateien ergänzen. Bereits vorhandene Dateien bleiben erhalten."
+                            tr(R.string.fehlende_dateien_ergaenzen_bereits_vorhandene)
                         } else {
-                            "Nur Einträge ergänzen, die auf dem Gerät noch fehlen. Vorhandene Einträge bleiben unverändert."
+                            tr(R.string.nur_eintraege_ergaenzen_die_auf_dem_geraet)
                         },
                         recommended = true,
                         symbol = Icons.Filled.FolderOpen,
@@ -641,8 +639,8 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     )
                     RestoreModeCard(
                         selected = restoreMode == "replace",
-                        title = "Vollständiger Ersatz",
-                        description = "Alle Dateien des ausgewählten Backups lokal überschreiben oder ergänzen. Zusätzliche lokale Dateien und andere Backup-Ordner bleiben erhalten.",
+                        title = tr(R.string.vollstaendiger_ersatz),
+                        description = tr(R.string.alle_dateien_des_ausgewaehlten_backups_lokal),
                         recommended = false,
                         symbol = Icons.Filled.Folder,
                         onClick = { restoreMode = "replace" }
@@ -651,14 +649,14 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         onClick = { proceedToStart() },
                         enabled = selectedBackups.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Weiter") }
+                    ) { Text(tr(R.string.weiter)) }
                 }
                 3 -> {
                     val requirementTitle = when (selectedModule) {
-                        "sms" -> "Standard-SMS-App"
-                        "calls" -> "Anruflisten-Zugriff"
-                        "signal" -> "Signal-Ordnerzugriff"
-                        else -> "WhatsApp-Ordnerzugriff"
+                        "sms" -> tr(R.string.standard_sms_app_2)
+                        "calls" -> tr(R.string.anruflisten_zugriff)
+                        "signal" -> tr(R.string.ordnerzugriff, "Signal")
+                        else -> tr(R.string.ordnerzugriff, "WhatsApp")
                     }
                     val requirementGranted = restoreRequirementGranted
                     Row(
@@ -675,20 +673,20 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             Text(requirementTitle, style = MaterialTheme.typography.titleMedium)
                         }
                         RestoreStatusChip(
-                            if (requirementGranted) "Erteilt" else "Erforderlich",
+                            if (requirementGranted) tr(R.string.erteilt) else tr(R.string.erforderlich),
                             if (requirementGranted) Color(0xFFE4F3E6) else Color(0xFFFCE4E4),
                             if (requirementGranted) Color(0xFF236B35) else Color(0xFFB3261E)
                         )
                     }
                     val requirementDescription = when (selectedModule) {
-                        "sms" -> "SynoCourier muss vorübergehend als Standard-SMS-App festgelegt werden, um SMS wiederherzustellen."
+                        "sms" -> tr(R.string.synocourier_muss_voruebergehend_als_standard)
                         "calls" -> if (restoreCallWriteDenied) {
-                            "Android hat READ_CALL_LOG oder WRITE_CALL_LOG nicht freigegeben. Prüfe unter App-Info → Berechtigungen, ob der Anruflistenzugriff zugelassen werden kann."
+                            tr(R.string.android_hat_read_call_log_oder_write_call_log)
                         } else {
-                            "Zum Wiederherstellen der Anrufliste benötigt SynoCourier Lese- und Schreibzugriff auf die Anrufliste (READ_CALL_LOG und WRITE_CALL_LOG)."
+                            tr(R.string.zum_wiederherstellen_der_anrufliste_benoetigt)
                         }
-                        "signal" -> "Der unter Backup ausgewählte SignalBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
-                        else -> "Der unter Backup ausgewählte WhatsAppBackups-Ordner muss vorhanden sein und ein gültiger Schreibzugriff bestehen. Prüfe den Ordner unter Backup → Einstellungen."
+                        "signal" -> tr(R.string.der_unter_backup_ausgewaehlte_backups_ordner, "Signal")
+                        else -> tr(R.string.der_unter_backup_ausgewaehlte_backups_ordner, "WhatsApp")
                     }
                     Text(
                         requirementDescription,
@@ -706,7 +704,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             },
                             enabled = !requirementGranted && restoreRoleManager?.isRoleAvailable(RoleManager.ROLE_SMS) == true,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Als Standard-SMS-App festlegen") }
+                        ) { Text(tr(R.string.als_standard_sms_app_festlegen)) }
                         "calls" -> {
                             if (restoreCallWriteDenied) {
                                 Button(
@@ -720,24 +718,24 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                     },
                                     enabled = !requirementGranted,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("App-Info öffnen") }
+                                ) { Text(tr(R.string.app_info_oeffnen)) }
                             } else {
                                 Button(
                                     onClick = { restoreCallWriteLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG)) },
                                     enabled = !requirementGranted,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Berechtigung testen") }
+                                ) { Text(tr(R.string.berechtigung_testen)) }
                             }
                         }
                     }
                     if (selectedModule == "sms" && requirementGranted) {
-                        ResetSmsAppWarning("SynoCourier ist jetzt die Standard-SMS-App. Nach der Wiederherstellung musst du wieder deine vorherige SMS-App einstellen. Bis dahin gehen eingehende MMS verloren.")
+                        ResetSmsAppWarning(tr(R.string.synocourier_ist_jetzt_die_standard_sms_app))
                     }
                     Button(
                         onClick = { proceedToStart() },
                         enabled = requirementGranted,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Weiter") }
+                    ) { Text(tr(R.string.weiter)) }
                 }
                 4 -> {
                     val warningColor = if (restoreMode == "replace") {
@@ -747,19 +745,16 @@ internal fun RestoreWizard(config: BackupConfig?) {
                     }
                     val warningText = if (selectedModule == "calls") {
                         buildAnnotatedString {
-                            append("Bei der Anruflisten-Wiederherstellung werden ausschließlich fehlende Einträge ergänzt. Vorhandene lokale Anrufe bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
+                            append(tr(R.string.bei_der_anruflisten_wiederherstellung_werden))
                         }
                     } else if (restoreMode == "replace") {
                         buildAnnotatedString {
-                            append("Alle Dateien des ausgewählten NAS-Backups werden auf dem Handy ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                append("vollständig ersetzt")
-                            }
-                            append(". Zusätzliche lokale Dateien und andere ${if (selectedModule == "whatsapp") "WhatsApp" else "Signal"}-Backup-Ordner bleiben erhalten. Möchtest du die Wiederherstellung wirklich starten?")
+                            val replaced = tr(R.string.vollstaendig_ersetzt)
+                            appendEmphasized(tr(R.string.alle_dateien_des_ausgewaehlten_nas_backups, replaced, moduleLabel), replaced)
                         }
                     } else {
                         buildAnnotatedString {
-                            append("Bei der Methode „Nur fehlende Einträge“ werden ausschließlich fehlende Einträge ergänzt. Vorhandene Daten bleiben unverändert. Möchtest du die Wiederherstellung wirklich starten?")
+                            append(tr(R.string.bei_der_methode_nur_fehlende_eintraege_werden))
                         }
                     }
                     Column(
@@ -776,10 +771,10 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow(tr(R.string.modul), moduleLabel)
                                 RestoreInfoRow(selectedBackupLabel, selectedBackupText)
                                 RestoreInfoRow(
-                                    "Methode",
+                                    tr(R.string.methode),
                                     restoreMethodLabel
                                 )
                             }
@@ -802,7 +797,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             onProgressChange = { swipeProgress = it },
                             onComplete = {
                                 restoreProgress = 0f
-                                restoreStage = "Vorbereitung …"
+                                restoreStage = tr(R.string.vorbereitung)
                                 step = 5
                             }
                         )
@@ -820,13 +815,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow(tr(R.string.modul), moduleLabel)
                                 RestoreInfoRow(selectedBackupLabel, selectedBackupText)
-                                RestoreInfoRow("Methode", restoreMethodLabel)
+                                RestoreInfoRow(tr(R.string.methode), restoreMethodLabel)
                             }
                         }
                         OperationProgressPanel(
-                            title = "Wiederherstellung läuft",
+                            title = tr(R.string.wiederherstellung_laeuft),
                             stage = restoreStage,
                             counter = restoreCounter,
                             fraction = restoreProgress
@@ -855,17 +850,17 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                RestoreInfoRow("Modul", moduleLabel)
+                                RestoreInfoRow(tr(R.string.modul), moduleLabel)
                                 RestoreInfoRow(selectedBackupLabel, selectedBackupText)
                                 RestoreInfoRow(
-                                    "Methode",
+                                    tr(R.string.methode),
                                     restoreMethodLabel
                                 )
                             }
                         }
                         Icon(
                             imageVector = if (restoreSuccess) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                            contentDescription = if (restoreSuccess) "Erfolgreich" else "Fehlgeschlagen",
+                            contentDescription = if (restoreSuccess) tr(R.string.erfolgreich_2) else tr(R.string.fehlgeschlagen_2),
                             tint = if (restoreSuccess) Color(0xFF2E7D32) else Color(0xFFB3261E),
                             modifier = Modifier.padding(bottom = 12.dp).size(76.dp)
                         )
@@ -879,7 +874,7 @@ internal fun RestoreWizard(config: BackupConfig?) {
                         // SMS: erst zurückstellen („App-Info“), dann ist „Abschließen“ bedienbar.
                         if (smsAppResetPending) {
                             ResetSmsAppWarning(
-                                "Stelle jetzt wieder deine vorherige SMS-App ein!",
+                                tr(R.string.stelle_jetzt_wieder_deine_vorherige_sms_app),
                                 Modifier.padding(bottom = 21.dp),
                                 TextAlign.Center
                             )
@@ -896,13 +891,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                                 },
                                 enabled = smsAppResetPending,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                            ) { Text("App-Info") }
+                            ) { Text(tr(R.string.app_info)) }
                         }
                         Button(
                             onClick = {
                                 step = 0
                                 restoreProgress = 0f
-                                restoreStage = "Vorbereitung …"
+                                restoreStage = tr(R.string.vorbereitung)
                                 selectedModule = ""
                                 restoreBackups = emptyList()
                                 selectedBackupPaths = emptyList()
@@ -913,13 +908,13 @@ internal fun RestoreWizard(config: BackupConfig?) {
                             },
                             enabled = !smsAppResetPending,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Abschließen") }
+                        ) { Text(tr(R.string.abschliessen)) }
                     }
                 }
             }
 
             Text(
-                if (step >= 5) "zurück" else "Zurück",
+                if (step >= 5) tr(R.string.zurueck) else tr(R.string.zurueck_2),
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = 12.dp)
@@ -1156,7 +1151,7 @@ internal fun RestoreSwipeControl(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                if (enabled) "Zum Starten wischen" else countdownValue.toString(),
+                if (enabled) tr(R.string.zum_starten_wischen) else countdownValue.toString(),
                 color = Color.White,
                 style = if (enabled) {
                     MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
@@ -1198,7 +1193,7 @@ internal fun RestoreSwipeControl(
         ) {
             Icon(
                 Icons.Filled.ArrowForward,
-                contentDescription = "Nach rechts wischen",
+                contentDescription = tr(R.string.nach_rechts_wischen),
                 tint = Color(0xFF2B2418),
                 modifier = Modifier.size(26.dp)
             )
@@ -1236,7 +1231,7 @@ internal fun RestoreModeCard(
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
                     ) {
                         Text(
-                            "Empfohlen",
+                            tr(R.string.empfohlen),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium
@@ -1247,7 +1242,7 @@ internal fun RestoreModeCard(
                     modifier = Modifier.size(22.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = Color(0xFF2E7D32), modifier = Modifier.size(18.dp))
+                    if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = tr(R.string.ausgewaehlt), tint = Color(0xFF2E7D32), modifier = Modifier.size(18.dp))
                 }
             }
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -57,7 +57,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
     val switchColors = appSwitchColors()
     val lastRunPartial = remember(model.lastRunAt) { BackupRuntimeSettings.lastRunPartial(context) }
     with(model) {
-        PageTitle("Backup", 4)
+        PageTitle(tr(R.string.backup), 4)
         Card(
             modifier = Modifier.fillMaxWidth().alpha(if (nasConfigValid) 1f else 0.45f),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -69,9 +69,9 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Einstellungen", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                Text(tr(R.string.einstellungen), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Text(
-                    "Für SMS und Anrufliste wird jeweils eine Jahresdatei pro Kalenderjahr geführt. Automatische Backups ergänzen nur neue Einträge, „Jetzt sichern“ gleicht alle Jahre vollständig ab.",
+                    tr(R.string.fuer_sms_und_anrufliste_wird_jeweils_eine),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -83,10 +83,10 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        Text("Zielordner innerhalb der NAS-Freigabe:", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(R.string.zielordner_innerhalb_der_nas_freigabe), style = MaterialTheme.typography.bodyMedium)
                         if (nasTargetState == AppSettings.NasTargetState.NONE) {
                             Text(
-                                "Wähle den Zielordner auf dem NAS aus.",
+                                tr(R.string.waehle_den_zielordner_auf_dem_nas_aus),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFB3261E)
                             )
@@ -100,7 +100,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             )
                             if (nasTargetState == AppSettings.NasTargetState.NEEDS_CONFIRM) {
                                 Text(
-                                    "Zielordner bitte bestätigen.",
+                                    tr(R.string.zielordner_bitte_bestaetigen),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color(0xFFB3261E)
                                 )
@@ -118,7 +118,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             .clickable(enabled = folderPickerEnabled && !busy) { showNasFolderPicker = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Zielordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Edit, contentDescription = tr(R.string.zielordner_aendern), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 Row(
@@ -128,7 +128,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Automatisches Backup", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr(R.string.automatisches_backup), style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = dailyEnabled,
@@ -144,7 +144,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Täglich um " + hourText.padStart(2, '0') + ":" + minuteText.padStart(2, '0') + " Uhr",
+                    Text(tr(R.string.taeglich_um_uhr, hourText.padStart(2, '0'), minuteText.padStart(2, '0')),
                         style = MaterialTheme.typography.bodyMedium)
                     Box(
                         modifier = Modifier
@@ -171,7 +171,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Uhrzeit ändern", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Edit, contentDescription = tr(R.string.uhrzeit_aendern), tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -180,7 +180,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Nur während des Ladens")
+                    Text(tr(R.string.nur_waehrend_des_ladens))
                     Switch(
                         modifier = StandardSwitchModifier,
                         checked = requireCharging,
@@ -193,7 +193,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         }
                     )
                 }
-                Text("Ausführungsmodus", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                Text(tr(R.string.ausfuehrungsmodus), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -219,7 +219,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Energiesparend", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                            Text(tr(R.string.energiesparend), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
                             Text("WorkManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -244,15 +244,15 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("Exaktzeit", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                            Text(tr(R.string.exaktzeit), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
                             Text("AlarmManager", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 val executionDescription = if (backupExecutionMode == AppSettings.MODE_WORK) {
-                    "Android verwaltet den Backup-Zeitpunkt automatisch und berücksichtigt dabei Energiesparmechanismen und Gerätezustand. Dadurch kann das Backup auch deutlich später als zur eingestellten Uhrzeit starten."
+                    tr(R.string.android_verwaltet_den_backup_zeitpunkt)
                 } else {
-                    "Das Backup wird möglichst genau zur eingestellten Uhrzeit gestartet. Die Berechtigung für Wecker und Erinnerungen ist erforderlich."
+                    tr(R.string.das_backup_wird_moeglichst_genau_zur)
                 }
                 val showRequiredPermissionsMissingChip = !requiredBackupPermissionsGranted
                 FlowRow(
@@ -273,7 +273,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF35A853))
                         ) {
                             Text(
-                                "Empfohlen",
+                                tr(R.string.empfohlen),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
@@ -290,7 +290,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB3261E))
                         ) {
                             Text(
-                                "Berechtigungen fehlen",
+                                tr(R.string.berechtigungen_fehlen),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
@@ -314,13 +314,13 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Module", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                    Text(tr(R.string.module), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Anrufliste", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr(R.string.anrufliste), style = MaterialTheme.typography.bodyLarge)
                         Switch(modifier = StandardSwitchModifier, checked = callLogModuleEnabled, onCheckedChange = {
                             callLogModuleEnabled = it
                             FlowLog.event(context, "EINSTELLUNG", "Modul Anrufliste: ${if (it) "an" else "aus"}")
@@ -362,9 +362,9 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("Quellordner für SignalBackups:", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr(R.string.quellordner_fuer_backups, "Signal"), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                signalFolderDisplay,
+                                signalFolderDisplay.ifEmpty { tr(R.string.nicht_ausgewaehlt) },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
@@ -381,13 +381,13 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                                 .clickable { onPickSignalFolder() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = tr(R.string.ordner_aendern), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                     // Rot nur, wenn noch kein oder ein falscher Ordner gewählt ist.
                     if (!signalFolderValid) {
                         Text(
-                            "Gib den Pfad für den Ordner SignalBackups an.",
+                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, "Signal"),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )
@@ -415,9 +415,9 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("Quellordner für WhatsAppBackups:", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr(R.string.quellordner_fuer_backups, "WhatsApp"), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                whatsappFolderDisplay,
+                                whatsappFolderDisplay.ifEmpty { tr(R.string.nicht_ausgewaehlt) },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
@@ -434,12 +434,12 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                                 .clickable { onPickWhatsAppFolder() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Ordner ändern", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = tr(R.string.ordner_aendern), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                     if (!whatsappFolderValid) {
                         Text(
-                            "Gib den Pfad für den Ordner WhatsAppBackups an.",
+                            tr(R.string.gib_den_pfad_fuer_den_ordner_backups_an, "WhatsApp"),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB3261E)
                         )
@@ -457,7 +457,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Status", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                Text(tr(R.string.status), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                 val backupRunning = busy || externalBackupRunning
                 // Feste Höhe: Fortschrittsfeld bleibt immer eingeplant (unsichtbar im Leerlauf).
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -468,7 +468,7 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                     ) {
                         // Fortschrittsbalken dauerhaft sichtbar (im Leerlauf leer, 0 %).
                         OperationProgressPanel(
-                            title = "Backup läuft",
+                            title = tr(R.string.backup_laeuft),
                             stage = if (backupRunning) backupProgressDetail else "",
                             counter = if (backupRunning) backupProgressPhase else "",
                             fraction = if (backupRunning) backupProgressFraction else 0f,
@@ -479,18 +479,19 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                         if (lastRunAt > 0L) {
                             Text(
                                 buildAnnotatedString {
-                                    append("Zuletzt: ${formatTimestamp(lastRunAt)} – ")
+                                    append(tr(R.string.zuletzt, formatTimestamp(lastRunAt)))
+                                    append(" ")
                                     withStyle(SpanStyle(color = if (lastRunOk) Color(0xFF2E7D32) else Color(0xFFB3261E))) {
-                                        append(if (lastRunOk) "erfolgreich" else if (lastRunCancelled) "abgebrochen" else if (lastRunPartial) "unvollständig" else "fehlgeschlagen")
+                                        append(if (lastRunOk) tr(R.string.erfolgreich) else if (lastRunCancelled) tr(R.string.abgebrochen) else if (lastRunPartial) tr(R.string.unvollstaendig) else tr(R.string.fehlgeschlagen))
                                     }
                                 },
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         } else {
-                            Text("Zuletzt: Noch kein Backup durchgeführt", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr(R.string.zuletzt_noch_kein_backup_durchgefuehrt), style = MaterialTheme.typography.bodyMedium)
                         }
                         Text(
-                            status.ifBlank { "Noch kein Backup ausgeführt." },
+                            status.ifBlank { tr(R.string.noch_kein_backup_ausgefuehrt) },
                             // Begrenzt, damit der Text nicht in den dauerhaft sichtbaren Fortschrittsbalken ragt.
                             maxLines = 5,
                             overflow = TextOverflow.Ellipsis,
@@ -521,9 +522,9 @@ internal fun BackupPage(model: MainViewModel, onPickSignalFolder: () -> Unit, on
                 ) {
                     Text(
                         when {
-                            !backupRunning -> "Jetzt sichern"
-                            backupCancelRequested -> "Wird abgebrochen ..."
-                            else -> "Abbrechen"
+                            !backupRunning -> tr(R.string.jetzt_sichern)
+                            backupCancelRequested -> tr(R.string.wird_abgebrochen)
+                            else -> tr(R.string.abbrechen)
                         }
                     )
                 }

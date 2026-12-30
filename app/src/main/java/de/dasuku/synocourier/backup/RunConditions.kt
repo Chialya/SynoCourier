@@ -6,6 +6,8 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Bedingungen, die zum geplanten Termin erfüllt sein müssen; sonst wird der Lauf übersprungen. */
 object RunConditions {
@@ -14,11 +16,11 @@ object RunConditions {
     /** Grund, warum jetzt nicht gesichert werden kann, oder null. Blockiert bis zu 5 s. */
     fun missing(context: Context, requireCharging: Boolean): String? {
         val app = context.applicationContext
-        if (requireCharging && !isPluggedIn(app)) return "Das Ladekabel ist nicht angeschlossen."
+        if (requireCharging && !isPluggedIn(app)) return tr(R.string.das_ladekabel_ist_nicht_angeschlossen)
         if (!hasInternet(app)) {
             // Direkt nach dem Aufwachen meldet Android das Netz teils verspätet.
             Thread.sleep(RECHECK_DELAY_MS)
-            if (!hasInternet(app)) return "Keine Internetverbindung."
+            if (!hasInternet(app)) return tr(R.string.keine_internetverbindung)
         }
         return null
     }

@@ -37,10 +37,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.dasuku.synocourier.backup.FlowLog
@@ -52,7 +50,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
     val context = LocalContext.current
     val switchColors = appSwitchColors()
     with(model) {
-        PageTitle("App-Berechtigungen", 2)
+        PageTitle(tr(R.string.app_berechtigungen), 2)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFECE1CE)),
@@ -63,12 +61,12 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Automatisch", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.automatisch), style = MaterialTheme.typography.titleMedium)
 
                 PermissionStatusRow("SMS", smsPermissionGranted, needed = smsModuleEnabled)
-                PermissionStatusRow("Anrufliste", callLogPermissionGranted, needed = callLogModuleEnabled)
-                PermissionStatusRow("Benachrichtigungen", notificationPermissionGranted, needed = true)
-                PermissionStatusRow("Geräte in der Nähe", localNetworkGranted, needed = true)
+                PermissionStatusRow(tr(R.string.anrufliste), callLogPermissionGranted, needed = callLogModuleEnabled)
+                PermissionStatusRow(tr(R.string.benachrichtigungen), notificationPermissionGranted, needed = true)
+                PermissionStatusRow(tr(R.string.geraete_in_der_naehe), localNetworkGranted, needed = true)
                 // Nichts mehr per Dialog anforderbar: ausgegraut dargestellt, öffnet aber App-Info.
                 Button(
                     onClick = {
@@ -85,7 +83,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                         containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                         contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     )
-                ) { Text(if (hasRequestableRuntimePermissions) "Berechtigungen anfordern" else "App-Info öffnen") }
+                ) { Text(if (hasRequestableRuntimePermissions) tr(R.string.berechtigungen_anfordern) else tr(R.string.app_info_oeffnen)) }
             }
         }
         Card(
@@ -98,12 +96,11 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Manuell", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.manuell), style = MaterialTheme.typography.titleMedium)
                 Text(
                     buildAnnotatedString {
-                        append("Diese Berechtigungen müssen aufgrund der Android-Sicherheitsbeschränkung ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("manuell") }
-                        append(" in den App-Einstellungen freigegeben werden.")
+                        val manual = tr(R.string.manuell_2)
+                        appendEmphasized(tr(R.string.diese_berechtigungen_muessen_aufgrund_der, manual), manual)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,8 +109,8 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                     onRequirementsChanged = { backgroundRequirementsGranted = it },
                     additionalContent = {
                         PermissionLineRow(
-                            "Wecker und Erinnerungen",
-                            if (exactAlarmPermissionGranted) "Erteilt" else "Nicht erteilt",
+                            tr(R.string.wecker_und_erinnerungen),
+                            if (exactAlarmPermissionGranted) tr(R.string.erteilt) else tr(R.string.nicht_erteilt),
                             permissionColor(exactAlarmPermissionGranted, backupExecutionMode == AppSettings.MODE_EXACT),
                             AppInfoKeys.ALARMS
                         )
@@ -133,7 +130,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Wiederherstellung (Schreibrechte)", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.wiederherstellung_schreibrechte), style = MaterialTheme.typography.titleMedium)
                 // Abstände wie Block „Manuell“: Paare eng (0 dp), 8 dp zwischen den Einträgen.
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -146,9 +143,9 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
-                        Text("Standard SMS-App", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(R.string.standard_sms_app), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (permissionDisplayDefaultSmsAppSelected) "Ausgewählt" else "Nicht ausgewählt",
+                            if (permissionDisplayDefaultSmsAppSelected) tr(R.string.ausgewaehlt) else tr(R.string.nicht_ausgewaehlt),
                             color = if (permissionDisplayDefaultSmsAppSelected) Color(0xFFB3261E) else Color(0xFF2E7D32),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontSize = 15.sp,
@@ -176,7 +173,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                     ) {
                         Icon(
                             Icons.Filled.Edit,
-                            contentDescription = "Standard-SMS-App auswählen",
+                            contentDescription = tr(R.string.standard_sms_app_auswaehlen),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -194,7 +191,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                     ) {
                         Text("WRITE_CALL_LOG", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (permissionDisplayWriteCallLogGranted) "Erteilt" else "Nicht erteilt",
+                            if (permissionDisplayWriteCallLogGranted) tr(R.string.erteilt) else tr(R.string.nicht_erteilt),
                             color = if (permissionDisplayWriteCallLogGranted) Color(0xFFB3261E) else Color(0xFF2E7D32),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontSize = 15.sp,
@@ -228,7 +225,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                     ) {
                         Icon(
                             Icons.Filled.Delete,
-                            contentDescription = "WRITE_CALL_LOG-Berechtigung entfernen",
+                            contentDescription = tr(R.string.write_call_log_berechtigung_entfernen),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -237,7 +234,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                 }
                 if (writeCallLogRevocationPending) {
                     Text(
-                        "Wird nach App-Neustart wirksam.",
+                        tr(R.string.wird_nach_app_neustart_wirksam),
                         color = Color(0xFFB3261E),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -255,7 +252,7 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Benachrichtigungen", style = MaterialTheme.typography.titleMedium)
+                    Text(tr(R.string.benachrichtigungen), style = MaterialTheme.typography.titleMedium)
                     // Ohne Benachrichtigungsrecht nur ausgrauen, Schalterstellung bleibt.
                     @Composable
                     fun NotifyRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -278,19 +275,19 @@ internal fun PermissionsPage(model: MainViewModel, hasRequestableRuntimePermissi
                             )
                         }
                     }
-                    NotifyRow("Backup erfolgreich", notifySuccess) {
+                    NotifyRow(tr(R.string.backup_erfolgreich), notifySuccess) {
                         notifySuccess = it
                         AppSettings.setNotifySuccess(context, it)
                     }
-                    NotifyRow("Backup fehlgeschlagen", notifyFailure) {
+                    NotifyRow(tr(R.string.backup_fehlgeschlagen), notifyFailure) {
                         notifyFailure = it
                         AppSettings.setNotifyFailure(context, it)
                     }
-                    NotifyRow("Erforderliche Rechte fehlen", notifyRights) {
+                    NotifyRow(tr(R.string.erforderliche_rechte_fehlen), notifyRights) {
                         notifyRights = it
                         AppSettings.setNotifyRights(context, it)
                     }
-                    NotifyRow("3 Tage ohne Backup", notifyStale) {
+                    NotifyRow(tr(R.string.text_3_tage_ohne_backup), notifyStale) {
                         notifyStale = it
                         AppSettings.setNotifyStale(context, it)
                     }

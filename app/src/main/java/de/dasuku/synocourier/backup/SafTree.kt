@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.IOException
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Gemeinsamer Zugriff auf SAF-Ordnerbäume (Signal-Sync, Signal-Restore). Eine Abfrage pro Ordner, keine DocumentFile-Suche. */
 object SafTree {
@@ -40,7 +42,7 @@ object SafTree {
                     val isDir = c.getString(mimeCol) == Document.MIME_TYPE_DIR
                     add(
                         Child(
-                            id = c.getString(idCol) ?: throw IOException("Ungültige Dokument-ID."),
+                            id = c.getString(idCol) ?: throw IOException(tr(R.string.ungueltige_dokument_id)),
                             name = c.getString(nameCol).orEmpty(),
                             isDirectory = isDir,
                             size = if (isDir || c.isNull(sizeCol)) null else c.getLong(sizeCol),
@@ -55,7 +57,7 @@ object SafTree {
     /** Dokument-ID des eindeutigen Unterordners [name] oder null; mehrere gleichnamige Ordner sind ein Fehler. */
     fun findDirectory(context: Context, tree: Uri, parentId: String, name: String, listError: String): String? {
         val matches = children(context, tree, parentId, listError).filter { it.isDirectory && it.name == name }
-        if (matches.size > 1) throw IOException("Mehrere '$name'-Ordner im Signal-Ordner gefunden.")
+        if (matches.size > 1) throw IOException(tr(R.string.mehrere_ordner_im_signal_ordner_gefunden, name))
         return matches.firstOrNull()?.id
     }
 }

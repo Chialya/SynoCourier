@@ -6,13 +6,15 @@ import android.content.Context
 import android.provider.CallLog
 import org.json.JSONObject
 import java.io.IOException
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /** Anrufliste: Vergleich über alle acht Felder, mengenbasiert (identische Anrufe mehrfach möglich). */
 object CallLogBackupRestorer : YearFileRestorer(
     runLabel = RunCoordinator.RESTORE_CALLS,
     logTag = "RESTORE_CALLS",
-    label = "Anruflisten",
-    entryLabel = "Anruflisteneintrag",
+    label = { tr(R.string.anruflisten) },
+    entryLabel = { tr(R.string.anruflisteneintrag) },
     folder = "Calls",
     dataset = "calls",
     formatVersion = 2,
@@ -31,13 +33,13 @@ object CallLogBackupRestorer : YearFileRestorer(
         "block_reason"
     )
 
-    override val accessDeniedMessage =
-        "Android verweigert den Schreibzugriff auf die Anrufliste. Prüfe READ_CALL_LOG und WRITE_CALL_LOG"
+    override val accessDeniedMessage get() =
+        tr(R.string.android_verweigert_den_schreibzugriff_auf_die)
 
     override fun validateRecord(input: JSONObject, position: Int): JSONObject {
         val keys = input.keys().asSequence().toSet()
         if (keys != backupFields) {
-            throw IOException("Anruflisteneintrag $position enthält nicht exakt die festgelegten acht JSON-Felder.")
+            throw IOException(tr(R.string.anruflisteneintrag_enthaelt_nicht_exakt_die, position))
         }
         val number = input.opt("number")
         val date = input.opt("date")
@@ -46,18 +48,18 @@ object CallLogBackupRestorer : YearFileRestorer(
         if (number !is String || number.isBlank() ||
             date !is Number || type !is Number || duration !is Number
         ) {
-            throw IOException("Anruflisteneintrag $position enthält ungültige Pflichtfelder.")
+            throw IOException(tr(R.string.anruflisteneintrag_enthaelt_ungueltige, position))
         }
         listOf("subject", "phone_account_address").forEach { field ->
             val value = input.opt(field)
             if (value != null && value != JSONObject.NULL && value !is String) {
-                throw IOException("Anruflisteneintrag $position enthält ein ungültiges Feld '$field'.")
+                throw IOException(tr(R.string.anruflisteneintrag_enthaelt_ein_ungueltiges, position, field))
             }
         }
         listOf("subscription_id", "block_reason").forEach { field ->
             val value = input.opt(field)
             if (value != null && value != JSONObject.NULL && value !is Number) {
-                throw IOException("Anruflisteneintrag $position enthält ein ungültiges Feld '$field'.")
+                throw IOException(tr(R.string.anruflisteneintrag_enthaelt_ein_ungueltiges, position, field))
             }
         }
         return JSONObject().apply {
@@ -72,7 +74,7 @@ object CallLogBackupRestorer : YearFileRestorer(
             "date >= ? AND date <= ?",
             arrayOf(from.toString(), to.toString()),
             "date ASC"
-        ) ?: throw IOException("Die lokale Android-Anrufliste konnte nicht gelesen werden.")
+        ) ?: throw IOException(tr(R.string.die_lokale_android_anrufliste_konnte_nicht))
         return cursor.use { c ->
             val occurrences = HashMap<String, Int>()
             while (c.moveToNext()) {
@@ -98,7 +100,7 @@ object CallLogBackupRestorer : YearFileRestorer(
         putIfAvailable(values, record, columns, "block_reason")
 
         if (!values.containsKey("number") || !values.containsKey("date") || !values.containsKey("type")) {
-            throw IOException("Die lokale Android-Anrufliste stellt nicht alle erforderlichen Schreibfelder bereit.")
+            throw IOException(tr(R.string.die_lokale_android_anrufliste_stellt_nicht))
         }
         return values
     }
@@ -120,7 +122,7 @@ object CallLogBackupRestorer : YearFileRestorer(
             value is Float -> values.put(key, value)
             value is Boolean -> values.put(key, if (value) 1 else 0)
             value is Number -> values.put(key, value.toLong())
-            else -> throw IOException("Nicht unterstützter Wert '$key' im Anruflisten-Backup.")
+            else -> throw IOException(tr(R.string.nicht_unterstuetzter_wert_im_anruflisten, key))
         }
     }
 

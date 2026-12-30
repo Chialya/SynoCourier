@@ -1,14 +1,18 @@
 package de.dasuku.synocourier.backup
 
 import org.junit.After
+import de.dasuku.synocourier.StringResources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 
 class RunCoordinatorTest {
+    @Before fun useGermanTexts() = StringResources.install()
+
     @After fun cleanup() {
         RunCoordinator.release(RunCoordinator.BACKUP)
         RunCoordinator.release(RunCoordinator.RESTORE_CALLS)

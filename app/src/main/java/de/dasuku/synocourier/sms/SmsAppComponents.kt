@@ -10,6 +10,8 @@ import android.provider.Telephony
 import android.util.Log
 import android.widget.TextView
 import de.dasuku.synocourier.backup.Notifier
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 /**
  * Receives delivered SMS messages when SynoCourier is selected as the default SMS app.
@@ -86,7 +88,7 @@ class SendToActivity : Activity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         val view = TextView(this).apply {
-            text = "SMS-Versand ist in SynoCourier noch nicht implementiert."
+            text = tr(R.string.sms_versand_ist_in_synocourier_noch_nicht)
             textSize = 18f
             setPadding(32, 32, 32, 32)
         }

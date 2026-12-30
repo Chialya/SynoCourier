@@ -11,6 +11,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 import de.dasuku.synocourier.settings.AppSettings
+import de.dasuku.synocourier.R
+import de.dasuku.synocourier.tr
 
 data class WhatsAppRestoreProgress(
     val completedFiles: Int,
@@ -61,39 +63,39 @@ object WhatsAppBackupRestorer {
         val remoteRoot = "$basePath/WhatsAppBackups"
         val backupName = selectedBackupPath.substringAfterLast('/').takeIf {
             it.startsWith("whatsapp-backup-") && !it.contains('/') && !it.contains('\\')
-        } ?: throw IOException("Der ausgewählte WhatsApp-Backup-Ordner ist ungültig.")
+        } ?: throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_ist_ungueltig, "WhatsApp"))
         if (selectedBackupPath.trimEnd('/') != "$remoteRoot/$backupName") {
-            throw IOException("Der ausgewählte WhatsApp-Backup-Pfad passt nicht zum konfigurierten NAS-Ziel.")
+            throw IOException(tr(R.string.der_ausgewaehlte_backup_pfad_passt_nicht_zum, "WhatsApp"))
         }
 
         val rawTreeUri = AppSettings.whatsappFolderUri(app)
-            ?: throw IOException("Der lokale WhatsAppBackups-Ordner ist nicht ausgewählt.")
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_ist_nicht, "WhatsApp"))
         val treeUri = runCatching { Uri.parse(rawTreeUri) }.getOrNull()
-            ?: throw IOException("Der lokale WhatsAppBackups-Ordnerzugriff ist ungültig.")
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordnerzugriff_ist, "WhatsApp"))
         if (!SafTree.hasPersistedPermission(app, treeUri, write = true)) {
-            throw IOException("Die Schreibfreigabe für den lokalen WhatsAppBackups-Ordner fehlt.")
+            throw IOException(tr(R.string.die_schreibfreigabe_fuer_den_lokalen_backups, "WhatsApp"))
         }
         val localRoot = DocumentFile.fromTreeUri(app, treeUri)
-            ?: throw IOException("Der lokale WhatsAppBackups-Ordner kann nicht geöffnet werden.")
+            ?: throw IOException(tr(R.string.der_lokale_backups_ordner_kann_nicht, "WhatsApp"))
         if (!localRoot.exists() || !localRoot.isDirectory || !localRoot.canWrite() || localRoot.name != "WhatsAppBackups") {
-            throw IOException("Der lokale Zielordner WhatsAppBackups ist nicht vorhanden oder nicht beschreibbar.")
+            throw IOException(tr(R.string.der_lokale_zielordner_backups_ist_nicht, "WhatsApp"))
         }
 
         val client = SynologyFileStationClient(app, config)
         try {
-            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, "NAS-Verbindung wird aufgebaut …"))
+            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, tr(R.string.nas_verbindung_wird_aufgebaut)))
             val loginStarted = System.nanoTime()
             client.login()
             BackupLog.step(app, "DSM-Anmeldung für Wiederherstellung", loginStarted, "erfolgreich")
-            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, "WhatsApp-Backup wird geprüft …"))
+            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, tr(R.string.backup_wird_geprueft, "WhatsApp")))
 
-            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, "WhatsApp-Backup-Ordner werden gesucht …"))
+            onProgress(WhatsAppRestoreProgress(0, 0, 0L, 0L, tr(R.string.backup_ordner_werden_gesucht, "WhatsApp")))
             val rootEntries = client.listDirectory(remoteRoot)
             val backupEntry = rootEntries.firstOrNull {
                 it.name == backupName && it.isDirectory && it.path.trimEnd('/') == selectedBackupPath.trimEnd('/')
-            } ?: throw IOException("Der ausgewählte WhatsApp-Backup-Ordner ist auf dem NAS nicht mehr vorhanden.")
+            } ?: throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_ist_auf_dem, "WhatsApp"))
             val filesEntry = rootEntries.firstOrNull { it.name == "files" && it.isDirectory }
-                ?: throw IOException("Der gemeinsame WhatsApp-Ordner 'files' fehlt auf dem NAS.")
+                ?: throw IOException(tr(R.string.der_gemeinsame_ordner_files_fehlt_auf_dem_nas, "WhatsApp"))
 
             BackupLog.event(app, "RESTORE_SCAN", "Backup-Ordner gefunden; starte vollständige Bestandsaufnahme der beiden Verzeichnisbäume.")
             val directories = linkedSetOf<String>()
@@ -109,11 +111,11 @@ object WhatsAppBackupRestorer {
                 pending.addLast(remoteStart to relativeStart)
                 while (pending.isNotEmpty()) {
                     val (remoteParent, relativeParent) = pending.removeFirst()
-                    if (!visited.add(remoteParent)) throw IOException("Doppelte Ordnerreferenz im NAS-Backup.")
+                    if (!visited.add(remoteParent)) throw IOException(tr(R.string.doppelte_ordnerreferenz_im_nas_backup))
                     val directoryStarted = System.nanoTime()
                     onProgress(WhatsAppRestoreProgress(
                         0, 0, 0L, 0L,
-                        "NAS-Ordner wird geprüft: $relativeParent",
+                        tr(R.string.nas_ordner_wird_geprueft, relativeParent),
                         scannedDirectories
                     ))
                     val entries = client.listDirectory(remoteParent)
@@ -131,22 +133,22 @@ object WhatsAppBackupRestorer {
                     }
                     onProgress(WhatsAppRestoreProgress(
                         0, 0, 0L, 0L,
-                        "NAS-Ordner geprüft: $relativeParent",
+                        tr(R.string.nas_ordner_geprueft, relativeParent),
                         scannedDirectories
                     ))
                     for (entry in entries) {
                         val name = entry.name
                         if (name.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
-                            throw IOException("Ungültiger Dateiname im NAS-Backup.")
+                            throw IOException(tr(R.string.ungueltiger_dateiname_im_nas_backup))
                         }
                         val expectedPath = "${remoteParent.trimEnd('/')}/$name"
-                        if (entry.path.trimEnd('/') != expectedPath) throw IOException("Der NAS-Pfad für '$name' ist nicht eindeutig.")
+                        if (entry.path.trimEnd('/') != expectedPath) throw IOException(tr(R.string.der_nas_pfad_fuer_ist_nicht_eindeutig, name))
                         val relativePath = "$relativeParent/$name"
                         if (entry.isDirectory) {
-                            if (!directories.add(relativePath)) throw IOException("Doppelter NAS-Ordner: $relativePath")
+                            if (!directories.add(relativePath)) throw IOException(tr(R.string.doppelter_nas_ordner, relativePath))
                             pending.addLast(entry.path to relativePath)
                         } else if (files.put(relativePath, RemoteFile(entry.path, entry.size)) != null) {
-                            throw IOException("Doppelte NAS-Datei: $relativePath")
+                            throw IOException(tr(R.string.doppelte_nas_datei, relativePath))
                         }
                     }
                 }
@@ -159,13 +161,13 @@ object WhatsAppBackupRestorer {
                 "RESTORE_SCAN",
                 "NAS-Bestandsaufnahme abgeschlossen: $scannedDirectories Ordner, ${files.size} Dateien, ${directories.size} Verzeichnisse."
             )
-            onProgress(WhatsAppRestoreProgress(0, files.size, 0L, files.values.sumOf { it.size }, "NAS-Bestandsaufnahme abgeschlossen; lokale Dateien werden geprüft …", scannedDirectories))
+            onProgress(WhatsAppRestoreProgress(0, files.size, 0L, files.values.sumOf { it.size }, tr(R.string.nas_bestandsaufnahme_abgeschlossen_lokale), scannedDirectories))
             if (files.keys.none { it.startsWith("$backupName/") }) {
-                throw IOException("Der ausgewählte WhatsApp-Backup-Ordner enthält keine Sicherungsdateien.")
+                throw IOException(tr(R.string.der_ausgewaehlte_backup_ordner_enthaelt_keine, "WhatsApp"))
             }
-            if (files.isEmpty()) throw IOException("Das WhatsApp-Backup enthält keine Dateien.")
+            if (files.isEmpty()) throw IOException(tr(R.string.das_backup_enthaelt_keine_dateien, "WhatsApp"))
             val conflicts = directories.intersect(files.keys)
-            if (conflicts.isNotEmpty()) throw IOException("Widersprüchliche Datei-/Ordnerstruktur: ${conflicts.first()}")
+            if (conflicts.isNotEmpty()) throw IOException(tr(R.string.widerspruechliche_datei_ordnerstruktur, conflicts.first()))
 
             val totalFiles = files.size
             val totalBytes = files.values.sumOf { it.size }
@@ -181,7 +183,7 @@ object WhatsAppBackupRestorer {
             fun childrenOf(relativeDirectory: String): Map<String, DocumentFile> {
                 localChildren[relativeDirectory]?.let { return it }
                 val directory = localDirectories[relativeDirectory]
-                    ?: throw IOException("Der lokale Ordner '$relativeDirectory' konnte nicht aufgelöst werden.")
+                    ?: throw IOException(tr(R.string.der_lokale_ordner_konnte_nicht_aufgeloest, relativeDirectory))
                 val children = directory.listFiles().mapNotNull { child ->
                     child.name?.let { name -> name to child }
                 }.toMap()
@@ -202,7 +204,7 @@ object WhatsAppBackupRestorer {
                     found = childrenOf(parentPath)[segment] ?: return null
                     if (index < segments.lastIndex) {
                         if (found?.isDirectory != true) {
-                            throw IOException("Der lokale Pfad '$parentPath/$segment' ist keine Ordnerstruktur.")
+                            throw IOException(tr(R.string.der_lokale_pfad_ist_keine_ordnerstruktur, parentPath, segment))
                         }
                         parentPath = if (parentPath.isBlank()) segment else "$parentPath/$segment"
                         localDirectories[parentPath] = found!!
@@ -216,12 +218,12 @@ object WhatsAppBackupRestorer {
                 "RESTORE_LOCAL",
                 "Starte lokale Bestandsaufnahme: ${directories.size} NAS-Ordner und ${totalFiles} Dateien."
             )
-            onProgress(WhatsAppRestoreProgress(0, totalFiles, 0L, totalBytes, "Lokale Ordner werden geprüft …", scannedDirectories))
+            onProgress(WhatsAppRestoreProgress(0, totalFiles, 0L, totalBytes, tr(R.string.lokale_ordner_werden_geprueft), scannedDirectories))
             val localScanStarted = System.nanoTime()
             directories.forEach { path ->
                 val existing = findLocal(path)
                 if (existing != null && !existing.isDirectory) {
-                    throw IOException("Lokal existiert '$path' als Datei statt als Ordner. Es wurden keine Dateien übertragen.")
+                    throw IOException(tr(R.string.lokal_existiert_als_datei_statt_als_ordner_es, path))
                 }
                 if (existing != null) {
                     localDirectories[path] = existing
@@ -231,7 +233,7 @@ object WhatsAppBackupRestorer {
                     reportedLocalDirectories = checked
                     onProgress(WhatsAppRestoreProgress(
                         0, totalFiles, 0L, totalBytes,
-                        "Lokale Ordner geprüft: $checked",
+                        tr(R.string.lokale_ordner_geprueft, checked),
                         scannedDirectories
                     ))
                 }
@@ -247,14 +249,14 @@ object WhatsAppBackupRestorer {
             files.keys.forEachIndexed { index, path ->
                 val parentPath = path.substringBeforeLast('/', "")
                 val parent = if (parentPath.isBlank()) localRoot else findLocal(parentPath)
-                if (parent != null && !parent.isDirectory) throw IOException("Der lokale Elternpfad von '$path' ist keine Ordnerstruktur.")
+                if (parent != null && !parent.isDirectory) throw IOException(tr(R.string.der_lokale_elternpfad_von_ist_keine, path))
                 val existing = if (parent == null) null else childrenOf(parentPath)[path.substringAfterLast('/')]
-                if (existing != null && !existing.isFile) throw IOException("Lokal existiert '$path' als Ordner statt als Datei.")
+                if (existing != null && !existing.isFile) throw IOException(tr(R.string.lokal_existiert_als_ordner_statt_als_datei, path))
                 if ((index + 1) % 50 == 0 || index == files.size - 1) {
                     val checked = index + 1
                     onProgress(WhatsAppRestoreProgress(
                         0, totalFiles, 0L, totalBytes,
-                        "Lokale Dateien geprüft: $checked von ${totalFiles}",
+                        tr(R.string.lokale_dateien_geprueft_von, checked, totalFiles),
                         scannedDirectories
                     ))
                 }
@@ -264,7 +266,7 @@ object WhatsAppBackupRestorer {
                 "RESTORE_LOCAL",
                 "Lokale Dateiprüfung abgeschlossen: ${totalFiles} Dateien in ${(System.nanoTime() - localFileScanStarted) / 1_000_000L} ms; ${localChildren.size} Verzeichnisse einmalig eingelesen."
             )
-            onProgress(WhatsAppRestoreProgress(0, totalFiles, 0L, totalBytes, "Backup-Struktur geprüft; lokale Ordner werden vorbereitet …", scannedDirectories))
+            onProgress(WhatsAppRestoreProgress(0, totalFiles, 0L, totalBytes, tr(R.string.backup_struktur_geprueft_lokale_ordner_werden), scannedDirectories))
 
             fun ensureDirectory(path: String): DocumentFile {
                 var currentPath = ""
@@ -274,12 +276,12 @@ object WhatsAppBackupRestorer {
                     var child = children[segment]
                     if (child == null) {
                         child = current.createDirectory(segment)
-                            ?: throw IOException("Lokaler Ordner '$path' konnte nicht angelegt werden.")
+                            ?: throw IOException(tr(R.string.lokaler_ordner_konnte_nicht_angelegt_werden, path))
                         localChildren[currentPath] = children + (segment to child)
                         val childPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
                         localDirectories[childPath] = child
                     }
-                    if (!child.isDirectory) throw IOException("Der lokale Pfad '$path' ist keine Ordnerstruktur.")
+                    if (!child.isDirectory) throw IOException(tr(R.string.der_lokale_pfad_ist_keine_ordnerstruktur_2, path))
                     currentPath = if (currentPath.isBlank()) segment else "$currentPath/$segment"
                     localDirectories[currentPath] = child
                     current = child
@@ -302,7 +304,7 @@ object WhatsAppBackupRestorer {
 
             fun copyCacheFileToDocument(source: File, target: DocumentFile): Long {
                 val output = app.contentResolver.openOutputStream(target.uri, "wt")
-                    ?: throw IOException("Schreibstream konnte nicht geöffnet werden.")
+                    ?: throw IOException(tr(R.string.schreibstream_konnte_nicht_geoeffnet_werden))
                 var copied = 0L
                 FileInputStream(source).use { input ->
                     output.use { destination ->
@@ -328,13 +330,13 @@ object WhatsAppBackupRestorer {
                 val name = relativePath.substringAfterLast('/')
                 val existing = childrenOf(parentPath)[name]
                 if (existing != null && !existing.isFile) {
-                    throw IOException("Der lokale Eintrag '$relativePath' ist keine Datei.")
+                    throw IOException(tr(R.string.der_lokale_eintrag_ist_keine_datei, relativePath))
                 }
                 if (existing != null && !replaceExisting) {
                     skipped++
                     completed++
                     completedBytes += remoteFile.size
-                    onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Vorhandene Datei bleibt unverändert: $relativePath"))
+                    onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, tr(R.string.vorhandene_datei_bleibt_unveraendert, relativePath)))
                     return@forEach
                 }
 
@@ -346,17 +348,17 @@ object WhatsAppBackupRestorer {
                 try {
                     onProgress(WhatsAppRestoreProgress(
                         completed, totalFiles, completedBytes, totalBytes,
-                        if (existing != null) "Datei wird ersetzt: $relativePath" else "Datei wird geladen: $relativePath"
+                        if (existing != null) tr(R.string.datei_wird_ersetzt, relativePath) else tr(R.string.datei_wird_geladen, relativePath)
                     ))
                     client.downloadToFile(remoteFile.remotePath, temp, remoteFile.size)
-                    if (!temp.isFile || temp.length() != remoteFile.size) throw IOException("Download von '$relativePath' ist unvollständig.")
+                    if (!temp.isFile || temp.length() != remoteFile.size) throw IOException(tr(R.string.download_von_ist_unvollstaendig, relativePath))
 
                     if (existing != null) {
                         val backupFile = previousContent
-                            ?: throw IOException("Temporäre Sicherung des bisherigen Dateiinhalts konnte nicht angelegt werden.")
+                            ?: throw IOException(tr(R.string.temporaere_sicherung_des_bisherigen))
                         val originalLength = existing.length()
                         val backupInput = app.contentResolver.openInputStream(existing.uri)
-                            ?: throw IOException("Vorhandene lokale Datei '$relativePath' kann vor dem Ersetzen nicht gesichert werden.")
+                            ?: throw IOException(tr(R.string.vorhandene_lokale_datei_kann_vor_dem_ersetzen, relativePath))
                         backupInput.use { input ->
                             FileOutputStream(backupFile).use { output ->
                                 val buffer = ByteArray(64 * 1024)
@@ -369,24 +371,24 @@ object WhatsAppBackupRestorer {
                             }
                         }
                         if (originalLength >= 0L && backupFile.length() != originalLength) {
-                            throw IOException("Sicherung der bisherigen lokalen Datei '$relativePath' ist unvollständig.")
+                            throw IOException(tr(R.string.sicherung_der_bisherigen_lokalen_datei_ist, relativePath))
                         }
                         try {
                             val copied = copyCacheFileToDocument(temp, existing)
                             if (copied != remoteFile.size || existing.length() != remoteFile.size) {
-                                throw IOException("Größenprüfung der ersetzten Datei '$relativePath' fehlgeschlagen.")
+                                throw IOException(tr(R.string.groessenpruefung_der_ersetzten_datei, relativePath))
                             }
                         } catch (writeError: Exception) {
                             try {
                                 val restored = copyCacheFileToDocument(backupFile, existing)
                                 if (restored != backupFile.length() || existing.length() != backupFile.length()) {
-                                    throw IOException("Größenprüfung der wiederhergestellten Originaldatei fehlgeschlagen.")
+                                    throw IOException(tr(R.string.groessenpruefung_der_wiederhergestellten))
                                 }
                             } catch (rollbackError: Exception) {
                                 preservePreviousContent = true
                                 BackupLog.failure(app, "RESTORE_ROLLBACK", rollbackError)
                                 throw IOException(
-                                    "Datei '$relativePath' konnte nicht ersetzt werden; auch die Wiederherstellung des vorherigen Inhalts ist fehlgeschlagen. Die lokale Sicherung bleibt im App-Zwischenspeicher erhalten.",
+                                    tr(R.string.datei_konnte_nicht_ersetzt_werden_auch_die, relativePath),
                                     rollbackError
                                 )
                             }
@@ -396,7 +398,7 @@ object WhatsAppBackupRestorer {
                         replacedBytes += remoteFile.size
                         completed++
                         completedBytes += remoteFile.size
-                        onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ersetzt: $relativePath"))
+                        onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, tr(R.string.datei_ersetzt, relativePath)))
                         return@forEach
                     }
 
@@ -407,10 +409,10 @@ object WhatsAppBackupRestorer {
                             skipped++
                             completed++
                             completedBytes += remoteFile.size
-                            onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ist inzwischen vorhanden: $relativePath"))
+                            onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, tr(R.string.datei_ist_inzwischen_vorhanden, relativePath)))
                             return@forEach
                         }
-                        throw IOException("Lokale Datei '$relativePath' konnte nicht angelegt werden.")
+                        throw IOException(tr(R.string.lokale_datei_konnte_nicht_angelegt_werden, relativePath))
                     }
                     if (created.name != name) {
                         created.delete()
@@ -419,17 +421,17 @@ object WhatsAppBackupRestorer {
                             skipped++
                             completed++
                             completedBytes += remoteFile.size
-                            onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ist inzwischen vorhanden: $relativePath"))
+                            onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, tr(R.string.datei_ist_inzwischen_vorhanden, relativePath)))
                             return@forEach
                         }
-                        throw IOException("Der Dateisystemanbieter hat den Namen '$relativePath' unerwartet geändert.")
+                        throw IOException(tr(R.string.der_dateisystemanbieter_hat_den_namen, relativePath))
                     }
 
                     localChildren[parentPath] = childrenOf(parentPath) + (name to created)
                     var keep = false
                     try {
                         val output = app.contentResolver.openOutputStream(created.uri, "w")
-                            ?: throw IOException("Schreibstream für '$relativePath' konnte nicht geöffnet werden.")
+                            ?: throw IOException(tr(R.string.schreibstream_fuer_konnte_nicht_geoeffnet, relativePath))
                         var copied = 0L
                         FileInputStream(temp).use { input ->
                             output.use { target ->
@@ -444,7 +446,7 @@ object WhatsAppBackupRestorer {
                             }
                         }
                         if (copied != remoteFile.size || created.length() != remoteFile.size) {
-                            throw IOException("Größenprüfung der lokalen Datei '$relativePath' fehlgeschlagen.")
+                            throw IOException(tr(R.string.groessenpruefung_der_lokalen_datei, relativePath))
                         }
                         keep = true
                     } finally {
@@ -458,7 +460,7 @@ object WhatsAppBackupRestorer {
                     addedBytes += remoteFile.size
                     completed++
                     completedBytes += remoteFile.size
-                    onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, "Datei ergänzt: $relativePath"))
+                    onProgress(WhatsAppRestoreProgress(completed, totalFiles, completedBytes, totalBytes, tr(R.string.datei_ergaenzt, relativePath)))
                 } finally {
                     temp.delete()
                     if (!preservePreviousContent) previousContent?.delete()
@@ -470,7 +472,7 @@ object WhatsAppBackupRestorer {
                 "RESTORE_WHATSAPP",
                 "Wiederherstellung abgeschlossen: $added Dateien ergänzt; $replaced vorhandene Dateien ersetzt; $skipped vorhandene Dateien unverändert gelassen; $addedBytes Byte ergänzt, $replacedBytes Byte ersetzt; $totalFiles Dateien insgesamt."
             )
-            onProgress(WhatsAppRestoreProgress(totalFiles, totalFiles, totalBytes, totalBytes, "WhatsApp-Dateien erfolgreich bereitgestellt."))
+            onProgress(WhatsAppRestoreProgress(totalFiles, totalFiles, totalBytes, totalBytes, tr(R.string.dateien_erfolgreich_bereitgestellt, "WhatsApp")))
             return WhatsAppRestoreResult(added, skipped, addedBytes, totalFiles, replaced, replacedBytes)
         } catch (e: Exception) {
             BackupLog.failure(app, "RESTORE_WHATSAPP", e)

@@ -24,7 +24,8 @@
         android:name="android.hardware.telephony"
         android:required="false" />
 
-    <application android:theme="@style/Theme.SynoCourier"
+    <application android:name=".SynoCourierApp"
+        android:theme="@style/Theme.SynoCourier"
         android:allowBackup="false"
         android:label="SynoCourier"
         android:icon="@mipmap/ic_launcher"

@@ -14,7 +14,7 @@ object SignalModule : BackupModule {
     override fun isEnabled(context: Context): Boolean = AppSettings.isSignalEnabled(context)
 
     override fun backup(ctx: RunContext): ModuleResult = try {
-        ModuleResult(SignalBackupSynchronizer.sync(ctx.app, ctx.client, ctx.basePath, ctx::report))
+        ModuleResult(SignalBackupSynchronizer.sync(ctx.app, ctx.client, ctx.basePath, ctx.isFollowUp, ctx::report))
     } catch (e: SignalBusyException) {
         // Signal schreibt gerade: auslassen, genau ein Nachlauf nach 5 Minuten (plant der BackupWorker);
         // schreibt Signal dann noch immer, Fehlermeldung.

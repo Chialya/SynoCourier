@@ -144,7 +144,7 @@ object BackupScheduler {
      */
     fun scheduleFollowUp(context: Context, modules: Collection<String>) {
         val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setInitialDelay(SignalBackupSynchronizer.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
+            .setInitialDelay(FolderActivity.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
             .setInputData(
                 Data.Builder()
                     .putBoolean(BackupWorker.KEY_SCHEDULED, false)

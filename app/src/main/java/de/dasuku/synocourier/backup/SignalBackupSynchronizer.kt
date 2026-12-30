@@ -20,8 +20,6 @@ import de.dasuku.synocourier.settings.AppSettings
 object SignalBackupSynchronizer {
     private const val ROOT = "SignalBackups"
     private const val TAG = "SignalBackup"
-    /** Änderung im Signal-Ordner jünger als dies: Signal schreibt vermutlich noch → Signal in diesem Lauf auslassen. */
-    const val BUSY_WINDOW_MS = 5 * 60_000L
     /** Puffer auf die Referenzzeit für „geänderte Unterordner“ (Uhren-/Dateisystem-Ungenauigkeit). */
     private const val CHANGE_BUFFER_MS = 60 * 60_000L
     /** Unfertige Nachrichtenordner auf dem NAS (erst nach vollständigem Upload umbenannt). */
@@ -77,6 +75,8 @@ object SignalBackupSynchronizer {
         context: Context,
         client: SynologyFileStationClient,
         base: String,
+        /** Nachlauf nach 5 Minuten: kürzere Ruhezeit, siehe [FolderActivity]. */
+        isFollowUp: Boolean = false,
         onProgress: (Float?, String) -> Unit = { _, _ -> }
     ): String {
         val syncStarted = System.nanoTime()
@@ -133,8 +133,18 @@ object SignalBackupSynchronizer {
 
         // Lokaler Bestand: genau zwei Nachrichtenordner (sonst Abbruch ohne Änderungen) und die
         // Unterordner von 'files' – je eine Abfrage, ohne die Unterordner zu öffnen.
-        val localBackupFolders = diagnosticStep("Lokale Signal-Nachrichtenordner ermitteln") {
-            listLocalBackupFolders(app, uri)
+        val busyWindowMs = if (isFollowUp) FolderActivity.FOLLOW_UP_WINDOW_MS else FolderActivity.BUSY_WINDOW_MS
+        val localFolderEntries = diagnosticStep("Lokale Signal-Nachrichtenordner ermitteln") {
+            SafTree.children(app, uri, SafTree.rootId(uri), "Signal-Ordner konnte nicht aufgelistet werden.")
+                .filter { it.isDirectory && it.name.startsWith(PREFIX) }
+        }
+        // Außerhalb von diagnosticStep, sonst würde daraus ein endgültiger Fehler statt des Nachlaufs.
+        if (FolderActivity.isWriting(localFolderEntries.map { FolderActivity.Folder(it.name, it.lastModified) }, System.currentTimeMillis(), busyWindowMs)) {
+            saveDiagnostic("Signal schreibt gerade: ${localFolderEntries.joinToString { it.name }}")
+            throw SignalBusyException()
+        }
+        val localBackupFolders = diagnosticStep("Lokale Signal-Nachrichtenordner prüfen") {
+            checkedBackupFolders(localFolderEntries)
         }
         val localBackupNames = localBackupFolders.map { it.name }.toSet()
         val newestLocalBackup = newest(localBackupNames)
@@ -148,12 +158,12 @@ object SignalBackupSynchronizer {
             throw IOException("Der lokale Signal-Dateibestand 'files' ist leer. Auf dem NAS wird nichts geändert.")
         }
 
-        // Schreibt Signal gerade (letzte Änderung jünger als 5 Minuten), wird Signal ausgelassen.
+        // Schreibt Signal gerade (Ruhezeit siehe FolderActivity), wird Signal ausgelassen.
         val now = System.currentTimeMillis()
         val latestChange = (localBackupFolders.mapNotNull { it.lastModified } + localFilesChildren.mapNotNull { it.lastModified })
             .filter { it <= now }
             .maxOrNull()
-        if (latestChange != null && now - latestChange < BUSY_WINDOW_MS) {
+        if (latestChange != null && now - latestChange < busyWindowMs) {
             saveDiagnostic("Letzte Änderung im Signal-Ordner vor ${(now - latestChange) / 1000} s – Signal schreibt vermutlich noch.")
             throw SignalBusyException()
         }
@@ -359,9 +369,10 @@ object SignalBackupSynchronizer {
         return "Signal: Nachrichten-Backup gesichert. Files abgeglichen."
     }
 
-    private fun listLocalBackupFolders(context: Context, tree: Uri): List<LocalBackupFolder> {
-        val result = SafTree.children(context, tree, SafTree.rootId(tree), "Signal-Ordner konnte nicht aufgelistet werden.")
-            .filter { it.isDirectory && it.name.startsWith(PREFIX) }
+    /** Genau zwei fertige Nachrichtenordner; Reste abgebrochener Sicherungen (`-tmp`) zählen nicht. */
+    private fun checkedBackupFolders(entries: List<SafTree.Child>): List<LocalBackupFolder> {
+        val result = entries
+            .filterNot { FolderActivity.isTemporary(it.name) }
             .map { child ->
                 if (parse(child.name) == null) throw IOException("Ungültiges Zeitformat im Nachrichtenordner '${child.name}'.")
                 LocalBackupFolder(child.name, child.id, child.lastModified)
@@ -621,5 +632,5 @@ object SignalBackupSynchronizer {
         a.dirs == b.dirs && a.files.mapValues { it.value.size } == b.files.mapValues { it.value.size } && a.backups == b.backups
 }
 
-/** Signal schreibt gerade eine Sicherung (letzte Änderung jünger als [SignalBackupSynchronizer.BUSY_WINDOW_MS]). */
+/** Signal schreibt gerade eine Sicherung (siehe [FolderActivity]). */
 class SignalBusyException : IOException("Signal schreibt gerade eine Sicherung.")

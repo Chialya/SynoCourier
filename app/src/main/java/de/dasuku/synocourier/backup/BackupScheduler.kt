@@ -147,6 +147,8 @@ object BackupScheduler {
     fun scheduleFollowUp(context: Context, modules: Collection<String>) {
         val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
             .setInitialDelay(FolderActivity.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
+            // Wie beim geplanten Lauf: Nur mit Netz-Bedingung gewährt Android im Ruhezustand Netzzugriff.
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(
                 Data.Builder()
                     .putBoolean(BackupWorker.KEY_SCHEDULED, false)

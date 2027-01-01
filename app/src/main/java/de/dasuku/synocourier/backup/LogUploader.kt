@@ -24,7 +24,7 @@ object LogUploader {
                 File(dir, "${name}_Backup.txt").apply { writeText(BackupLog.read(app), Charsets.UTF_8) }
             )
             val remote = BackupManager.normalizeBasePath(config.targetPath) + "/Logs"
-            val client = SynologyFileStationClient(app, config, timeoutMs = 30_000, wifiOnly = wifiOnly)
+            val client = SynologyFileStationClient(app, config, timeoutMs = 30_000, wifiOnly = wifiOnly, recordContact = false)
             try {
                 client.login()
                 // Der Upload legt fehlende Ordner an; ein fehlender Zielordner darf so nicht neu entstehen.

@@ -2,6 +2,7 @@ package de.dasuku.synocourier.backup
 
 import android.content.Context
 import androidx.work.Data
+import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import de.dasuku.synocourier.backup.modules.BackupProgress
@@ -20,8 +21,21 @@ class BackupWorker(
 ) : Worker(appContext, workerParams) {
 
     override fun doWork(): Result {
+        // Ein angehaltener und der dafür neu gestartete Lauf nacheinander: Endet der neue vorzeitig, sperrt Android
+        // dem noch laufenden alten das Netz.
+        return if (inputData.getBoolean(KEY_SCHEDULED, false)) synchronized(scheduledRunLock) { run() } else run()
+    }
+
+    /** Zeitpunkt und Grund festhalten; WorkManager startet den Lauf danach selbst neu. */
+    override fun onStopped() {
+        FlowLog.event(applicationContext, "WORKER", "Von Android angehalten: ${StopReasons.describe(stopReason)}")
+    }
+
+    private fun run(): Result {
         val app = applicationContext
         val scheduled = inputData.getBoolean(KEY_SCHEDULED, false)
+        // Während des Wartens auf den vorherigen Lauf selbst angehalten: Der nächste Start übernimmt.
+        if (scheduled && isStopped) return Result.retry()
         // Von Android angehalten, aber trotzdem fertig geworden: nicht noch einmal ausführen.
         if (scheduled && BackupRuntimeSettings.handledRunId(app) == id.toString()) return Result.success()
         FlowLog.event(app, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
@@ -110,16 +124,17 @@ class BackupWorker(
             wifiOnly = wifiOnly,
             onProgress = onProgress
         )
-        if (automatic && waitAgain(outcome, wifiOnly)) return Result.retry()
+        if (automatic && (handOver(outcome) || waitAgain(outcome, wifiOnly))) return Result.retry()
         if (scheduled && !outcome.ok && outcome.retryable) {
             FlowLog.event(applicationContext, "WORKER", "Backup fehlgeschlagen (${outcome.message.take(120)}), zweiter Versuch nach ${RECHECK_DELAY_MS / 1000} s")
             Thread.sleep(RECHECK_DELAY_MS)
+            if (handOver(outcome)) return Result.retry()
             // Schon gesicherte Module nicht wiederholen; ohne Modulergebnis (z. B. Anmeldung) alle.
             val first = outcome.modules
             val failed = first.filter { it.retryable }.map { it.label }.toSet().ifEmpty { null }
             val second = BackupManager.runBackup(applicationContext, config, fullSync = false, onlyModules = failed, wifiOnly = wifiOnly, onProgress = onProgress)
             outcome = if (failed == null) second else second.completing(first, failed)
-            if (waitAgain(outcome, wifiOnly)) return Result.retry()
+            if (handOver(outcome) || waitAgain(outcome, wifiOnly)) return Result.retry()
         }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (!outcome.skipped) {
@@ -150,6 +165,17 @@ class BackupWorker(
 
         val data = output(outcome.ok, false, outcome.message)
         return if (outcome.ok) Result.success(data) else Result.failure(data)
+    }
+
+    /**
+     * Gescheitert, weil Android den Lauf angehalten hat: nicht weitermachen und nichts melden, WorkManager startet
+     * ihn neu. Nach einem Abbruch durch die App selbst käme kein neuer Start, dann gilt das Ergebnis.
+     */
+    private fun handOver(outcome: BackupManager.Outcome): Boolean {
+        if (outcome.ok || outcome.cancelled || outcome.skipped || !outcome.retryable) return false
+        if (!isStopped || stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) return false
+        FlowLog.event(applicationContext, "WORKER", "Angehaltener Lauf beendet; der Neustart durch Android übernimmt")
+        return true
     }
 
     /** Netz während des Laufs verloren: kein Fehler, der Lauf wartet unter seiner Netz-Bedingung weiter. */
@@ -198,5 +224,6 @@ class BackupWorker(
         const val KEY_PROGRESS_PHASE = "progress_phase"
         const val KEY_PROGRESS_DETAIL = "progress_detail"
         private const val RECHECK_DELAY_MS = 5_000L
+        private val scheduledRunLock = Any()
     }
 }

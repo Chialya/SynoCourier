@@ -46,7 +46,14 @@ import de.dasuku.synocourier.tr
  * Synology DSM FileStation-Client: API-Erkennung, Login per POST, HTTPS-/Zertifikatsprüfung,
  * dateibasierter Streaming-Upload und anschließende serverseitige Größenkontrolle.
  */
-class SynologyFileStationClient(private val context: Context, private val config: BackupConfig, timeoutMs: Int? = null, wifiOnly: Boolean = false) {
+class SynologyFileStationClient(
+    private val context: Context,
+    private val config: BackupConfig,
+    timeoutMs: Int? = null,
+    wifiOnly: Boolean = false,
+    /** false = Nebenvorgang (Log-Upload): ändert die Anzeige „Verbindungstest“ auf der Startseite nicht. */
+    private val recordContact: Boolean = true
+) {
     private val deadlineNanos = timeoutMs?.let { System.nanoTime() + it.toLong() * 1_000_000L }
     private val endpoint = URI(config.nasUrl.trim())
     private val host = endpoint.host
@@ -107,9 +114,9 @@ class SynologyFileStationClient(private val context: Context, private val config
     fun login() {
         try {
             loginInternal()
-            CredentialVault.recordNasContact(context, true)
+            if (recordContact) CredentialVault.recordNasContact(context, true)
         } catch (e: Exception) {
-            CredentialVault.recordNasContact(context, false)
+            if (recordContact) CredentialVault.recordNasContact(context, false)
             throw e
         }
     }
@@ -170,7 +177,7 @@ class SynologyFileStationClient(private val context: Context, private val config
         try {
             authenticate()
         } catch (error: Exception) {
-            CredentialVault.recordNasContact(context, false)
+            if (recordContact) CredentialVault.recordNasContact(context, false)
             throw error
         }
         action()

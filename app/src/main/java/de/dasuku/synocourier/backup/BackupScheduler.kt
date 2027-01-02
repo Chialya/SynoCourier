@@ -32,6 +32,7 @@ object BackupScheduler {
     private val planNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
     private const val FOLLOW_UP_NAME = "synocourier-backup-follow-up"
+    private const val FOLLOW_UP_RUN_NAME = "synocourier-backup-follow-up-run"
     private const val RUN_NAME = "synocourier-backup-exact"
     private const val LEGACY_PERIODIC_NAME = "nasbackup_daily_snapshot"
     private const val PLAN_RETRY_DELAY_MS = 5_000L
@@ -148,10 +149,9 @@ object BackupScheduler {
      * Ein gemeinsamer Auftrag: Zwei gleichzeitige Nachläufe würden sich gegenseitig sperren.
      */
     fun scheduleFollowUp(context: Context, modules: Collection<String>, wifiOnly: Boolean) {
-        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
+        // Ohne Netz-Bedingung: Der Auslöser braucht kein Netz, erst der Nachlauf selbst.
+        val request = OneTimeWorkRequest.Builder(FollowUpTriggerWorker::class.java)
             .setInitialDelay(FolderActivity.BUSY_WINDOW_MS, TimeUnit.MILLISECONDS)
-            // Wie beim geplanten Lauf: Nur mit Netz-Bedingung gewährt Android im Ruhezustand Netzzugriff.
-            .setConstraints(networkConstraint(wifiOnly))
             .setInputData(
                 Data.Builder()
                     .putBoolean(BackupWorker.KEY_SCHEDULED, false)
@@ -164,9 +164,16 @@ object BackupScheduler {
             .enqueueUniqueWork(FOLLOW_UP_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /** Wartezeit vorbei ([FollowUpTriggerWorker]): Nachlauf übergeben. Blockiert; nicht im Main-Thread aufrufen. */
+    fun startFollowUp(context: Context, input: Data) =
+        enqueueBackup(WorkManager.getInstance(context.applicationContext), FOLLOW_UP_RUN_NAME, input)
+
     /** Ein vollständiger Lauf hat den noch wartenden Nachlauf erledigt. */
-    fun cancelFollowUp(context: Context) =
-        cancelUnlessRunning(WorkManager.getInstance(context.applicationContext), FOLLOW_UP_NAME)
+    fun cancelFollowUp(context: Context) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        cancelUnlessRunning(manager, FOLLOW_UP_NAME)
+        cancelUnlessRunning(manager, FOLLOW_UP_RUN_NAME)
+    }
 
     private fun workInfos(manager: WorkManager, name: String): List<WorkInfo> =
         manager.getWorkInfosForUniqueWork(name).get()
@@ -301,20 +308,27 @@ object BackupScheduler {
 
     /** Übergibt den Lauf an Android; er startet, sobald das passende Netz da ist. Ein noch wartender Lauf wird ersetzt. */
     private fun enqueueRun(app: Context, plannedAt: Long) {
-        val manager = WorkManager.getInstance(app)
-        val wifiOnly = AppSettings.schedule(app).wifiOnly
-        val builder = OneTimeWorkRequest.Builder(BackupWorker::class.java)
-            .setConstraints(networkConstraint(wifiOnly))
-            .setInputData(
-                Data.Builder()
-                    .putBoolean(BackupWorker.KEY_SCHEDULED, true)
-                    .putBoolean(BackupWorker.KEY_WIFI_ONLY, wifiOnly)
-                    .putLong(BackupWorker.KEY_PLANNED_AT, plannedAt)
-                    .build()
-            )
-        if (AppSettings.isExactMode(app)) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-        val policy = if (isRunning(manager, RUN_NAME)) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
-        manager.enqueueUniqueWork(RUN_NAME, policy, builder.build()).result.get()
+        val input = Data.Builder()
+            .putBoolean(BackupWorker.KEY_SCHEDULED, true)
+            .putBoolean(BackupWorker.KEY_WIFI_ONLY, AppSettings.schedule(app).wifiOnly)
+            .putLong(BackupWorker.KEY_PLANNED_AT, plannedAt)
+            .build()
+        enqueueBackup(WorkManager.getInstance(app), RUN_NAME, input)
+    }
+
+    /**
+     * Immer als dringender Auftrag (expedited): WorkManager startet den Lauf sofort in der App, Android sperrt ihr aber
+     * 5 s nach dem Ende des Auslösers das Netz, wenn der Auftrag bis dahin nicht auch bei Android läuft. Normale
+     * Aufträge hält Android mit Akku-Optimierung teils lange zurück, dringende nicht. Kontingent verbraucht = normal.
+     */
+    private fun enqueueBackup(manager: WorkManager, name: String, input: Data) {
+        val request = OneTimeWorkRequest.Builder(BackupWorker::class.java)
+            .setConstraints(networkConstraint(input.getBoolean(BackupWorker.KEY_WIFI_ONLY, false)))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .setInputData(input)
+            .build()
+        val policy = if (isRunning(manager, name)) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+        manager.enqueueUniqueWork(name, policy, request).result.get()
     }
 
     /**

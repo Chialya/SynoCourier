@@ -28,7 +28,7 @@ class BackupWorker(
 
     /** Zeitpunkt und Grund festhalten; WorkManager startet den Lauf danach selbst neu. */
     override fun onStopped() {
-        FlowLog.event(applicationContext, "WORKER", "Von Android angehalten: ${StopReasons.describe(stopReason)}")
+        FlowLog.event(applicationContext, "WORKER", "Von Android angehalten: ${StopReasons.describe(stopReason)}, Android-Auftrag: ${SystemJobInfo.describe(applicationContext, id)}")
     }
 
     private fun run(): Result {
@@ -45,6 +45,7 @@ class BackupWorker(
             FlowLog.event(app, "WORKER", "Geplant: ${java.time.Instant.ofEpochMilli(planned).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)}, Verzögerung: $delayMin min")
         }
         FlowLog.event(app, "SYSTEM", SystemDiagnostics.describe(app))
+        FlowLog.event(app, "WORKER", "Android-Auftrag beim Start: ${SystemJobInfo.describe(app, id)}")
         runCatching { SmsAppReminder.check(app) }
         if (!scheduled) return runBackupNow(scheduled = false)
         val result = runScheduled()
@@ -144,6 +145,7 @@ class BackupWorker(
             if (handOver(outcome) || waitAgain(outcome, wifiOnly)) return Result.retry()
         }
         FlowLog.event(applicationContext, "WORKER", "Backup beendet (${kind(scheduled)}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
+        FlowLog.event(applicationContext, "WORKER", "Android-Auftrag am Ende: ${SystemJobInfo.describe(applicationContext, id)}")
         if (!outcome.skipped) {
             val reached = if (outcome.ok) "ja" else "nein oder Fehler danach (${outcome.message.take(120)})"
             FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, nur über WLAN=${if (wifiOnly) "an" else "aus"}, NAS erreicht=$reached")

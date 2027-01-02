@@ -38,7 +38,7 @@ class BackupWorker(
         if (scheduled && isStopped) return Result.retry()
         // Von Android angehalten, aber trotzdem fertig geworden: nicht noch einmal ausführen.
         if (scheduled && BackupRuntimeSettings.handledRunId(app) == id.toString()) return Result.success()
-        FlowLog.event(app, "WORKER", "Start (geplant=$scheduled, Versuch ${runAttemptCount + 1})")
+        FlowLog.event(app, "WORKER", "Start (${kind(scheduled)}, Versuch ${runAttemptCount + 1})")
         val planned = inputData.getLong(KEY_PLANNED_AT, 0L)
         if (scheduled && planned > 0L) {
             val delayMin = (System.currentTimeMillis() - planned) / 60000
@@ -52,6 +52,13 @@ class BackupWorker(
         if (result != Result.retry()) BackupRuntimeSettings.setHandledRunId(app, id.toString())
         runCatching { BackupScheduler.ensurePlanned(app) }
         return result
+    }
+
+    /** Art des Laufs für das Ablaufprotokoll. */
+    private fun kind(scheduled: Boolean): String = when {
+        scheduled -> "geplant"
+        inputData.getStringArray(KEY_FOLLOW_UP_MODULES) != null -> "Nachlauf"
+        else -> "manuell"
     }
 
     private fun runScheduled(): Result {
@@ -136,7 +143,7 @@ class BackupWorker(
             outcome = if (failed == null) second else second.completing(first, failed)
             if (handOver(outcome) || waitAgain(outcome, wifiOnly)) return Result.retry()
         }
-        FlowLog.event(applicationContext, "WORKER", "Backup beendet (${if (scheduled) "geplant" else "manuell"}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
+        FlowLog.event(applicationContext, "WORKER", "Backup beendet (${kind(scheduled)}): ${if (outcome.skipped) "übersprungen" else if (outcome.ok) "erfolgreich" else "fehlgeschlagen"}")
         if (!outcome.skipped) {
             val reached = if (outcome.ok) "ja" else "nein oder Fehler danach (${outcome.message.take(120)})"
             FlowLog.event(applicationContext, "NETZ", "${SystemDiagnostics.networkSummary(applicationContext)}, nur über WLAN=${if (wifiOnly) "an" else "aus"}, NAS erreicht=$reached")

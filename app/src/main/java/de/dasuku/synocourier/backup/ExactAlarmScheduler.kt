@@ -7,41 +7,57 @@ import android.content.Context
 import android.content.Intent
 import java.util.concurrent.Executors
 
-/** Exaktzeit-Modus: täglicher Wecker über AlarmManager, ausgelöst im Doze-Modus erlaubt. */
+/**
+ * Täglicher Wecker über AlarmManager, auch im Doze-Modus. Exaktzeit braucht die Freigabe „Wecker und Erinnerungen“;
+ * der ungenaue Wecker (Energiesparend) braucht keine, Android wählt den Zeitpunkt (meist bis 1 h später).
+ */
 object ExactAlarmScheduler {
     private const val REQUEST_CODE = 4711
-    const val ACTION_EXACT_BACKUP = "de.dasuku.synocourier.action.EXACT_BACKUP"
+    private const val ACTION_EXACT_BACKUP = "de.dasuku.synocourier.action.EXACT_BACKUP"
+    private const val ACTION_INEXACT_BACKUP = "de.dasuku.synocourier.action.INEXACT_BACKUP"
+    val ACTIONS = setOf(ACTION_EXACT_BACKUP, ACTION_INEXACT_BACKUP)
 
     fun canSchedule(context: Context): Boolean =
         context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
 
-    fun set(context: Context, triggerAtMillis: Long) {
+    /** Ersetzt einen vorhandenen Wecker beider Arten. */
+    fun set(context: Context, triggerAtMillis: Long, exact: Boolean) {
         val manager = context.getSystemService(AlarmManager::class.java)
             ?: throw IllegalStateException("AlarmManager nicht verfügbar.")
-        manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent(context, create = true)!!)
+        cancel(context)
+        if (exact) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent(context, ACTION_EXACT_BACKUP, create = true)!!)
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent(context, ACTION_INEXACT_BACKUP, create = true)!!)
+        }
     }
 
     fun cancel(context: Context) {
-        val pending = pendingIntent(context, create = false) ?: return
-        context.getSystemService(AlarmManager::class.java)?.cancel(pending)
-        pending.cancel()
+        ACTIONS.forEach { action ->
+            val pending = pendingIntent(context, action, create = false) ?: return@forEach
+            context.getSystemService(AlarmManager::class.java)?.cancel(pending)
+            pending.cancel()
+        }
     }
 
-    fun isSet(context: Context): Boolean = pendingIntent(context, create = false) != null
+    /** Ohne Freigabe zählt ein exakter Wecker nicht: Android löscht ihn beim Entzug, ohne die App zu informieren. */
+    fun isSet(context: Context): Boolean =
+        pendingIntent(context, ACTION_INEXACT_BACKUP, create = false) != null ||
+            (canSchedule(context) && pendingIntent(context, ACTION_EXACT_BACKUP, create = false) != null)
 
-    private fun pendingIntent(context: Context, create: Boolean): PendingIntent? {
+    private fun pendingIntent(context: Context, action: String, create: Boolean): PendingIntent? {
         val intent = Intent(context.applicationContext, ExactAlarmReceiver::class.java)
-            .setAction(ACTION_EXACT_BACKUP)
+            .setAction(action)
         val flags = PendingIntent.FLAG_IMMUTABLE or
             if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE
         return PendingIntent.getBroadcast(context.applicationContext, REQUEST_CODE, intent, flags)
     }
 }
 
-/** Empfängt den Exaktzeit-Wecker und meldet den erreichten Termin an den [BackupScheduler]. */
+/** Empfängt den täglichen Wecker (beide Arten) und meldet den erreichten Termin an den [BackupScheduler]. */
 class ExactAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ExactAlarmScheduler.ACTION_EXACT_BACKUP) return
+        if (intent.action !in ExactAlarmScheduler.ACTIONS) return
         val pending = goAsync()
         val app = context.applicationContext
         // Der PendingIntent ist nach dem Auslösen verbraucht; isSet() liefert danach false.
@@ -49,7 +65,7 @@ class ExactAlarmReceiver : BroadcastReceiver() {
         SchedulerEventExecutor.execute {
             try {
                 runCatching { BackupScheduler.onPlannedTime(app) }
-                    .onFailure { FlowLog.event(app, "ZEITPLAN", "Exaktzeit-Start fehlgeschlagen: ${it.message}") }
+                    .onFailure { FlowLog.event(app, "ZEITPLAN", "Start durch Wecker fehlgeschlagen: ${it.message}") }
             } finally {
                 pending.finish()
             }

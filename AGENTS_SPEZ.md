@@ -59,7 +59,7 @@ Verbindlich. Nur gültiger Stand; Verlauf steht im `git log`.
 ## Warnung und Log-Upload
 - Block „Benachrichtigungen“ ganz unten auf App-Berechtigungen: Backup erfolgreich (aus), fehlgeschlagen, Rechte fehlen, 3 Tage ohne Backup (alle an).
 - „Rechte fehlen“ nur bei Feststellung im Hintergrund (`RightsWatch`: geplanter Lauf und 12-h-Prüfung), ohne gesperrte mobile Daten (siehe „Nur über WLAN“); je Änderung, höchstens 1×/Tag.
-- Automatik an + Modul aktiv und seit 3 Tagen kein erfolgreiches Backup: Benachrichtigung, höchstens 1×/Tag (`StaleBackupWorker`, unabhängig vom Zeitplan).
+- Automatik an + Modul aktiv und seit 3 Tagen kein erfolgreiches Backup: Benachrichtigung, höchstens 1×/Tag (`StaleBackupWorker`, unabhängig vom Zeitplan; zusätzlich zu jedem Termin geprüft).
 - Nach jedem Backup-Lauf (auch fehlgeschlagen) und bei der Warnung: Ablauf- und Backup-Log nach `<NAS-Ziel>/Logs/<Modell>_<Kennung>_{Ablauf,Backup}.txt`, wird überschrieben (`LogUploader`). Ohne Wartezeit direkt nach dem Lauf: Im Ruhezustand kann das Netz wenige Sekunden später weg sein.
 
 ## Log

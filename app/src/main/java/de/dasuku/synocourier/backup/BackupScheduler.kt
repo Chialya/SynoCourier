@@ -23,13 +23,14 @@ import de.dasuku.synocourier.tr
 
 /**
  * Täglicher Zeitplan. Zwei getrennte Aufträge:
- * - Termin: Wecker (Exaktzeit) oder verzögerter [BackupTriggerWorker] (Energiesparend). Nur er wird bei
- *   Einstellungsänderungen ersetzt.
+ * - Termin: Wecker, exakt (Exaktzeit) oder ungenau (Energiesparend). Nur er wird bei Einstellungsänderungen
+ *   ersetzt. Kein WorkManager-Auftrag: Den führt Android bei lange nicht geöffneter App nur noch aus, wenn das
+ *   Handy lädt und unbenutzt liegt.
  * - Lauf ([RUN_NAME]): das Backup selbst. Ein laufendes Backup wird von hier nie beendet.
  * Zum Termin wird zuerst der nächste geplant, dann der Lauf übergeben. Fehlt das Netz, wartet er bis zum nächsten Termin.
  */
 object BackupScheduler {
-    private val planNames = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
+    private val LEGACY_PLAN_NAMES = arrayOf("synocourier-backup-daily-0", "synocourier-backup-daily-1")
     const val MANUAL_NAME = "synocourier-backup-manual"
     private const val FOLLOW_UP_NAME = "synocourier-backup-follow-up"
     private const val FOLLOW_UP_RUN_NAME = "synocourier-backup-follow-up-run"
@@ -73,7 +74,8 @@ object BackupScheduler {
             Notifier.cancelWaiting(app)
             ExactAlarmScheduler.cancel(app)
             val manager = WorkManager.getInstance(app)
-            (planNames.toList() + RUN_NAME).forEach { cancelUnlessRunning(manager, it) }
+            cancelLegacyPlans(manager)
+            cancelUnlessRunning(manager, RUN_NAME)
             manager.cancelUniqueWork(LEGACY_PERIODIC_NAME)
         }
     }
@@ -97,7 +99,7 @@ object BackupScheduler {
     fun ensurePlanned(context: Context) {
         val app = context.applicationContext
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return
-        if (!runCatching { hasPlan(WorkManager.getInstance(app), app) }.getOrDefault(true)) planOrDisable(app)
+        if (!runCatching { ExactAlarmScheduler.isSet(app) }.getOrDefault(true)) planOrDisable(app)
     }
 
     /** Setzt den Merker „ausgesetzt“ aus der zentralen Freigabe. Gibt true zurück, wenn freigegeben. */
@@ -185,14 +187,9 @@ object BackupScheduler {
         if (!isRunning(manager, name)) manager.cancelUniqueWork(name).result.get()
     }
 
-    /** Steht ein künftiger Termin fest? Ein gerade laufender Auftrag zählt nicht. */
-    private fun hasPlan(manager: WorkManager, context: Context): Boolean =
-        (ExactAlarmScheduler.canSchedule(context) && ExactAlarmScheduler.isSet(context)) ||
-            planNames.any { name ->
-                workInfos(manager, name).any {
-                    it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED
-                }
-            }
+    /** Termine früherer Versionen (verzögerter WorkManager-Auftrag statt Wecker). */
+    private fun cancelLegacyPlans(manager: WorkManager) =
+        LEGACY_PLAN_NAMES.forEach { runCatching { cancelUnlessRunning(manager, it) } }
 
     /**
      * Plant den nächsten Termin neu. Scheitert das, nach 5 s ein zweiter Versuch; scheitert auch der,
@@ -217,8 +214,8 @@ object BackupScheduler {
 
     /**
      * Ersetzt den geplanten Termin, solange das automatische Backup eingeschaltet ist.
-     * Exaktzeit (mit Freigabe „Wecker und Erinnerungen“): AlarmManager → [ExactAlarmReceiver].
-     * Sonst: WorkManager mit Verzögerung → [BackupTriggerWorker].
+     * Exakter Wecker im Modus Exaktzeit mit Freigabe „Wecker und Erinnerungen“, sonst ungenauer Wecker;
+     * beide → [ExactAlarmReceiver].
      */
     private fun planNext(app: Context): Unit = synchronized(planLock) {
         if (!BackupRuntimeSettings.isAutoEnabled(app)) return@synchronized
@@ -232,33 +229,20 @@ object BackupScheduler {
         if (!target.isAfter(now.plusSeconds(20))) target = target.plusDays(1)
         val targetMillis = target.toInstant().toEpochMilli()
 
-        if (exactMode && ExactAlarmScheduler.canSchedule(app)) {
-            ExactAlarmScheduler.set(app, targetMillis)
-            planNames.forEach { cancelUnlessRunning(manager, it) }
-            BackupRuntimeSettings.setPlannedAt(app, targetMillis)
-            FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant (Exaktzeit/AlarmManager): $target")
-            return@synchronized
-        }
-
-        ExactAlarmScheduler.cancel(app)
-        // Der auslösende Auftrag läuft beim Planen noch: dann den anderen Namen verwenden.
-        val name = planNames.firstOrNull { !isRunning(manager, it) }
-            ?: throw IllegalStateException(tr(R.string.kein_freier_termin_auftrag))
-        planNames.filter { it != name }.forEach { cancelUnlessRunning(manager, it) }
-        val delayMillis = Duration.between(now, target).toMillis().coerceAtLeast(0L)
-        // Bewusst ohne Netz-/Lade-Bedingung: Android würde sonst unbegrenzt darauf warten.
-        val request = OneTimeWorkRequest.Builder(BackupTriggerWorker::class.java)
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .build()
-        manager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request).result.get()
-        if (!hasPlan(manager, app)) throw IllegalStateException(tr(R.string.workmanager_hat_keinen_termin_angelegt))
+        val exact = exactMode && ExactAlarmScheduler.canSchedule(app)
+        ExactAlarmScheduler.set(app, targetMillis, exact)
+        cancelLegacyPlans(manager)
         BackupRuntimeSettings.setPlannedAt(app, targetMillis)
-        val modeNote = if (exactMode) " (Exaktzeit gewählt, Freigabe fehlt → WorkManager)" else ""
-        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant: $target$modeNote (Android startet frühestens dann, Wartezeit ${delayMillis / 60000} min)")
+        val modeNote = when {
+            exact -> "Exaktzeit"
+            exactMode -> "Exaktzeit gewählt, Freigabe fehlt → ungenauer Wecker, Android darf verschieben"
+            else -> "ungenauer Wecker, Android darf verschieben"
+        }
+        FlowLog.event(app, "ZEITPLAN", "Nächster Lauf geplant ($modeNote): $target (in ${Duration.between(now, target).toMinutes()} min)")
     }
 
     /**
-     * Termin erreicht (Wecker oder [BackupTriggerWorker]): nächsten Termin planen, dann das Backup
+     * Termin erreicht ([ExactAlarmReceiver]): nächsten Termin planen, dann das Backup
      * starten (ohne Netz wartet es) oder bei fehlendem Ladekabel überspringen. Blockiert; nicht im Main-Thread aufrufen.
      */
     fun onPlannedTime(context: Context) {
@@ -267,6 +251,7 @@ object BackupScheduler {
         val plannedAt = BackupRuntimeSettings.plannedAt(app)
         FlowLog.event(app, "ZEITPLAN", "Termin erreicht")
         if (!planOrDisable(app)) return
+        runCatching { StaleBackupWorker.warnIfStale(app) }
 
         val schedule = AppSettings.schedule(app)
         if (schedule.requireCharging && !RunConditions.isPluggedIn(app)) {

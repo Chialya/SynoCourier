@@ -16,7 +16,7 @@ object SystemDiagnostics {
     fun describe(context: Context): String {
         val app = context.applicationContext
         val parts = mutableListOf<String>()
-        parts += "Stand=Dringender Auftrag, WhatsApp-Ordner"
+        parts += "Stand=Ungenauer Wecker, Dringender Auftrag, WhatsApp-Ordner"
         runCatching {
             val bucket = app.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket
             parts += "Standby=${bucketName(bucket)}"

@@ -19,33 +19,44 @@ import de.dasuku.synocourier.tr
 class StaleBackupWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val app = applicationContext
-        val now = System.currentTimeMillis()
         runCatching { RightsWatch.check(app) }
         runCatching { SmsAppReminder.check(app) }
-        if (!BackupRuntimeSettings.isAutoEnabled(app) || !BackupRuntimeSettings.hasEnabledBackupModules(app)) {
-            BackupRuntimeSettings.setStaleWatchStart(app, 0L)
-            return Result.success()
+        if (warnIfStale(app)) {
+            runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it, AppSettings.schedule(app).wifiOnly) }
         }
-        var watchStart = BackupRuntimeSettings.staleWatchStart(app)
-        if (watchStart == 0L) {
-            watchStart = now
-            BackupRuntimeSettings.setStaleWatchStart(app, now)
-        }
-        val lastSuccess = BackupRuntimeSettings.lastSuccessAt(app)
-        val days = TimeUnit.MILLISECONDS.toDays(now - maxOf(lastSuccess, watchStart))
-        if (days < WARN_AFTER_DAYS) return Result.success()
-        // Höchstens eine Warnung pro Tag.
-        if (now - BackupRuntimeSettings.staleWarnedAt(app) < TimeUnit.HOURS.toMillis(23)) return Result.success()
-        BackupRuntimeSettings.setStaleWarnedAt(app, now)
-        FlowLog.event(app, "WARNUNG", "Seit $days Tagen kein erfolgreiches Backup. Benachrichtigung gesendet.")
-        Notifier.showStale(app, tr(R.string.seit_tagen_kein_erfolgreiches_backup_bitte, days))
-        runCatching { CredentialVault.load(app) }.getOrNull()?.let { LogUploader.upload(app, it, AppSettings.schedule(app).wifiOnly) }
         return Result.success()
     }
 
     companion object {
         private const val WARN_AFTER_DAYS = 3L
         private const val NAME = "synocourier-stale-check"
+
+        /**
+         * Auch zu jedem Termin aufgerufen: Den 12-Stunden-Auftrag hält Android bei lange nicht geöffneter App zurück.
+         * true = gerade gewarnt.
+         */
+        @Synchronized
+        fun warnIfStale(app: Context): Boolean {
+            val now = System.currentTimeMillis()
+            if (!BackupRuntimeSettings.isAutoEnabled(app) || !BackupRuntimeSettings.hasEnabledBackupModules(app)) {
+                BackupRuntimeSettings.setStaleWatchStart(app, 0L)
+                return false
+            }
+            var watchStart = BackupRuntimeSettings.staleWatchStart(app)
+            if (watchStart == 0L) {
+                watchStart = now
+                BackupRuntimeSettings.setStaleWatchStart(app, now)
+            }
+            val lastSuccess = BackupRuntimeSettings.lastSuccessAt(app)
+            val days = TimeUnit.MILLISECONDS.toDays(now - maxOf(lastSuccess, watchStart))
+            if (days < WARN_AFTER_DAYS) return false
+            // Höchstens eine Warnung pro Tag.
+            if (now - BackupRuntimeSettings.staleWarnedAt(app) < TimeUnit.HOURS.toMillis(23)) return false
+            BackupRuntimeSettings.setStaleWarnedAt(app, now)
+            FlowLog.event(app, "WARNUNG", "Seit $days Tagen kein erfolgreiches Backup. Benachrichtigung gesendet.")
+            Notifier.showStale(app, tr(R.string.seit_tagen_kein_erfolgreiches_backup_bitte, days))
+            return true
+        }
 
         fun ensure(context: Context) {
             val request = PeriodicWorkRequest.Builder(StaleBackupWorker::class.java, 12, TimeUnit.HOURS).build()

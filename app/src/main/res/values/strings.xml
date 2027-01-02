@@ -253,8 +253,6 @@
     <string name="der_nas_zielpfad_darf_keine_uebergeordneten">Der NAS-Zielpfad darf keine übergeordneten Verzeichnisse enthalten.</string>
     <string name="nas_zugangsdaten_sind_nicht_gespeichert_bitte">NAS-Zugangsdaten sind nicht gespeichert. Bitte zuerst Speichern drücken.</string>
     <string name="der_naechste_termin_konnte_nicht_geplant">Der nächste Termin konnte nicht geplant werden. Das automatische Backup wurde ausgeschaltet. Bitte in der App wieder einschalten.</string>
-    <string name="kein_freier_termin_auftrag">Kein freier Termin-Auftrag.</string>
-    <string name="workmanager_hat_keinen_termin_angelegt">WorkManager hat keinen Termin angelegt.</string>
     <string name="backup_nicht_ausgefuehrt_naechster_versuch">Backup nicht ausgeführt: %1$s Nächster Versuch zum nächsten geplanten Termin.</string>
     <string name="voraussetzung_wurde_beim_geplanten_lauf">Voraussetzung wurde beim geplanten Lauf kurzzeitig als fehlend erkannt, nach der Nachprüfung war sie wieder in Ordnung. Das Backup wurde ausgeführt.</string>
     <string name="backup_nicht_ausgefuehrt_eine_erforderliche">Backup nicht ausgeführt: Eine erforderliche Berechtigung oder Hintergrundeinstellung fehlt. Bitte die App öffnen und den Status prüfen.</string>
